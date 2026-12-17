@@ -120,6 +120,7 @@ identical everywhere.
 | `exhaust` / `innate` / `retain` / `ethereal` | bool | Keyword flags (from `CardModel.Keywords`, which already folds in hook-granted keywords like Hex-applied Ethereal). |
 | `will_exhaust` | bool | `ExhaustOnNextPlay` -- a one-off exhaust flag independent of the `exhaust` keyword. |
 | `will_retain` | bool | `ShouldRetainThisTurn` -- single-turn retain, independent of the `retain` keyword. |
+| `tinker_time_rider` | string, optional | Since spire-mentor#63, Mad Science only: C# `MadScience.TinkerTimeRider` by enum name (`Sapping`, `Curious`, `Improvement`, ...). Without it a rebuilt Mad Science loses its rider effect. Absent from older mods. |
 | `is_curse` / `is_status` | bool | `type == Curse` / `type == Status`. |
 | `pile` | string\|null | Which pile currently contains this card instance (`PileType`), null if untracked/not in a pile. |
 | `stats` | object\|null | The card's `DynamicVars` as lowercased name -> `(int)BaseValue` (e.g. `{"damage": 9, "block": 5}`) -- the instance's CURRENT base stats (post-upgrade, post-enchantment, post-permanent-growth like Rampage). Twin of the headless `RunSimulator.SerializeCombatCard` `stats` block; the client maps `damage`/`block` onto the engine's `base_damage`/`base_block`. Null when the card has no dynamic vars. |
@@ -253,6 +254,7 @@ Sent once per card-play decision (~4x/s during combat).
 | `player.card_plays_finished_this_combat` | int | **New (GH #1907).** Our card plays that finished this combat (`CardPlaysFinished` whose card is ours), auto-plays included: Gold Axe's multiplier. Whispering Earring's turn-1 auto-plays finish before the first screen. |
 | `player.extra_turns_taken_this_combat` | int | **New (GH #812).** Extra turns we took this combat (PaelsEye, v0.111.0 Ambergris): `PlayerCombatState.TurnNumber - RoundNumber`, which an extra turn advances only for the players taking it. The turn-number gates (BagOfPreparation, Lantern, the turn-1 Innate floor) read round + this. Usually 0. |
 | `player.cards_played_this_turn` | int[5] | Player card plays started this turn, bucketed by card type in the Rust engine's `CardType::index` order (`Attack, Skill, Power, Curse, Status`). Feeds mid-turn ShouldPlay gates (Ringing / Normality / Sloth) in the client's rebuilt search state. |
+| `player.shivs_played_this_turn` | int | Since spire-mentor#63: our Shivs finished this turn, counted as C# `PhantomBladesPower` counts them (`CardPlaysFinished` tagged `CardTag.Shiv`). Phantom Blades gives only the turn's first Shiv its bonus, so a rebuilt board without the count pays it again. Absent from older mods. |
 | `hand` | Card[] | **With legality** (`playable`/`unplayable_reason`/`valid_target_indices` populated). |
 | `draw_pile` / `discard_pile` / `exhaust_pile` | Pile object `{type, count, cards: Card[]}` | Full contents, engine order. **Draw pile index 0 is the next card that will be drawn** (verified against `CardPile`/`CardPileCmd.Draw` in the v0.107.1 decomp). |
 | `draw_pile_count` / `discard_pile_count` / `exhaust_pile_count` | int | Legacy count-only fields, kept alongside the full piles above. |
