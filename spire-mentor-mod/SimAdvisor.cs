@@ -418,6 +418,10 @@ internal sealed class SimAdvisor
     /// sent. Bounds the guard so a genuine zero-energy turn still gets
     /// advice.</summary>
     private int _unsettledRetries;
+    // Record the board the play refers to. By the time a play finishes, its
+    // card has left the hand and the target may have left the encounter.
+    private CardModel[] _reportedHand = Array.Empty<CardModel>();
+    private Creature[] _reportedEnemies = Array.Empty<Creature>();
 
     private const int MaxUnsettledRetries = 8;
 
@@ -1419,8 +1423,8 @@ internal sealed class SimAdvisor
             state["advice_for"] = "combat_action";
             // The game's own combat log since the last decision -- the rows the
             // workbench's log panel renders for a live game, in the same shape
-            // the Rust engine emits for a simulated one. Display only; the
-            // advisor ignores it.
+            // the Rust engine emits for a simulated one. It also identifies
+            // the choices committed since the previous combat board.
             WatchPlayerChoices();
             // Rows not yet handed to the bridge: given back on every way out
             // but a sent request, so the next one carries them (GH #989).
@@ -1454,6 +1458,8 @@ internal sealed class SimAdvisor
                     return;
                 }
                 combatLog = null; // sent
+                _reportedHand = PileType.Hand.GetPile(player).Cards.ToArray();
+                _reportedEnemies = player.Creature?.CombatState?.Enemies.ToArray() ?? Array.Empty<Creature>();
                 _adviceDeferredNoClient = false;
                 _inflightRequestId = requestId;
                 _inflightStateId = stateId;
@@ -2996,6 +3002,11 @@ internal sealed class SimAdvisor
             {
                 continue; // a teammate's play: logged when it started
             }
+            // Match the start-event filter above. The engine already resolves
+            // repeats and nested automatic plays (e.g. Knife Trap's Shivs).
+            if (entry is CardPlayFinishedEntry finished &&
+                (finished.CardPlay.PlayIndex > 0 || finished.CardPlay.IsAutoPlay))
+                continue;
 
             bool isOwnAction = byPlayer && entry is CardPlayFinishedEntry or PotionUsedEntry;
 
@@ -3125,6 +3136,20 @@ internal sealed class SimAdvisor
                 : new Dictionary<string, object?> { ["id"] = drink.Potion.Id.Entry },
             ["target_index"] = drink != null ? PotionTargetIndexOf(drink) : TargetIndexOf(play),
         };
+        if (play?.Card != null)
+        {
+            int slot = Array.IndexOf(_reportedHand, play.Card);
+            if (slot >= 0)
+                msg["card_index"] = slot;
+            if (play.Target != null && msg["target_index"] == null)
+            {
+                int target = Array.IndexOf(_reportedEnemies, play.Target);
+                if (target >= 0)
+                    msg["target_index"] = target;
+            }
+            _reportedHand = Array.Empty<CardModel>();
+            _reportedEnemies = Array.Empty<Creature>();
+        }
         // An AnyAlly card played, or a potion thrown, at a teammate: which one
         // (GH #1017), as the advisor's own actions name it. Absent otherwise,
         // so older advisors and every other action see the old message.
@@ -3202,7 +3227,9 @@ internal sealed class SimAdvisor
                     foreach (var c in result.combatCards ?? new())
                     {
                         CardModel? card = c.ToCardModelOrNull();
-                        cards.Add(SimCombatLog.ChoiceCard(card?.Id.Entry, card?.IsUpgraded ?? false));
+                        var chosen = SimCombatLog.ChoiceCard(card?.Id.Entry, card?.IsUpgraded ?? false);
+                        chosen["enchantment_amount"] = card?.Enchantment?.Amount ?? 0;
+                        cards.Add(chosen);
                     }
                     foreach (var c in result.deckCards ?? new())
                     {

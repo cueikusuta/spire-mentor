@@ -324,6 +324,94 @@ fn state_dict(state: &CombatState) -> Result<Value, String> {
     sts2_wire::emit::combat_state_to_value(state).map_err(|e| e.to_string())
 }
 
+// A bridge id can have a different registry spelling, e.g. INFINITE_BLADES_CARD.
+fn combat_identity(card: &Value) -> Identity {
+    let (id, upgraded) = identity(card);
+    let engine_id = sts2_workbench::combat_import::registry_card_id(&id, "$.card.id").unwrap_or(id);
+    (engine_id, upgraded)
+}
+
+// Hand pickers have no separate human_action. Use the actual input recorded
+// by SimCombatLog; the card's tail, RNG, powers and damage still run normally.
+fn completed_selection(state: &CombatState, board: &Value, wire: &Value) -> Option<Vec<usize>> {
+    if get(board, "player_count").as_u64().unwrap_or(1) > 1 {
+        return None;
+    }
+    let choice = sts2_wire::emit::pending_choice(state)?;
+    let options = list(&choice, "cards");
+    let mut events = list(board, "combat_log")
+        .iter()
+        .filter(|e| get(e, "kind") == "player_choice");
+    let event = events.next()?;
+    if events.next().is_some() {
+        return None;
+    }
+    match get(&choice, "kind").as_str()? {
+        "discard_from_hand" if get(event, "choice_type") == "CombatCard" => {
+            let chosen = list(event, "cards");
+            if chosen.is_empty()
+                || get(&choice, "min_select") != chosen.len()
+                || get(&choice, "max_select") != chosen.len()
+            {
+                return None;
+            }
+            let old = state_dict(state).ok()?;
+            let before = list(get(&old, "deck"), "hand");
+            let after = list(get(wire, "deck"), "hand");
+            if before.len() != options.len() {
+                return None;
+            }
+            let mut picks = Vec::new();
+            for card in chosen {
+                let id = combat_identity(card);
+                let amount = |c: &Value| as_int(get(c, "enchantment_amount")).unwrap_or(0);
+                let slot = before.iter().enumerate().position(|(n, c)| {
+                    if picks.contains(&n) || identity(c) != id {
+                        return false;
+                    }
+                    if let Some(value) = as_int(get(card, "enchantment_amount")) {
+                        return amount(c) == value;
+                    }
+                    // Legacy choice logs lack enchantment amounts. Only use
+                    // the remaining copies to disambiguate same-name cards.
+                    let same = |x: &&Value| identity(x) == id && amount(x) == amount(c);
+                    let count = before.iter().filter(same).count();
+                    count
+                        > after.iter().filter(same).count()
+                            + picks
+                                .iter()
+                                .filter(|&&i| {
+                                    amount(&before[i]) == amount(c) && identity(&before[i]) == id
+                                })
+                                .count()
+                })?;
+                picks.push(slot);
+            }
+            Some(picks)
+        }
+        "add_generated_free_to_hand" | "add_generated_to_hand"
+            if get(event, "choice_type") == "Index" =>
+        {
+            let [idx] = list(event, "indexes") else {
+                return None;
+            };
+            let index = usize::try_from(idx.as_u64()?).ok()?;
+            let offered = list(event, "offered");
+            if offered.len() != options.len()
+                || index >= options.len()
+                || !offered
+                    .iter()
+                    .map(combat_identity)
+                    .eq(options.iter().map(identity))
+            {
+                return None;
+            }
+            Some(vec![index])
+        }
+        _ => None,
+    }
+}
+
 /// A failed mirror call as the Python wrapper raised it.
 fn mirror_exc(label: &str, e: &MirrorError) -> String {
     match e {
@@ -540,6 +628,20 @@ impl AdvisorMirror {
             self.generation += 1;
         }
         self.catch_up_turns(wire);
+        if let Some(picks) = self
+            .live_state()
+            .and_then(|s| completed_selection(s, state, wire))
+        {
+            let action = json!({"action":"choose", "selection":picks});
+            if let Some(m) = self.live() {
+                if let Err(e) = m.advance(&action) {
+                    self.say(
+                        Level::Warning,
+                        format!("advisor could not finish selection: {e}"),
+                    );
+                }
+            }
+        }
         let teammates = {
             let n = get(state, "player_count");
             let n = if truthy(n) { py::int_of(n) } else { 1 };
@@ -770,10 +872,13 @@ impl AdvisorMirror {
         if self.expect_stale_report(&want) {
             return;
         }
-        let Some(idx) = hand.iter().position(|c| {
-            let id = c.get("id").map_or_else(String::new, py::str_of);
-            id.to_uppercase() == want.0 && truthy(get(c, "upgraded")) == want.1
-        }) else {
+        let engine_id = combat_identity(card);
+        let matches = |c: &Value| identity(c) == engine_id;
+        let reported = get(msg, "card_index")
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .filter(|&n| hand.get(n).is_some_and(matches));
+        let Some(idx) = reported.or_else(|| hand.iter().position(matches)) else {
             self.drop_fight(&format!("{} not in the mirror's hand to follow", want.0));
             self.bump("unfollowable", 1);
             return;
@@ -1414,6 +1519,39 @@ impl AdvisorMirror {
         picked_set_answer(cards, &picks, &head, line.as_deref())
     }
 
+    /// The next pick of a mandatory multi-pick hand select after the first
+    /// (`partial_count` picks made, possibly off-plan): the planned set less
+    /// what the player took, mapped onto the remaining cards. `None` when no
+    /// plan from the same source and offer is held.
+    fn partial_pick_answer(&self, state: &Value, cards: &[Value]) -> Option<Value> {
+        if get(state, "screen") != "NPlayerHand" {
+            return None;
+        }
+        let taken = get(state, "partial_count").as_u64().filter(|&v| v > 0)?;
+        let held = self.picks.as_ref()?;
+        let source = upper_name(get(state, "source_model"));
+        if (!source.is_empty() && held.source != source)
+            || held.offer.len() != cards.len() + usize::try_from(taken).ok()?
+        {
+            return None;
+        }
+        let mut offer = held.offer.clone();
+        for card in cards {
+            let idx = offer.iter().position(|id| *id == identity(card))?;
+            offer.remove(idx);
+        }
+        let mut plan = held.plan.clone();
+        for used in offer {
+            if let Some(idx) = plan.iter().position(|p| *p == used) {
+                plan.remove(idx);
+            }
+        }
+        let idx = cards
+            .iter()
+            .position(|c| Some(&identity(c)) == plan.first())?;
+        Some(picked_set_answer(cards, &[idx as i64], &held.head, None))
+    }
+
     /// `answer_card_select`: an IN-COMBAT `card_select` answered by the
     /// combat MCTS (or `picker`) on a fork of the carried fight re-parked on
     /// the world's choice, or `None` (counted as a decline).
@@ -1433,6 +1571,12 @@ impl AdvisorMirror {
             return None;
         }
         let cards = list(state, "cards").to_vec();
+        // The player may have picked a different first discard. The screen
+        // now holds only the remaining cards, not the full engine offer.
+        // Without a usable plan, fall through to the answer as before.
+        if let Some(answer) = self.partial_pick_answer(state, &cards) {
+            return Some(answer);
+        }
         if selected_count(state) > 0 {
             if let Some(r) = self.next_remembered_pick(get(state, "source_model"), &cards) {
                 return Some(self.remembered_pick_answer(state, r));
@@ -1875,6 +2019,51 @@ mod tests {
         );
         let single = json!({"max_select": 1, "prompt_key": "TO_EXHAUST"});
         assert_eq!(set_line(&single, &labels, &[2]), None);
+    }
+
+    #[test]
+    fn an_off_plan_first_discard_does_not_reopen_the_full_hand() {
+        let mut m = AdvisorMirror::new(true, false);
+        let original = vec![
+            json!({"id":"STRIKE_SILENT"}),
+            json!({"id":"DEFEND_SILENT"}),
+            json!({"id":"SURVIVOR"}),
+        ];
+        m.remember_picks(&json!("PREPARED"), &original, &[1, 2]);
+        let screen = json!({"screen":"NPlayerHand", "cards":&original[1..],
+            "source_model":"PREPARED", "partial_count":1, "combat":{}});
+        let result = m
+            .answer_card_select(
+                &screen,
+                Some(&RecommendConfig::default()),
+                None,
+                None,
+                None,
+                &mut |_, _, _, _, _| panic!("must not re-open the full choice"),
+            )
+            .unwrap();
+        assert_eq!(result["best"]["index"], 0);
+        assert_eq!(result["best"]["action"], "choose");
+    }
+
+    /// A partial pick with no plan held answers as before the plan existed:
+    /// it falls through to the normal path instead of returning early.
+    #[test]
+    fn a_partial_pick_without_a_plan_falls_through() {
+        let mut m = AdvisorMirror::new(true, false);
+        let screen = json!({"screen":"NPlayerHand",
+            "cards":[{"id":"DEFEND_SILENT"},{"id":"SURVIVOR"}],
+            "source_model":"PREPARED", "partial_count":1, "combat":{}});
+        let result = m.answer_card_select(
+            &screen,
+            Some(&RecommendConfig::default()),
+            None,
+            None,
+            None,
+            &mut |_, _, _, _, _| panic!("no live mirror to search"),
+        );
+        assert!(result.is_none());
+        assert_eq!(m.declines.get("no live mirror at the screen"), Some(&1));
     }
 
     /// GH #1770: pick 2 of a planned set keeps who planned it, says which
