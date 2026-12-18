@@ -356,9 +356,10 @@ feeds them to `AdvisorMirror` as the live advisor does: each board through
 `answer_card_select`.
 
 Each desync gets a kind: the pick it follows (`<entry>/<prompt>:<source>`,
-or `no_pick`) and the fields that diverged. `known_issue()` maps the kinds
-an open issue covers to that issue. A new kind, an adapter error or an
-unanswered select fails the sweep.
+or `no_pick`) and the fields that diverged. `KNOWN_KINDS` maps the kinds
+an open issue covers to that issue; it is empty since #2224 and #2226 were
+fixed. Any other desync, an adapter error or an unanswered select fails the
+sweep.
 
 ```bash
 python python/mod_host_drift.py sweep --seeds 8 --out logs/mod-host-drift   # corpora + report.json

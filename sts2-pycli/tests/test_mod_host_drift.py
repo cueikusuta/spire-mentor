@@ -30,25 +30,19 @@ def _mod_dll():
         pytest.skip(f"mod not buildable here: {ex}")
 
 
-def test_known_issue_rules():
-    assert drift.known_issue("after_pick:FromHand/TO_DISCARD:SURVIVOR $.deck.hand") == 2224
-    assert drift.known_issue("after_pick:FromHand/TO_EXHAUST:BURNING_PACT $.deck.hand") == 2226
-    assert (
-        drift.known_issue("after_pick:FromCombatPile/TO_EXHAUST:CLEANSE $.deck.draw_pile") == 2226
-    )
-    # A discard that diverges beyond the hand's order is not #2224.
-    assert (
-        drift.known_issue("after_pick:FromHand/TO_DISCARD:SURVIVOR $.deck.discard_pile,$.deck.hand")
-        is None
-    )
+def test_fixed_pick_desyncs_are_findings_again():
+    # #2224 and #2226 are fixed: a pick desync fails the sweep again.
+    assert drift.known_issue("after_pick:FromHand/TO_DISCARD:SURVIVOR $.deck.hand") is None
+    assert drift.known_issue("after_pick:FromHand/TO_EXHAUST:BURNING_PACT $.deck.hand") is None
     assert drift.known_issue("no_pick $.player.energy") is None
 
 
-def test_report_clean_only_without_new_kinds():
+def test_report_clean_only_without_new_kinds(monkeypatch):
+    monkeypatch.setattr(drift, "KNOWN_KINDS", [("after_pick:FromHand/TO_EXHAUST:", 1)])
     rep = drift.DriftReport(sessions=1)
     rep.kinds["after_pick:FromHand/TO_EXHAUST:BURNING_PACT $.deck.hand"] += 1
     assert rep.clean
-    assert rep.known == {2226: 1}
+    assert rep.known == {1: 1}
     rep.kinds["no_pick $.player.energy"] += 1
     assert not rep.clean
     assert rep.unknown_kinds == {"no_pick $.player.energy": 1}
@@ -82,6 +76,7 @@ def test_hosted_mod_sessions():
     # which asks for advice with its embedded board; the mirror answers it.
     _, rep = _session(drift.Scenario("Ironclad", "1"), mod_dll)
     assert rep.card_selects.get("answered", 0) >= 1, rep.summary()
+    assert rep.desyncs == 0, rep.summary()
     assert rep.clean, rep.summary()
 
 

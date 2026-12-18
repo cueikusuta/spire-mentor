@@ -388,28 +388,16 @@ def desync_kind(after_pick: str | None, paths: list[str]) -> str:
     return f"{'after_pick:' + after_pick if after_pick else 'no_pick'} {','.join(sorted(paths))}"
 
 
-def known_issue(kind: str) -> int | None:
-    """The open issue a desync kind is, or None for a new kind (a finding).
+# An open issue's desync kinds: (kind prefix, issue). Add a rule when a sweep
+# finds a kind an issue is filed for; drop it when the issue is fixed, so the
+# sweep fails if the kind comes back. #2224 and #2226 were fixed by following
+# every in-combat pick (`advisor_mirror.rs` `picked_cards`).
+KNOWN_KINDS: list[tuple[str, int]] = []
 
-    Each rule names its issue; drop the rule when the issue is fixed, so the
-    sweep fails if the kind comes back.
-    """
-    pick, _, paths = kind.partition(" ")
-    if not pick.startswith("after_pick:"):
-        return None
-    entry = pick.removeprefix("after_pick:").split(":", 1)[0]
-    # A hand discard: FromHandForDiscard runs through FromHand, whose name
-    # the mod's capture keeps; the prompt names the discard.
-    discard = entry == "FromHand/TO_DISCARD"
-    # #2224: a discard of one of several identical copies; the mirror
-    # discards another copy, so the hand ends in a different order.
-    if discard and paths == "$.deck.hand":
-        return 2224
-    # #2226: the mirror follows only a hand discard's pick (and a generated
-    # choose-a-card); any other pick leaves the card parked mid-play.
-    if not discard:
-        return 2226
-    return None
+
+def known_issue(kind: str) -> int | None:
+    """The open issue a desync kind is, or None for a new kind (a finding)."""
+    return next((issue for prefix, issue in KNOWN_KINDS if kind.startswith(prefix)), None)
 
 
 def replay(

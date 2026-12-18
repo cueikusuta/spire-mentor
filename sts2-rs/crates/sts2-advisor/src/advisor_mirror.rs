@@ -331,8 +331,9 @@ fn combat_identity(card: &Value) -> Identity {
     (engine_id, upgraded)
 }
 
-// Hand pickers have no separate human_action. Use the actual input recorded
-// by SimCombatLog; the card's tail, RNG, powers and damage still run normally.
+// In-combat pickers have no separate human_action. Use the actual input
+// recorded by SimCombatLog; the card's tail, RNG, powers and damage still run
+// normally.
 fn completed_selection(state: &CombatState, board: &Value, wire: &Value) -> Option<Vec<usize>> {
     if get(board, "player_count").as_u64().unwrap_or(1) > 1 {
         return None;
@@ -346,49 +347,10 @@ fn completed_selection(state: &CombatState, board: &Value, wire: &Value) -> Opti
     if events.next().is_some() {
         return None;
     }
+    if get(event, "choice_type") == "CombatCard" {
+        return picked_cards(state, &choice, options, list(event, "cards"), wire);
+    }
     match get(&choice, "kind").as_str()? {
-        "discard_from_hand" if get(event, "choice_type") == "CombatCard" => {
-            let chosen = list(event, "cards");
-            if chosen.is_empty()
-                || get(&choice, "min_select") != chosen.len()
-                || get(&choice, "max_select") != chosen.len()
-            {
-                return None;
-            }
-            let old = state_dict(state).ok()?;
-            let before = list(get(&old, "deck"), "hand");
-            let after = list(get(wire, "deck"), "hand");
-            if before.len() != options.len() {
-                return None;
-            }
-            let mut picks = Vec::new();
-            for card in chosen {
-                let id = combat_identity(card);
-                let amount = |c: &Value| as_int(get(c, "enchantment_amount")).unwrap_or(0);
-                let slot = before.iter().enumerate().position(|(n, c)| {
-                    if picks.contains(&n) || identity(c) != id {
-                        return false;
-                    }
-                    if let Some(value) = as_int(get(card, "enchantment_amount")) {
-                        return amount(c) == value;
-                    }
-                    // Legacy choice logs lack enchantment amounts. Only use
-                    // the remaining copies to disambiguate same-name cards.
-                    let same = |x: &&Value| identity(x) == id && amount(x) == amount(c);
-                    let count = before.iter().filter(same).count();
-                    count
-                        > after.iter().filter(same).count()
-                            + picks
-                                .iter()
-                                .filter(|&&i| {
-                                    amount(&before[i]) == amount(c) && identity(&before[i]) == id
-                                })
-                                .count()
-                })?;
-                picks.push(slot);
-            }
-            Some(picks)
-        }
         "add_generated_free_to_hand" | "add_generated_to_hand"
             if get(event, "choice_type") == "Index" =>
         {
@@ -410,6 +372,134 @@ fn completed_selection(state: &CombatState, board: &Value, wire: &Value) -> Opti
         }
         _ => None,
     }
+}
+
+/// The deck key of the pile `locate_card` names.
+fn pile_key(pile: &str) -> Option<&'static str> {
+    Some(match pile {
+        "hand" => "hand",
+        "draw" => "draw_pile",
+        "discard" => "discard_pile",
+        "exhaust" => "exhaust_pile",
+        _ => return None,
+    })
+}
+
+/// A card as the piles are compared: identity plus enchantment amount.
+fn pile_card(card: &Value) -> (Identity, i64) {
+    (
+        identity(card),
+        as_int(get(card, "enchantment_amount")).unwrap_or(0),
+    )
+}
+
+const COMPARED_PILES: [&str; 4] = ["hand", "draw_pile", "discard_pile", "exhaust_pile"];
+
+/// The option slots a `CombatCard` pick row names (GH #2226).
+///
+/// The row names each picked card by id, upgrade and enchantment amount,
+/// never by slot. With one candidate per card the pick is that slot. With
+/// identical copies on offer, which copy the world took decides the pile
+/// order that follows (GH #2224), so each candidate selection is played on a
+/// clone and the one whose piles match the world's board wins.
+fn picked_cards(
+    state: &CombatState,
+    choice: &Value,
+    options: &[Value],
+    chosen: &[Value],
+    wire: &Value,
+) -> Option<Vec<usize>> {
+    const MAX_CANDIDATES: usize = 64;
+    let n = chosen.len();
+    let min = get(choice, "min_select").as_u64()?;
+    let max = get(choice, "max_select").as_u64()?;
+    let count = u64::try_from(n).ok()?;
+    if n == 0 || count < min || count > max || n > options.len() {
+        return None;
+    }
+    let old = state_dict(state).ok()?;
+    // Each option's card as the piles show it (with its enchantment amount).
+    let cards: Vec<Value> = options
+        .iter()
+        .map(|o| {
+            let located = pile_key(get(o, "pile").as_str().unwrap_or(""))
+                .zip(get(o, "index").as_u64())
+                .and_then(|(key, i)| list(get(&old, "deck"), key).get(usize::try_from(i).ok()?));
+            located.cloned().unwrap_or_else(|| o.clone())
+        })
+        .collect();
+    let wanted: Vec<Vec<usize>> = chosen
+        .iter()
+        .map(|card| {
+            let id = combat_identity(card);
+            let amount = as_int(get(card, "enchantment_amount"));
+            (0..cards.len())
+                .filter(|&i| {
+                    identity(&cards[i]) == id
+                        && amount.is_none_or(|a| {
+                            as_int(get(&cards[i], "enchantment_amount")).unwrap_or(0) == a
+                        })
+                })
+                .collect()
+        })
+        .collect();
+    // Every assignment of distinct slots; copies of one card in slot order,
+    // so a permutation of the same copies is not tried twice.
+    let mut selections: Vec<Vec<usize>> = Vec::new();
+    let mut stack: Vec<Vec<usize>> = vec![Vec::new()];
+    while let Some(partial) = stack.pop() {
+        let k = partial.len();
+        if k == n {
+            selections.push(partial);
+            if selections.len() > MAX_CANDIDATES {
+                return None;
+            }
+            continue;
+        }
+        let floor = (0..k)
+            .rev()
+            .find(|&j| combat_identity(&chosen[j]) == combat_identity(&chosen[k]))
+            .map(|j| partial[j]);
+        for &slot in wanted[k].iter().rev() {
+            if partial.contains(&slot) || floor.is_some_and(|f| slot <= f) {
+                continue;
+            }
+            let mut next = partial.clone();
+            next.push(slot);
+            stack.push(next);
+        }
+    }
+    if selections.len() <= 1 {
+        return selections.pop();
+    }
+    let world = get(wire, "deck");
+    let score = |selection: &Vec<usize>| -> usize {
+        let mut probe = state.clone();
+        let action = json!({"action": "choose", "selection": selection});
+        if apply_step(&mut probe, &action).is_err() {
+            return 0;
+        }
+        let Ok(after) = state_dict(&probe) else {
+            return 0;
+        };
+        COMPARED_PILES
+            .iter()
+            .filter(|key| {
+                list(get(&after, "deck"), key)
+                    .iter()
+                    .map(pile_card)
+                    .eq(list(world, key).iter().map(pile_card))
+            })
+            .count()
+    };
+    let mut best: Option<(usize, Vec<usize>)> = None;
+    for selection in selections {
+        let s = score(&selection);
+        if best.as_ref().is_none_or(|(b, _)| s > *b) {
+            best = Some((s, selection));
+        }
+    }
+    best.map(|(_, selection)| selection)
 }
 
 /// A failed mirror call as the Python wrapper raised it.
@@ -1887,6 +1977,158 @@ mod tests {
             .declines
             .contains_key("a card is mid-play, so the turn is not ending"));
         assert_eq!(m.stats()["replays_attempted"], 0);
+    }
+
+    /// GH #2226 / #2224: a world fight where `card` (in the opening hand)
+    /// is played and its pick takes the LAST offered copy of each of
+    /// `picks`, followed by the mirror from the logged `player_choice` row.
+    /// Returns the mirror's stats after the next board.
+    fn follow_pick(character: &str, deck: &[&str], card: &str, picks: &[&str]) -> Value {
+        let deck: Vec<String> = deck.iter().map(|s| (*s).to_owned()).collect();
+        let (mut world, seed) = (1..200)
+            .find_map(|seed| {
+                let s = sts2_wire::scenario::build_scenario_state_for_version(
+                    sts2_core::GameVersion::V0_111_0,
+                    seed,
+                    character,
+                    &deck,
+                    70,
+                    80,
+                    &[],
+                    &[],
+                    "SHRINKER_BEETLE_WEAK",
+                    0,
+                    None,
+                    None,
+                )
+                .expect("builds");
+                let hand =
+                    sts2_wire::emit::combat_state_to_value(&s).unwrap()["deck"]["hand"].clone();
+                hand.as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c["id"] == card)
+                    .then_some((s, seed))
+            })
+            .expect("a seed with the card in the opening hand");
+        let wire = sts2_wire::emit::combat_state_to_value(&world).unwrap();
+        let mut m = AdvisorMirror::new(true, false);
+        assert!(
+            m.on_combat_board(&wire, &json!({"act": 1, "floor": 3})),
+            "seed {seed}"
+        );
+        let slot = wire["deck"]["hand"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|c| c["id"] == card)
+            .unwrap();
+        let play = json!({"action": "play", "card_index": slot, "target_index": null});
+        assert_eq!(apply_step(&mut world, &play), Ok("pending_choice"));
+        m.on_world_action(&play_msg(card, Value::Null));
+        let choice = sts2_wire::emit::pending_choice(&world).unwrap();
+        let options = choice["cards"].as_array().unwrap();
+        let mut selection: Vec<usize> = Vec::new();
+        for id in picks {
+            let i = (0..options.len())
+                .rev()
+                .find(|i| options[*i]["id"] == *id && !selection.contains(i))
+                .unwrap_or_else(|| panic!("{id} is offered"));
+            selection.push(i);
+        }
+        assert_ne!(
+            apply_step(
+                &mut world,
+                &json!({"action": "choose", "selection": selection})
+            ),
+            Ok("pending_choice")
+        );
+        let cards: Vec<Value> = picks
+            .iter()
+            .map(|id| json!({"id": id, "upgraded": false, "enchantment_amount": 0}))
+            .collect();
+        let board = json!({"act": 1, "floor": 3, "combat_log": [{
+            "kind": "player_choice", "choice_type": "CombatCard", "cards": cards,
+        }]});
+        let after = sts2_wire::emit::combat_state_to_value(&world).unwrap();
+        assert!(m.on_combat_board(&after, &board));
+        m.stats()
+    }
+
+    fn assert_followed(stats: &Value) {
+        assert_eq!(stats["desyncs"], 0, "{stats}");
+        assert_eq!(stats["seeds"], 1, "the mirror was not reseeded: {stats}");
+    }
+
+    #[test]
+    fn a_hand_exhaust_pick_is_followed() {
+        let mut deck = vec!["BURNING_PACT"];
+        deck.extend(["STRIKE_IRONCLAD", "DEFEND_IRONCLAD"].repeat(2));
+        assert_followed(&follow_pick(
+            "Ironclad",
+            &deck,
+            "BURNING_PACT",
+            &["STRIKE_IRONCLAD"],
+        ));
+    }
+
+    #[test]
+    fn a_hand_upgrade_pick_is_followed() {
+        let mut deck = vec!["ARMAMENTS"];
+        deck.extend(["STRIKE_IRONCLAD", "DEFEND_IRONCLAD"].repeat(2));
+        assert_followed(&follow_pick(
+            "Ironclad",
+            &deck,
+            "ARMAMENTS",
+            &["STRIKE_IRONCLAD"],
+        ));
+    }
+
+    #[test]
+    fn a_draw_pile_pick_is_followed() {
+        let mut deck = vec!["SEANCE"];
+        deck.extend(["STRIKE_NECROBINDER", "DEFEND_NECROBINDER"].repeat(5));
+        assert_followed(&follow_pick(
+            "Necrobinder",
+            &deck,
+            "SEANCE",
+            &["DEFEND_NECROBINDER"],
+        ));
+    }
+
+    #[test]
+    fn a_multi_card_discard_takes_the_copies_the_world_took() {
+        let mut deck = vec!["HIDDEN_DAGGERS"];
+        deck.extend([
+            "STRIKE_SILENT",
+            "DEFEND_SILENT",
+            "STRIKE_SILENT",
+            "DEFEND_SILENT",
+        ]);
+        assert_followed(&follow_pick(
+            "Silent",
+            &deck,
+            "HIDDEN_DAGGERS",
+            &["STRIKE_SILENT", "DEFEND_SILENT"],
+        ));
+    }
+
+    #[test]
+    fn a_discard_of_one_of_several_copies_keeps_the_hand_order() {
+        // GH #2224: the mirror used to discard the first copy.
+        let deck = [
+            "SURVIVOR",
+            "STRIKE_SILENT",
+            "DEFEND_SILENT",
+            "STRIKE_SILENT",
+            "DEFEND_SILENT",
+        ];
+        assert_followed(&follow_pick(
+            "Silent",
+            &deck,
+            "SURVIVOR",
+            &["STRIKE_SILENT"],
+        ));
     }
 
     /// GH #1918: a killing play reports `target_index: null`; the advice's
