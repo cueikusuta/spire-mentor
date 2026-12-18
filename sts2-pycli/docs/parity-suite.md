@@ -374,6 +374,12 @@ deck.
 
 Not modelled: frame timing (tfriedel/spire-mentor#65's race), and the
 screens the host has no node tree for (map, rewards, shop, events).
+Real sessions cover those: the shipped advisor records every live session
+to `<app data>/logs/requests/` (GH #2214; earlier ones gzipped, the newest
+30 kept), and `replay` reads a `.jsonl.gz` as is. A session that drifts
+becomes a fixture in `tests/fixtures/mod_host_drift/`, which
+`tests/test_mirror_recorded_sessions.py` replays without a game (two hosted
+sessions that drifted on #2224 and #2226 seed it).
 Recorded real sessions cover those (#2214).
 
 ## 8. Wheel/venv discipline (read before running anything)

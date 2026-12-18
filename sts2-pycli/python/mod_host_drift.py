@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import collections
 import contextlib
+import gzip
 import json
 import os
 import random
@@ -467,8 +468,14 @@ def replay(
 
 
 def replay_corpus(path: Path, card_select_sims: int = 16) -> DriftReport:
-    """Replay a recorded ``--record-requests`` corpus (one message per line)."""
-    with path.open(encoding="utf-8") as f:
+    """Replay a recorded ``--record-requests`` corpus (one message per line).
+
+    The shipped advisor records every live session to
+    ``<app data>/logs/requests/`` and gzips the earlier ones (GH #2214);
+    ``.gz`` reads the same.
+    """
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as f:
         messages = [json.loads(line) for line in f if line.strip()]
     return replay(messages, name=path.name, card_select_sims=card_select_sims)
 
