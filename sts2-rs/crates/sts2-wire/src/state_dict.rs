@@ -5423,6 +5423,40 @@ pub fn state_from_dict_impl(parsed: &ParsedState) -> WireResult<CoreCombatState>
         }
     }
 
+    // --- Living Fog bomb slots ---
+    //
+    // `LivingFogNormal.Slots = ["bomb1", .., "bomb5", "livingFog"]`: the fog
+    // holds slot 5 and BLOAT gives each Gas Bomb the LOWEST slot no living
+    // enemy holds (`EncounterModel.GetNextSlot`, `FirstOrDefault`).
+    // `living_fog_bloat_effect` reads the free slot from `enemy_slot()`:
+    // left unstamped, every bomb slot looks free and a sixth living bomb is
+    // summoned. The bombs' exact slots are not on the wire; the k listed
+    // living bombs take the bottom k bomb slots in order (exact unless a
+    // lower bomb died while a higher one lived). Same best-effort contract
+    // as the Ovicopter stamp above.
+    if let Some(fog_pos) = parsed
+        .encounter
+        .iter()
+        .position(|e| e.kind == MonsterKind::LivingFog && !e.is_dead && !e.is_escaped)
+    {
+        const LIVING_FOG_SLOT: u8 = 5;
+        let mut bombs = 0u8;
+        for ((i, e), uid) in parsed
+            .encounter
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.is_escaped)
+            .zip(enemy_uids.iter())
+        {
+            if i == fog_pos {
+                state.set_enemy_slot(*uid, LIVING_FOG_SLOT);
+            } else if !e.is_dead && e.kind == MonsterKind::GasBomb && bombs < LIVING_FOG_SLOT {
+                state.set_enemy_slot(*uid, bombs);
+                bombs += 1;
+            }
+        }
+    }
+
     // --- C# `Enemies`-order (slot) restoration for reviver rosters ---
     //
     // The adapter wire lists ALIVE enemies in C# `Enemies` order and
