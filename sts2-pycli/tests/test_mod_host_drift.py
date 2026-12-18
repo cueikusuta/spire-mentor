@@ -79,6 +79,14 @@ def test_hosted_mod_sessions():
     assert rep.desyncs == 0, rep.summary()
     assert rep.clean, rep.summary()
 
+    # Human-style (GH #2212): enchanted copies, potions drunk at random,
+    # picks in random click order.
+    messages, rep = _session(drift.Scenario("Silent", "1", human=True), mod_dll)
+    potions = [m for m in messages if m.get("type") == "human_action" and m.get("potion")]
+    assert potions, "the driver drank a potion"
+    assert rep.desyncs == 0, rep.summary()
+    assert rep.clean, rep.summary()
+
 
 @pytest.mark.slow
 def test_sweep_every_character():

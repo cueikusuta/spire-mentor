@@ -92,6 +92,26 @@ SILENT_62_DECK: list[Any] = [
 SILENT_62_RELICS = ["RING_OF_THE_SNAKE", "ART_OF_WAR"]
 
 
+#: Human-style scenarios (GH #2212): potions to drink at off-plan moments,
+#: rotated per seed. Fire Potion aims (and can land a killing blow); Attack
+#: Potion opens a generated choose-a-card; Gambler's Brew a free multi-card
+#: discard; Liquid Memories a discard-pile pick; Touch of Insanity a hand pick.
+HUMAN_POTIONS: list[list[str]] = [
+    ["FIRE_POTION", "ATTACK_POTION", "GAMBLERS_BREW"],
+    ["LIQUID_MEMORIES", "TOUCH_OF_INSANITY", "BLOCK_POTION"],
+]
+
+
+def human_extras(character: str) -> list[str]:
+    """Copies of the basics that differ only by enchantment amount (GH #2212).
+
+    The play report and the pick row name a card by id and enchantment
+    amount, so these test that the mirror tells the copies apart.
+    """
+    c = character.upper()
+    return [f"STRIKE_{c}@SHARP:1", f"STRIKE_{c}@SHARP:3", f"DEFEND_{c}@NIMBLE:2"]
+
+
 class ModUnavailable(RuntimeError):
     """The mod cannot be built here (no game binaries to compile against)."""
 
@@ -105,10 +125,13 @@ class Scenario:
     deck: list[Any] | None = None
     relics: list[str] | None = None
     room: str = "monster"
+    #: Human-style (GH #2212): enchanted copies and potions on top of the
+    #: pick deck, and the driver drinks potions at random moments.
+    human: bool = False
 
     @property
     def name(self) -> str:
-        return f"{self.character}-{self.seed}"
+        return f"{self.character}-{'h' if self.human else ''}{self.seed}"
 
 
 def build_mod(version: str = sts2_client.GAME_VERSION) -> Path:
@@ -205,10 +228,13 @@ def _ok(reply: dict[str, Any], what: str) -> dict[str, Any]:
 def record_session(sc: Scenario, mod_dll: Path, max_steps: int = 120) -> list[dict[str, Any]]:
     """Play one seeded fight with the mod hosted; return every message it sent.
 
-    The driver plays a random legal action (an end turn 15% of the time), and
-    picks a random legal set at each card select. After each step it runs the
-    mod's queued timers (``mod_pump``), as frames would, so its debounced
-    requests and retries go out before the next step.
+    The driver plays the way a person can (GH #2212): a random legal action,
+    so any copy of a card, any target, an end turn (15% of the time) and a
+    potion (20% of the time, when one can be drunk) wherever the advice was
+    elsewhere; at each card select a random legal set, picked in a random
+    order. After each step it runs the mod's queued timers (``mod_pump``),
+    as frames would, so its debounced requests and retries go out before the
+    next step. Nothing answers the mod's advice requests while it plays.
     """
     rng = random.Random(f"{sc.character}|{sc.seed}")
     # The host reads the DLL's path at spawn; Game copies the environment.
@@ -230,9 +256,13 @@ def record_session(sc: Scenario, mod_dll: Path, max_steps: int = 120) -> list[di
         if deck is None:
             start_deck = [str(c["id"]).removeprefix("CARD.") for c in st["player"]["deck"]]
             deck = start_deck + PICK_CARDS.get(sc.character, [])
+            if sc.human:
+                deck = deck + human_extras(sc.character)
         kw: dict[str, Any] = {"deck": deck}
         if sc.relics:
             kw["relics"] = sc.relics
+        if sc.human:
+            kw["potions"] = HUMAN_POTIONS[rng.randrange(len(HUMAN_POTIONS))]
         _ok(g.set_player(**kw), "set_player")
         port = _free_port()
         _ok(g.send({"cmd": "mod_host", "port": port}), "mod_host")
@@ -255,15 +285,19 @@ def record_session(sc: Scenario, mod_dll: Path, max_steps: int = 120) -> list[di
                 lo = int(st.get("min_select") or 0)
                 hi = min(int(st.get("max_select") or 0), n)
                 k = rng.randint(min(lo, hi), hi)
-                picks = sorted(rng.sample(range(n), k))
+                # In the order a person might click them: the first pick of
+                # a two-card picker is not always the leftmost.
+                picks = rng.sample(range(n), k)
                 st = g.select_cards(",".join(map(str, picks))) if picks else g.skip_select()
             elif decision == "combat_play":
                 acts = g.legal_actions()["actions"]
-                a = (
-                    dict(rng.choice(acts))
-                    if rng.random() < 0.85 or len(acts) == 1
-                    else {"action": "end_turn"}
-                )
+                potions = [x for x in acts if x["action"] == "use_potion"]
+                if potions and rng.random() < 0.2:
+                    a = dict(rng.choice(potions))
+                elif rng.random() < 0.85 or len(acts) == 1:
+                    a = dict(rng.choice(acts))
+                else:
+                    a = {"action": "end_turn"}
                 st = g.act(a.pop("action"), **a)
             else:
                 break
@@ -481,11 +515,12 @@ def replay_corpus(path: Path, card_select_sims: int = 16) -> DriftReport:
 
 
 def scenarios(characters: list[str], seeds: int, first_seed: int = 1) -> list[Scenario]:
-    """Each character's starter deck plus its pick cards, and the #62 Silent deck."""
+    """Per seed, each character's pick deck, its human-style variant, and the #62 deck."""
     out: list[Scenario] = []
     for i in range(first_seed, first_seed + seeds):
         rooms = ("monster", "monster", "elite")
         out += [Scenario(c, str(i), room=rooms[i % 3]) for c in characters]
+        out += [Scenario(c, str(i), room=rooms[(i + 1) % 3], human=True) for c in characters]
         if "Silent" in characters:
             out.append(Scenario("Silent", f"62-{i}", SILENT_62_DECK, SILENT_62_RELICS))
     return out

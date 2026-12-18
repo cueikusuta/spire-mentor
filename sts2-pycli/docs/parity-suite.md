@@ -348,8 +348,14 @@ describes the open pick to the mod's screen describer, so the mod sends its
 `PlayerChoiceReceived` with the result kind the game syncs, so the mod logs
 its `player_choice` row.
 
-A seeded random driver plays each fight, and every message the mod sends is
-recorded in the `realgame_advisor --record-requests` format. The replay then
+A seeded random driver plays each fight the way a person can (GH #2212):
+any copy of a card, any target, end turns and potions (Fire, Attack,
+Gambler's Brew, Liquid Memories, Touch of Insanity) at random moments, and
+multi-card picks in random click order. The human-style scenarios (`-h`)
+add copies that differ only by enchantment amount. Nothing answers the
+mod's advice while it plays, so no move follows the advice. Every message
+the mod sends is recorded in the `realgame_advisor --record-requests`
+format. The replay then
 feeds them to `AdvisorMirror` as the live advisor does: each board through
 `combat_wire` into `on_combat_board`, each `human_action` into
 `on_world_action`, and each in-combat `card_select` into
