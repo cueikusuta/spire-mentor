@@ -163,11 +163,8 @@ fn overrides(card_id: CardId, upgraded: bool) -> Overrides {
         | CardId::Connoisseur
         | CardId::ForbiddenTome
         | CardId::Backyard
-        | CardId::OilCan
         | CardId::MasterRepair
-        | CardId::Overflow
-        | CardId::BlackMarket
-        | CardId::DebtTransfer => o.scaling = true,
+        | CardId::Overflow => o.scaling = true,
         _ => {}
     }
     o
