@@ -733,10 +733,20 @@ impl RunPolicy for BrokerMetaPolicy {
                             | CardId::MasterBlade
                             | CardId::PreOpen
                             | CardId::Replica
+                            | CardId::CompoundInterest
+                            | CardId::Connoisseur
+                            | CardId::MoneyLaundering
+                            | CardId::BreakageInsurance
                     ) || self.weights.upg_bonus.get(&c.card_id).copied().unwrap_or(0.0) >= 0.18)
             });
             let base_rest = if view.act_index >= 1 { 0.34 } else { 0.28 };
-            let rest_threshold = if view.act_floor >= 13 { base_rest + 0.10 } else { base_rest };
+            let rest_threshold = if view.act_index >= 2 && view.act_floor >= 13 {
+                0.50
+            } else if view.act_floor >= 13 {
+                base_rest + 0.10
+            } else {
+                base_rest
+            };
             let smith_hp_min = if view.act_floor < 13 { 0.60 } else { 0.68 };
             if hp_ratio <= rest_threshold {
                 if let Some(pos) = actions
