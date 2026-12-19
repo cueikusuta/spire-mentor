@@ -17261,6 +17261,12 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     if crate::broker::player_power_amount(state, PowerKind::VipElixir) > 0 {
         score += 0.035 * combat_remaining;
     }
+    if state.player.current_hp * 5 <= state.player.max_hp.max(1) * 2
+        && (crate::broker::player_power_amount(state, PowerKind::SilkVeil) > 0
+            || crate::broker::player_power_amount(state, PowerKind::BreakageInsurance) > 0)
+    {
+        score += 0.015 * combat_remaining;
+    }
     // 7. Broker Strength/Dexterity & early-turn VipTreatment setup value
     let str_amt = crate::broker::player_power_amount(state, PowerKind::Strength).clamp(-4, 12);
     let dex_amt = crate::broker::player_power_amount(state, PowerKind::Dexterity).clamp(-4, 12);
