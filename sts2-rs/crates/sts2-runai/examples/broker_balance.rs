@@ -771,10 +771,11 @@ impl RunPolicy for BrokerMetaPolicy {
                         let cid = view.deck.get(*idx).map(|c| c.card_id);
                         let upg_b = cid.and_then(|id| self.weights.upg_bonus.get(&id).copied()).unwrap_or(0.0);
                         let card_b = cid.and_then(|id| self.weights.card_bonus.get(&id).copied()).unwrap_or(0.0) * 0.25;
-                        // Key cost-reduction / Innate / Retain upgrades in v1.4.1
+                        // Key cost-reduction / Innate / Retain / Engine upgrades in v1.4.1
                         let key_upg = match cid {
                             Some(CardId::SpecialOrder | CardId::Extravaganza | CardId::VipTreatment | CardId::Backyard) => 0.22,
                             Some(CardId::Deposit | CardId::MasterBlade | CardId::PreOpen | CardId::Replica) => 0.14,
+                            Some(CardId::CompoundInterest | CardId::Connoisseur | CardId::MoneyLaundering | CardId::BreakageInsurance) => 0.10,
                             _ => 0.0,
                         };
                         let mut ctx_upg = 0.0;
