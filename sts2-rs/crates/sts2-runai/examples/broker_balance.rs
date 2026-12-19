@@ -1450,6 +1450,8 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let val_seeds: Vec<i32> = (1501..=1564).collect();
         let mut best_weights = weights.clone();
         let mut best_val_score = f64::NEG_INFINITY;
+        let mut second_best_weights: Option<BrokerWeights> = None;
+        let mut second_best_val_score = f64::NEG_INFINITY;
         let num_epochs = 7;
         let mut prev2_tr: Vec<RunTelemetry> = Vec::new();
         let mut prev_tr: Vec<RunTelemetry> = Vec::new();
@@ -1480,13 +1482,63 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
                 let vr = eval_batch(&val_seeds, &weights, 0.0, sims, boss_sims);
                 let vs = summarize_runs(&format!("Val Epoch {epoch}"), &vr, tv.elapsed().as_secs_f64());
                 if vs > best_val_score {
+                    if best_val_score.is_finite() {
+                        second_best_val_score = best_val_score;
+                        second_best_weights = Some(best_weights.clone());
+                    }
                     best_val_score = vs;
                     best_weights = weights.clone();
+                } else if vs > second_best_val_score {
+                    second_best_val_score = vs;
+                    second_best_weights = Some(weights.clone());
                 }
             }
         }
+        // Helper: linear weight-space blend (1-alpha)*a + alpha*b
+        let blend_weights = |a: &BrokerWeights, b: &BrokerWeights, alpha: f64| -> BrokerWeights {
+            let keep = 1.0 - alpha;
+            let mut blended = a.clone();
+            let blend_map = |dst: &mut HashMap<CardId, f64>, src: &HashMap<CardId, f64>| {
+                for (&k, &v) in src {
+                    let e = dst.entry(k).or_insert(0.0);
+                    *e = keep * (*e) + alpha * v;
+                }
+            };
+            blend_map(&mut blended.card_bonus, &b.card_bonus);
+            blend_map(&mut blended.upg_bonus, &b.upg_bonus);
+            for act in 0..3 {
+                blend_map(&mut blended.act_card_bonus[act], &b.act_card_bonus[act]);
+            }
+            for (&k, &v) in &b.pair_bonus {
+                let e = blended.pair_bonus.entry(k).or_insert(0.0);
+                *e = keep * (*e) + alpha * v;
+            }
+            for (&k, &v) in &b.relic_bonus {
+                let e = blended.relic_bonus.entry(k).or_insert(0.0);
+                *e = keep * (*e) + alpha * v;
+            }
+            blended.skip_bias = keep * blended.skip_bias + alpha * b.skip_bias;
+            blended.deck_size_penalty = keep * blended.deck_size_penalty + alpha * b.deck_size_penalty;
+            blended.shady_synergy = keep * blended.shady_synergy + alpha * b.shady_synergy;
+            blended.debt_synergy = keep * blended.debt_synergy + alpha * b.debt_synergy;
+            blended.curse_synergy = keep * blended.curse_synergy + alpha * b.curse_synergy;
+            blended.durability_synergy = keep * blended.durability_synergy + alpha * b.durability_synergy;
+            blended
+        };
+        // SWA candidate: 50/50 average of top-2 validation checkpoints before Stage-2 Refine
+        if let Some(ref sb) = second_best_weights {
+            let swa = blend_weights(&best_weights, sb, 0.50);
+            let tv_swa = Instant::now();
+            let vr_swa = eval_batch(&val_seeds, &swa, 0.0, sims, boss_sims);
+            let vs_swa = summarize_runs("Val SWA(top2)", &vr_swa, tv_swa.elapsed().as_secs_f64());
+            if vs_swa > best_val_score {
+                best_val_score = vs_swa;
+                best_weights = swa;
+            }
+        }
         // Stage-2 high-sim refinement epoch starting from best validation checkpoint
-        weights = best_weights.clone();
+        let anchor_weights = best_weights.clone();
+        weights = anchor_weights.clone();
         let ref_n = (n_train / 2).clamp(32, 128);
         let ref_sims = sims.max(80);
         let ref_boss_sims = boss_sims.max(160);
@@ -1506,35 +1558,9 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             best_val_score = vs_ref;
             best_weights = weights.clone();
         } else {
-            // Multi-alpha weight-space EMA blend grid (0.35, 0.50, 0.65) between best_weights and refined weights
+            // Multi-alpha weight-space EMA blend grid (0.35, 0.50, 0.65) against fixed anchor_weights
             for &alpha in &[0.35f64, 0.50, 0.65] {
-                let keep = 1.0 - alpha;
-                let mut blended = best_weights.clone();
-                let blend_map = |dst: &mut HashMap<CardId, f64>, src: &HashMap<CardId, f64>| {
-                    for (&k, &v) in src {
-                        let e = dst.entry(k).or_insert(0.0);
-                        *e = keep * (*e) + alpha * v;
-                    }
-                };
-                blend_map(&mut blended.card_bonus, &weights.card_bonus);
-                blend_map(&mut blended.upg_bonus, &weights.upg_bonus);
-                for a in 0..3 {
-                    blend_map(&mut blended.act_card_bonus[a], &weights.act_card_bonus[a]);
-                }
-                for (&k, &v) in &weights.pair_bonus {
-                    let e = blended.pair_bonus.entry(k).or_insert(0.0);
-                    *e = keep * (*e) + alpha * v;
-                }
-                for (&k, &v) in &weights.relic_bonus {
-                    let e = blended.relic_bonus.entry(k).or_insert(0.0);
-                    *e = keep * (*e) + alpha * v;
-                }
-                blended.skip_bias = keep * blended.skip_bias + alpha * weights.skip_bias;
-                blended.deck_size_penalty = keep * blended.deck_size_penalty + alpha * weights.deck_size_penalty;
-                blended.shady_synergy = keep * blended.shady_synergy + alpha * weights.shady_synergy;
-                blended.debt_synergy = keep * blended.debt_synergy + alpha * weights.debt_synergy;
-                blended.curse_synergy = keep * blended.curse_synergy + alpha * weights.curse_synergy;
-                blended.durability_synergy = keep * blended.durability_synergy + alpha * weights.durability_synergy;
+                let blended = blend_weights(&anchor_weights, &weights, alpha);
                 let tv_ema = Instant::now();
                 let vr_ema = eval_batch(&val_seeds, &blended, 0.0, sims, boss_sims);
                 let vs_ema = summarize_runs(&format!("Val Refine EMA({alpha:.2})"), &vr_ema, tv_ema.elapsed().as_secs_f64());
