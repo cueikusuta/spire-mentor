@@ -555,7 +555,7 @@ impl RunPolicy for BrokerMetaPolicy {
                             | CardId::Replica
                     ) || self.weights.upg_bonus.get(&c.card_id).copied().unwrap_or(0.0) >= 0.18)
             });
-            let rest_threshold = if view.act_index >= 1 { 0.52 } else { 0.42 };
+            let rest_threshold = if view.act_index >= 1 { 0.34 } else { 0.28 };
             if hp_ratio <= rest_threshold {
                 if let Some(pos) = actions
                     .iter()
@@ -563,7 +563,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 {
                     return Some(pos);
                 }
-            } else if has_key_upg && hp_ratio >= 0.58 {
+            } else if has_key_upg && hp_ratio >= 0.65 {
                 if let Some(pos) = actions
                     .iter()
                     .position(|a| matches!(a, RunAction::RestOption { idx: 1 }))
