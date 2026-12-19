@@ -929,6 +929,8 @@ impl RunPolicy for BrokerMetaPolicy {
                                 } else {
                                     let need = if hp_ratio < 0.65 || view.act_index >= 1 {
                                         0.62
+                                    } else if view.act_index == 0 && hp_ratio > 0.70 {
+                                        0.23
                                     } else {
                                         0.38
                                     };
