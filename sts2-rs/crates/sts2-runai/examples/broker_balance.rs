@@ -366,10 +366,10 @@ impl BrokerMetaPolicy {
         } else if copies >= 2 {
             s -= 0.14 * (copies as f64 - 1.0);
         }
-        // Progressive deck-size penalty beyond 22 cards to prevent 30+ card bloat
-        if deck.len() > 22 {
-            let over = (deck.len() - 22) as f64;
-            s -= 0.045 * over + 0.003 * over * over;
+        // Progressive deck-size penalty beyond 24 cards: prevents 30+ card bloat without blocking late win-cons
+        if deck.len() > 24 {
+            let over = (deck.len() - 24) as f64;
+            s -= 0.032 * over + 0.002 * over * over;
         }
 
         // Act-phase curve guidance using real Broker card_stats
@@ -1000,15 +1000,20 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             let cur = weights.card_bonus.entry(cid).or_insert(0.0);
             *cur = (*cur + lr * (lift / 12.0)).clamp(-1.5, 1.5);
         }
-        // Act-stratified survivorship-controlled lift adjustment (prior m_act = 10)
+        // Act-stratified survivorship-controlled lift adjustment (stronger shrinkage in Act 2/3 to prevent small-n noise)
         for a in 0..3 {
-            if act_reach_cnt[a] >= 8 {
+            let (min_cnt, m_act, act_lr, clamp_lim) = if a == 0 {
+                (4usize, 10.0, 0.45, 0.55)
+            } else {
+                (6usize, 16.0, 0.35, 0.45)
+            };
+            if act_reach_cnt[a] >= 10 {
                 let act_base = act_reach_sum[a] / act_reach_cnt[a] as f64;
                 if let Some(&(sa, ca)) = sum_present_act[a].get(&cid) {
-                    if ca >= 3 {
-                        let act_lift = (sa - act_base * ca as f64) / (ca as f64 + 10.0);
+                    if ca >= min_cnt {
+                        let act_lift = (sa - act_base * ca as f64) / (ca as f64 + m_act);
                         let cur = weights.act_card_bonus[a].entry(cid).or_insert(0.0);
-                        *cur = (*cur + lr * 0.50 * (act_lift / 14.0)).clamp(-0.75, 0.75);
+                        *cur = (*cur + lr * act_lr * (act_lift / 14.0)).clamp(-clamp_lim, clamp_lim);
                     }
                 }
             }
