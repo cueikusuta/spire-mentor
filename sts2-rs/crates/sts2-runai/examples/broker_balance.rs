@@ -925,7 +925,8 @@ impl RunPolicy for BrokerMetaPolicy {
                                     .copied()
                                     .unwrap_or(0.0);
                                 let price_div = if view.gold >= 300 { 650.0 } else { 480.0 };
-                                base_anchor + 0.65 + rb + act3_spend - (offer.price as f64 / price_div)
+                                let early_relic = if view.act_index <= 1 { 0.08 } else { 0.0 };
+                                base_anchor + 0.65 + early_relic + rb + act3_spend - (offer.price as f64 / price_div)
                             } else {
                                 -9.0
                             }
