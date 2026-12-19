@@ -425,6 +425,16 @@ impl BrokerMetaPolicy {
                 }
             }
         }
+        // Act 1/2 AoE readiness floor for multi-enemy hallways and Act 2 elites
+        if act_index <= 1 && st.aoe {
+            let aoe_cnt = deck
+                .iter()
+                .filter(|(did, dupg)| sts2_runai::eval::card_stats::card_stats(*did, *dupg).aoe)
+                .count();
+            if aoe_cnt < 2 {
+                s += 0.07;
+            }
+        }
         // Maintain brisk cycle speed in thicker (24+) Broker decks
         if deck.len() >= 24 && (st.draw >= 2.0 || st.energy >= 1.0) {
             s += 0.06;
