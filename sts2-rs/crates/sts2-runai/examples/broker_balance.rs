@@ -689,13 +689,6 @@ impl RunPolicy for BrokerMetaPolicy {
                                 0.0
                             }
                         }
-                        MapPointType::Unknown | MapPointType::Treasure => {
-                            if hp_ratio <= 0.45 {
-                                0.22
-                            } else {
-                                0.0
-                            }
-                        }
                         _ => 0.0,
                     }
                 };
@@ -706,18 +699,6 @@ impl RunPolicy for BrokerMetaPolicy {
                         if let Some(coord) = children.iter().find(|c| c.col == *col) {
                             if let Some(node) = map.nodes.get(coord) {
                                 bonus = room_bonus(node.room);
-                                // 2-ply lookahead: value the best reachable next floor room (0.35 weight)
-                                if !node.children.is_empty() {
-                                    let best_next = node
-                                        .children
-                                        .iter()
-                                        .filter_map(|gc| map.nodes.get(gc))
-                                        .map(|gn| room_bonus(gn.room))
-                                        .fold(f64::NEG_INFINITY, f64::max);
-                                    if best_next.is_finite() {
-                                        bonus += 0.35 * best_next;
-                                    }
-                                }
                             }
                         }
                     }
