@@ -17057,6 +17057,10 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         if !debt_synergy && state.player.current_hp * 3 <= state.player.max_hp.max(1) {
             score -= 0.025 * ratio * combat_remaining;
         }
+        // Productive debt fuel under CompoundInterest when safely below debt limit (<=85%)
+        if crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0 && ratio <= 0.85 {
+            score += 0.015 * ratio * combat_remaining;
+        }
     }
 
     // 2. Broker engine & scaling powers (encourage MCTS to establish key Broker
