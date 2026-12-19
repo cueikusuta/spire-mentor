@@ -1369,6 +1369,41 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         if vs_ref >= best_val_score {
             best_val_score = vs_ref;
             best_weights = weights.clone();
+        } else {
+            // Try 50/50 weight-space EMA blend between best_weights and refined weights
+            let mut blended = best_weights.clone();
+            let blend_map = |dst: &mut HashMap<CardId, f64>, src: &HashMap<CardId, f64>| {
+                for (&k, &v) in src {
+                    let e = dst.entry(k).or_insert(0.0);
+                    *e = 0.5 * (*e) + 0.5 * v;
+                }
+            };
+            blend_map(&mut blended.card_bonus, &weights.card_bonus);
+            blend_map(&mut blended.upg_bonus, &weights.upg_bonus);
+            for a in 0..3 {
+                blend_map(&mut blended.act_card_bonus[a], &weights.act_card_bonus[a]);
+            }
+            for (&k, &v) in &weights.pair_bonus {
+                let e = blended.pair_bonus.entry(k).or_insert(0.0);
+                *e = 0.5 * (*e) + 0.5 * v;
+            }
+            for (&k, &v) in &weights.relic_bonus {
+                let e = blended.relic_bonus.entry(k).or_insert(0.0);
+                *e = 0.5 * (*e) + 0.5 * v;
+            }
+            blended.skip_bias = 0.5 * blended.skip_bias + 0.5 * weights.skip_bias;
+            blended.deck_size_penalty = 0.5 * blended.deck_size_penalty + 0.5 * weights.deck_size_penalty;
+            blended.shady_synergy = 0.5 * blended.shady_synergy + 0.5 * weights.shady_synergy;
+            blended.debt_synergy = 0.5 * blended.debt_synergy + 0.5 * weights.debt_synergy;
+            blended.curse_synergy = 0.5 * blended.curse_synergy + 0.5 * weights.curse_synergy;
+            blended.durability_synergy = 0.5 * blended.durability_synergy + 0.5 * weights.durability_synergy;
+            let tv_ema = Instant::now();
+            let vr_ema = eval_batch(&val_seeds, &blended, 0.0, sims, boss_sims);
+            let vs_ema = summarize_runs("Val Refine EMA Blend", &vr_ema, tv_ema.elapsed().as_secs_f64());
+            if vs_ema > best_val_score {
+                best_val_score = vs_ema;
+                best_weights = blended;
+            }
         }
         weights = best_weights;
         println!("  [Selected best validation checkpoint: val_score={best_val_score:.2}]");
