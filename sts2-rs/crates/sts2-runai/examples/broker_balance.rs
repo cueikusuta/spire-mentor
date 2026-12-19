@@ -777,7 +777,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 let mut best_val = f64::NEG_INFINITY;
                 for (ai, act) in actions.iter().enumerate() {
                     if let RunAction::SmithCard { idx } = act {
-                        let base_anchor = if ai == base_idx { 0.18 } else { 0.0 };
+                        let base_anchor = if ai == base_idx { 0.12 } else { 0.0 };
                         let cid = view.deck.get(*idx).map(|c| c.card_id);
                         let upg_b = cid.and_then(|id| self.weights.upg_bonus.get(&id).copied()).unwrap_or(0.0);
                         let card_b = cid.and_then(|id| self.weights.card_bonus.get(&id).copied()).unwrap_or(0.0) * 0.25;
@@ -860,7 +860,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 let mut best_val = f64::NEG_INFINITY;
                 let act3_spend = if view.act_index >= 2 { 0.16 } else { 0.0 };
                 for (ai, act) in actions.iter().enumerate() {
-                    let base_anchor = if ai == base_idx { 0.25 } else { 0.0 };
+                    let base_anchor = if ai == base_idx { 0.14 } else { 0.0 };
                     let val = match act {
                         RunAction::ShopRemoveCard { deck_idx } => {
                             if let Some((cid, upg)) = deck_pairs.get(*deck_idx) {
