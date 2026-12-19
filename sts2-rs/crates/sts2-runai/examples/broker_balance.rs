@@ -303,7 +303,7 @@ struct BrokerMetaPolicy {
     epsilon: f64,
     rng_state: u64,
     ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
-    offered_cards: Vec<(CardId, bool)>,
+    offered_cards_shared: std::sync::Arc<std::sync::Mutex<Vec<(CardId, bool)>>>,
     trace_enabled: bool,
     trace_lines: Vec<String>,
 }
@@ -315,6 +315,7 @@ impl BrokerMetaPolicy {
         seed: i32,
         trace_enabled: bool,
         ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
+        offered_cards_shared: std::sync::Arc<std::sync::Mutex<Vec<(CardId, bool)>>>,
     ) -> Self {
         Self {
             inner: HeuristicPolicy::new(),
@@ -322,7 +323,7 @@ impl BrokerMetaPolicy {
             epsilon,
             rng_state: (seed as u64).wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407),
             ever_owned_shared,
-            offered_cards: Vec::new(),
+            offered_cards_shared,
             trace_enabled,
             trace_lines: Vec::new(),
         }
@@ -344,10 +345,26 @@ impl BrokerMetaPolicy {
         let act_slot = (act_index as usize).min(2);
         let mut s = *self.weights.card_bonus.get(&cid).unwrap_or(&0.0)
             + *self.weights.act_card_bonus[act_slot].get(&cid).unwrap_or(&0.0);
-        // Mild duplicate penalty so decks stay balanced (relaxed for 0-cost/key synergies)
+        // Card-type-aware duplicate penalty: non-stacking Powers suffer sharp diminishing returns
         let copies = deck.iter().filter(|(id, _)| *id == cid).count();
-        if copies >= 2 {
-            s -= 0.16 * (copies as f64 - 1.0);
+        let is_diminishing_power = matches!(
+            cid,
+            CardId::VipTreatment
+                | CardId::GrandMerchant
+                | CardId::FireSale
+                | CardId::UnlimitedTab
+                | CardId::HiddenLedger
+                | CardId::CompoundInterest
+                | CardId::DoubleContract
+                | CardId::BreakageInsurance
+                | CardId::Connoisseur
+                | CardId::MarginTrading
+                | CardId::ForbiddenTome
+        );
+        if is_diminishing_power && copies >= 1 {
+            s -= 0.28 * (copies as f64);
+        } else if copies >= 2 {
+            s -= 0.14 * (copies as f64 - 1.0);
         }
         // Progressive deck-size penalty beyond 22 cards to prevent 30+ card bloat
         if deck.len() > 22 {
@@ -507,8 +524,10 @@ impl RunPolicy for BrokerMetaPolicy {
                     RunAction::PickCardReward { idx } => idx,
                     _ => None,
                 };
-                for (oi, c) in offers.iter().enumerate() {
-                    self.offered_cards.push((c.card_id, picked_oi == Some(oi)));
+                if let Ok(mut guard) = self.offered_cards_shared.lock() {
+                    for (oi, c) in offers.iter().enumerate() {
+                        guard.push((c.card_id, picked_oi == Some(oi)));
+                    }
                 }
                 return Some(chosen_idx);
             }
@@ -718,12 +737,15 @@ fn run_single_broker(
     let budget = CombatBudgetKind::EvalStrong.budget(Some(sims), Some(boss_sims)).unwrap();
     let ever_owned_shared =
         std::sync::Arc::new(std::sync::Mutex::new(HashMap::<CardId, (bool, bool, u8)>::new()));
+    let offered_cards_shared =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::<(CardId, bool)>::new()));
     let meta = BrokerMetaPolicy::new(
         weights.clone(),
         epsilon,
         seed,
         trace,
         std::sync::Arc::clone(&ever_owned_shared),
+        std::sync::Arc::clone(&offered_cards_shared),
     );
     let mut pol = MctsCombatPolicy::new(meta, budget, seed);
     let cfg = FullRunConfig {
@@ -753,7 +775,11 @@ fn run_single_broker(
             entry.0 = true;
         }
     }
-    let (offered, trace_lines) = (Vec::new(), Vec::new());
+    let offered = offered_cards_shared
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let trace_lines = Vec::new();
     let tel = RunTelemetry {
         seed,
         won,
@@ -889,6 +915,8 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     let mut act_reach_cnt = [0usize; 3];
     let mut sum_upg: HashMap<CardId, (f64, usize)> = HashMap::new();
     let mut sum_base: HashMap<CardId, (f64, usize)> = HashMap::new();
+    let mut offer_picked: HashMap<CardId, (f64, usize)> = HashMap::new();
+    let mut offer_skipped: HashMap<CardId, (f64, usize)> = HashMap::new();
 
     for r in runs {
         let sc = progress_score(r.won, r.act_index, r.floor);
@@ -929,14 +957,45 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             e.0 += sc;
             e.1 += 1;
         }
+        // Counterfactual offer-controlled tracking (deduplicated per run per card)
+        let mut seen_picked: HashSet<CardId> = HashSet::new();
+        let mut seen_skipped: HashSet<CardId> = HashSet::new();
+        for &(cid, picked) in &r.offered_cards {
+            if picked {
+                seen_picked.insert(cid);
+            } else {
+                seen_skipped.insert(cid);
+            }
+        }
+        for cid in &seen_picked {
+            let e = offer_picked.entry(*cid).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+        for cid in &seen_skipped {
+            if !seen_picked.contains(cid) {
+                let e = offer_skipped.entry(*cid).or_default();
+                e.0 += sc;
+                e.1 += 1;
+            }
+        }
     }
 
-    // Empirical-Bayes shrunk lift update (prior weight m = 8)
+    // Empirical-Bayes shrunk lift update (prior weight m = 8), blended with counterfactual offer lift
     let m = 8.0;
     let mut single_lift: HashMap<CardId, f64> = HashMap::new();
     for &cid in BROKER_POOL_IDS {
         if let Some(&(s, c)) = sum_present.get(&cid) {
-            let lift = (s - base_score * c as f64) / (c as f64 + m);
+            let mut lift = (s - base_score * c as f64) / (c as f64 + m);
+            if let (Some(&(sp, cp)), Some(&(ss, cs))) =
+                (offer_picked.get(&cid), offer_skipped.get(&cid))
+            {
+                if cp >= 3 && cs >= 3 {
+                    let cf_raw = (sp / cp as f64) - (ss / cs as f64);
+                    let cf_shrink = (cp.min(cs) as f64) / (cp.min(cs) as f64 + 8.0);
+                    lift = 0.65 * lift + 0.35 * (cf_raw * cf_shrink);
+                }
+            }
             single_lift.insert(cid, lift);
             let cur = weights.card_bonus.entry(cid).or_insert(0.0);
             *cur = (*cur + lr * (lift / 12.0)).clamp(-1.5, 1.5);
