@@ -1,0 +1,170 @@
+﻿name: Broker Balance Retrain & Parallel Matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: "Balance preset to apply via apply_balance_preset.py"
+        required: true
+        default: "user_v1"
+        type: string
+      n_train:
+        description: "Training runs per epoch (0 = reuse committed broker_weights.tsv)"
+        required: true
+        default: "128"
+        type: string
+      shards:
+        description: "Number of parallel evaluation shards (1..20)"
+        required: true
+        default: "10"
+        type: string
+      runs_per_shard:
+        description: "Evaluation runs per shard"
+        required: true
+        default: "2048"
+        type: string
+      sims:
+        description: "MCTS simulations during eval"
+        required: true
+        default: "30"
+        type: string
+      eval_eps:
+        description: "Exploration epsilon during eval"
+        required: true
+        default: "0.20"
+        type: string
+      bench_runs:
+        description: "Pure AI benchmark runs (0 = skip)"
+        required: true
+        default: "64"
+        type: string
+
+jobs:
+  build-and-train:
+    name: Build & Retrain (${{ inputs.preset }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      shard_list: ${{ steps.gen-shards.outputs.shard_list }}
+    defaults:
+      run:
+        working-directory: sts2-rs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sts2-rs
+          shared-key: "broker-ab-v1"
+
+      - name: Apply balance preset
+        run: python3 scripts/apply_balance_preset.py "${{ inputs.preset }}"
+
+      - name: Build broker_balance (release)
+        run: cargo build --release -p sts2-runai --example broker_balance
+
+      - name: Train ML weights & run Post-ML benchmark
+        env:
+          BROKER_WEIGHTS_PATH: ${{ github.workspace }}/sts2-rs/train_out/broker_weights.tsv
+          BROKER_OUT_DIR: ${{ github.workspace }}/sts2-rs/train_out
+        run: |
+          mkdir -p "$BROKER_OUT_DIR"
+          if [ "${{ inputs.n_train }}" != "0" ]; then
+            ./target/release/examples/broker_balance \
+              ml "${{ inputs.n_train }}" 0 "${{ inputs.sims }}" "${{ inputs.eval_eps }}" skip_vanilla \
+              | tee "$BROKER_OUT_DIR/train.log"
+          else
+            cp broker_weights.tsv "$BROKER_WEIGHTS_PATH"
+          fi
+          if [ "${{ inputs.bench_runs }}" != "0" ]; then
+            ./target/release/examples/broker_balance bench "${{ inputs.bench_runs }}" 100 \
+              | tee "$BROKER_OUT_DIR/bench.log"
+          fi
+
+      - name: Generate shard matrix list
+        id: gen-shards
+        run: |
+          python3 -c "import json; n=max(1,min(20,int('${{ inputs.shards }}'))); print('shard_list='+json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
+
+      - name: Upload binary and trained weights
+        uses: actions/upload-artifact@v4
+        with:
+          name: broker-trained-bundle
+          path: |
+            sts2-rs/target/release/examples/broker_balance
+            sts2-rs/train_out/broker_weights.tsv
+            sts2-rs/train_out/*.log
+          retention-days: 14
+
+  eval-matrix:
+    name: Eval Shard ${{ matrix.shard }}
+    needs: build-and-train
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.build-and-train.outputs.shard_list) }}
+    steps:
+      - name: Download trained bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: broker-trained-bundle
+          path: bundle
+
+      - name: Run shard evaluation
+        env:
+          BROKER_WEIGHTS_PATH: ${{ github.workspace }}/bundle/train_out/broker_weights.tsv
+          BROKER_OUT_DIR: ${{ github.workspace }}/shard_out
+          SHARD_IDX: ${{ matrix.shard }}
+          RUNS_PER_SHARD: ${{ inputs.runs_per_shard }}
+        run: |
+          chmod +x bundle/target/release/examples/broker_balance
+          mkdir -p "$BROKER_OUT_DIR"
+          export BROKER_SEED_OFFSET=$((SHARD_IDX * RUNS_PER_SHARD))
+          ./bundle/target/release/examples/broker_balance \
+            ml 0 "$RUNS_PER_SHARD" "${{ inputs.sims }}" "${{ inputs.eval_eps }}" skip_vanilla \
+            | tee "$BROKER_OUT_DIR/shard.log"
+
+      - name: Upload shard results
+        uses: actions/upload-artifact@v4
+        with:
+          name: broker-shard-${{ matrix.shard }}
+          path: |
+            shard_out/*.csv
+            shard_out/shard.log
+          retention-days: 14
+
+  merge-reports:
+    name: Merge Shard Reports
+    needs: [build-and-train, eval-matrix]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download trained bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: broker-trained-bundle
+          path: bundle
+
+      - name: Download all shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: broker-shard-*
+          path: all_shards
+
+      - name: Merge shard CSVs
+        run: |
+          python3 sts2-rs/scripts/merge_broker_balance.py all_shards merged_out | tee -a "$GITHUB_STEP_SUMMARY"
+          cp bundle/train_out/broker_weights.tsv merged_out/
+          cp bundle/train_out/*.log merged_out/ 2>/dev/null || true
+
+      - name: Upload merged balance report
+        uses: actions/upload-artifact@v4
+        with:
+          name: broker-balance-merged
+          path: merged_out/*
+          retention-days: 30

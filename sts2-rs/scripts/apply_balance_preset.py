@@ -52,6 +52,23 @@ def cap_extravaganza(text: str, base_cap: int, upg_cap: int) -> str:
     return text.replace(old, new, 1)
 
 
+
+def patch_extravaganza_no_discount(text: str) -> str:
+    old = "spawn_shady_goods_to_hand(state, slots, upgraded, 0, true);"
+    new = "spawn_shady_goods_to_hand(state, slots, false, 0, false);"
+    if old not in text:
+        raise RuntimeError("mod.rs: Extravaganza spawn line not found")
+    return text.replace(old, new, 1)
+
+
+def patch_master_repair_upg(text: str) -> str:
+    old = "let rep = p.repair.max(2);"
+    new = "let rep = p.repair.max(2) + i32::from(upgraded);"
+    if old not in text:
+        raise RuntimeError("mod.rs: MasterRepair rep line not found")
+    return text.replace(old, new, 1)
+
+
 def apply_preset(preset: str) -> None:
     if preset == "baseline":
         print("Preset 'baseline': no changes applied.")
@@ -94,6 +111,64 @@ def apply_preset(preset: str) -> None:
         params = replace_param_field(params, "FireSale", "effect", "6")
         params = replace_param_field(params, "FireSale", "upg_effect", "4")
 
+
+    elif preset == "user_v1":
+        # 1. 大盤振る舞い: 1(0)コスト、手札いっぱいに訳アリ品を加えるのみ（0コスト化・UG品質化なし）
+        specs = replace_upgrade_delta(
+            specs, "Extravaganza",
+            "CardId::Extravaganza => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+        )
+        mod = patch_extravaganza_no_discount(mod)
+        # 2. 特注便: 2(1)コスト
+        specs = replace_spec_field(specs, "SpecialOrder", "cost", "2")
+        specs = replace_upgrade_delta(
+            specs, "SpecialOrder",
+            "CardId::SpecialOrder => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),",
+        )
+        # 3. バックヤード: 1コスト、（天賦）1ブロック
+        specs = replace_spec_field(specs, "Backyard", "cost", "1")
+        params = replace_param_field(params, "Backyard", "effect", "1")
+        # 4. つるはし: 効果は元のままダメージ-1 -> 5(7)ダメージ
+        specs = replace_spec_field(specs, "BulkPurchase", "base_damage", "5")
+        specs = replace_upgrade_delta(
+            specs, "BulkPurchase",
+            "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(7), base_block: None, keywords: None }),",
+        )
+        # 5. 夜逃げ: 4(6)ダメージ、単体攻撃に変更
+        specs = replace_spec_field(specs, "NightFlight", "target_type", "TargetType::Enemy")
+        params = replace_param_field(params, "NightFlight", "is_aoe", "false")
+        params = replace_param_field(params, "NightFlight", "extra", "4")
+        params = replace_param_field(params, "NightFlight", "upg_extra", "2")
+        # 6. レプリカ: 1(0)コスト、2枚コピー
+        specs = replace_upgrade_delta(
+            specs, "Replica",
+            "CardId::Replica => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+        )
+        params = replace_param_field(params, "Replica", "draw", "2")
+        params = replace_param_field(params, "Replica", "upg_draw", "0")
+        # 7. デポジット: 18(24)ブロック
+        specs = replace_spec_field(specs, "Deposit", "base_block", "18")
+        specs = replace_upgrade_delta(
+            specs, "Deposit",
+            "CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(24), keywords: None }),",
+        )
+        # 8. プレオープン: 1コストに
+        specs = replace_spec_field(specs, "PreOpen", "cost", "1")
+        # 9. オイル缶: 0コスト +2(3)
+        specs = replace_spec_field(specs, "MasterRepair", "cost", "0")
+        specs = replace_upgrade_delta(
+            specs, "MasterRepair",
+            "CardId::MasterRepair => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: None }),",
+        )
+        mod = patch_master_repair_upg(mod)
+        # 10. リストック: 変更無し
+        # 11. 名刀: 18(23)ダメージ
+        specs = replace_spec_field(specs, "MasterBlade", "base_damage", "18")
+        specs = replace_upgrade_delta(
+            specs, "MasterBlade",
+            "CardId::MasterBlade => Some(CardUpgradeDelta { cost: None, base_damage: Some(23), base_block: None, keywords: None }),",
+        )
+
     if preset in ("buff_bottom", "combined", "bulk_upg_fix"):
         specs = replace_spec_field(specs, "Deposit", "base_block", "18")
         specs = replace_upgrade_delta(
@@ -123,7 +198,7 @@ def apply_preset(preset: str) -> None:
             "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),",
         )
 
-    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix"):
+    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1"):
         raise ValueError(f"Unknown preset: {preset}")
 
     SPECS.write_text(specs, encoding="utf-8")
