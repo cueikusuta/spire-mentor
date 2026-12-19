@@ -1,4 +1,6 @@
 //! Phase 3: Broker Mod Diagnostic, Fair Vanilla Benchmark, ML Policy Optimization & Card Balance Analysis.
+//! (v1.4.1 100-Loop Campaign Finalized: Broker MCTS leaf eval + 7-epoch recency-weighted 3-epoch replay +
+//!  64-seed disjoint validation + Top-3 SWA + Stage-2 high-sim Refine + Post-Refine SWA.)
 //!
 //! Modes (CLI arg 1):
 //!   diag              - Turn-by-turn sanity trace of Broker seed 1 + 8-seed deck/death audit.
