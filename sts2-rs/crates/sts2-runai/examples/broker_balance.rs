@@ -861,6 +861,26 @@ fn summarize_runs(label: &str, runs: &[RunTelemetry], elapsed: f64) -> f64 {
 }
 
 fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], lr: f64) {
+    // Mild L2 weight decay before epoch update to prevent early noisy exploration spikes from sticking
+    let decay = 0.94;
+    for v in weights.card_bonus.values_mut() {
+        *v *= decay;
+    }
+    for v in weights.pair_bonus.values_mut() {
+        *v *= decay;
+    }
+    for v in weights.relic_bonus.values_mut() {
+        *v *= decay;
+    }
+    for v in weights.upg_bonus.values_mut() {
+        *v *= decay;
+    }
+    for act_map in &mut weights.act_card_bonus {
+        for v in act_map.values_mut() {
+            *v *= decay;
+        }
+    }
+
     let n = runs.len().max(1) as f64;
     let base_score = runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum::<f64>() / n;
     let mut sum_present: HashMap<CardId, (f64, usize)> = HashMap::new();
@@ -1102,33 +1122,53 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             );
         }
     } else {
-        for epoch in 1..=5 {
-            let eps = match epoch {
-                1 => 0.45,
-                2 => 0.30,
-                3 => 0.20,
-                4 => 0.12,
-                _ => 0.06,
-            };
+        // Internal validation split (disjoint from training 1..=512 and held-out test 1001..=1064)
+        let val_seeds: Vec<i32> = (901..=932).collect();
+        let mut best_weights = weights.clone();
+        let mut best_val_score = f64::NEG_INFINITY;
+        let num_epochs = 6;
+        for epoch in 1..=num_epochs {
+            let t = (epoch - 1) as f64 / (num_epochs - 1) as f64;
+            let eps = 0.04 + 0.5 * (0.42 - 0.04) * (1.0 + (std::f64::consts::PI * t).cos());
+            let epoch_lr = 0.70 - 0.25 * t;
             let train_seeds: Vec<i32> = ((epoch - 1) * n_train + 1..=epoch * n_train).collect();
             let te = Instant::now();
             let tr = eval_batch(&train_seeds, &weights, eps, sims, boss_sims);
             summarize_runs(&format!("Train Epoch {epoch} (eps={eps:.2})"), &tr, te.elapsed().as_secs_f64());
-            update_weights_from_runs(&mut weights, &tr, 0.65);
+            update_weights_from_runs(&mut weights, &tr, epoch_lr);
+            if epoch >= 3 {
+                let tv = Instant::now();
+                let vr = eval_batch(&val_seeds, &weights, 0.0, sims, boss_sims);
+                let vs = summarize_runs(&format!("Val Epoch {epoch}"), &vr, tv.elapsed().as_secs_f64());
+                if vs > best_val_score {
+                    best_val_score = vs;
+                    best_weights = weights.clone();
+                }
+            }
         }
-        // Stage-2 high-sim refinement epoch so final weights align with MCTS tactical strength
+        // Stage-2 high-sim refinement epoch starting from best validation checkpoint
+        weights = best_weights.clone();
         let ref_n = (n_train / 2).clamp(32, 128);
         let ref_sims = sims.max(60);
         let ref_boss_sims = boss_sims.max(120);
-        let ref_seeds: Vec<i32> = (5 * n_train + 1..=5 * n_train + ref_n).collect();
+        let ref_seeds: Vec<i32> = (num_epochs * n_train + 1..=num_epochs * n_train + ref_n).collect();
         let tr_ref_t = Instant::now();
         let tr_ref = eval_batch(&ref_seeds, &weights, 0.05, ref_sims, ref_boss_sims);
         summarize_runs(
-            &format!("Refine Epoch 6 ({ref_sims}/{ref_boss_sims})"),
+            &format!("Refine Epoch 7 ({ref_sims}/{ref_boss_sims})"),
             &tr_ref,
             tr_ref_t.elapsed().as_secs_f64(),
         );
-        update_weights_from_runs(&mut weights, &tr_ref, 0.45);
+        update_weights_from_runs(&mut weights, &tr_ref, 0.42);
+        let tv_ref = Instant::now();
+        let vr_ref = eval_batch(&val_seeds, &weights, 0.0, sims, boss_sims);
+        let vs_ref = summarize_runs("Val Refine Epoch 7", &vr_ref, tv_ref.elapsed().as_secs_f64());
+        if vs_ref >= best_val_score {
+            best_val_score = vs_ref;
+            best_weights = weights.clone();
+        }
+        weights = best_weights;
+        println!("  [Selected best validation checkpoint: val_score={best_val_score:.2}]");
         if let Err(e) = weights.save_to_file(weights_path) {
             eprintln!("  [WARN] failed to save {}: {e}", weights_path.display());
         } else {
