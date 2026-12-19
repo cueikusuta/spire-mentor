@@ -437,6 +437,30 @@ pub fn on_card_exhausted(
                 None,
             );
         }
+        // `CurseReturn` (`呪い返し`): whenever a Curse is exhausted, return
+        // every `CurseReturn` in the discard pile to hand (up to max hand size 10).
+        if !state.is_over && state.player.hand.len() < 10 {
+            let mut returned: smallvec::SmallVec<[CardUid; 4]> = smallvec::SmallVec::new();
+            let mut i = 0;
+            while i < state.player.discard.len()
+                && state.player.hand.len() + returned.len() < 10
+            {
+                let uid = state.player.discard[i];
+                let is_cr = state
+                    .cards
+                    .get((uid.0.get() as usize).saturating_sub(1))
+                    .is_some_and(|c| c.card_id == CardId::CurseReturn);
+                if is_cr {
+                    state.player.discard.remove(i);
+                    returned.push(uid);
+                } else {
+                    i += 1;
+                }
+            }
+            for uid in returned {
+                state.player.hand.push(uid);
+            }
+        }
     }
     if player_has_relic(state, RelicKind::BlackBrazier)
         && state.combat_log.cards_exhausted_this_combat > 0

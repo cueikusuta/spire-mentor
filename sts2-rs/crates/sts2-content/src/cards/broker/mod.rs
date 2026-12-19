@@ -39,7 +39,17 @@ fn spawn_shady_callback(
             break;
         }
         let idx = state.rng.next_int_exclusive(0, n as i32) as usize;
-        let cid = SHADY_GOODS_IDS[idx];
+        let mut cid = SHADY_GOODS_IDS[idx];
+        // C# `Kaleidoscope` only appears when current energy >= 4.
+        if cid == CardId::Kaleidoscope && state.player.energy < 4 && n > 1 {
+            let alt = state.rng.next_int_exclusive(0, (n - 1) as i32) as usize;
+            cid = SHADY_GOODS_IDS
+                .iter()
+                .copied()
+                .filter(|&id| id != CardId::Kaleidoscope)
+                .nth(alt)
+                .unwrap_or(SHADY_GOODS_IDS[0]);
+        }
         if let Some(mut card) = card_pod_from_id(cid, upgraded) {
             if cost_discount > 0 {
                 let cur = card.local_cost();

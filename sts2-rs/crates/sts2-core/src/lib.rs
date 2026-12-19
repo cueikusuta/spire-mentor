@@ -17145,6 +17145,50 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         score += pin_bonus.clamp(-0.04, 0.07) * combat_remaining;
     }
 
+    // 5. Next-turn setup (`Futures` / EnergyNextTurn / DrawCardsNextTurn),
+    // playable Shady Goods in hand (`Replica`), and durability reserve (`MasterRepair`):
+    // Shallow MCTS rollouts (sims=30) frequently terminate before next-turn
+    // resources or copied/repaired cards pay off, so value them directly.
+    let next_e = crate::broker::player_power_amount(state, PowerKind::EnergyNextTurn).max(0);
+    let next_d = crate::broker::player_power_amount(state, PowerKind::DrawCardsNextTurn).max(0);
+    if next_e > 0 || next_d > 0 {
+        let next_bonus = 0.024 * (next_e.min(3) as f32) + 0.014 * (next_d.min(4) as f32);
+        score += next_bonus.min(0.09) * combat_remaining;
+    }
+
+    let mut shady_in_hand: i32 = 0;
+    for &uid in &state.player.hand {
+        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+            if crate::broker::is_shady_goods(c.card_id) {
+                shady_in_hand += 1;
+            }
+        }
+    }
+    if shady_in_hand > 0 {
+        score += (0.012 * (shady_in_hand.min(4) as f32)) * combat_remaining;
+    }
+
+    let mut total_durability: i32 = 0;
+    for &uid in state
+        .player
+        .hand
+        .iter()
+        .chain(state.player.draw.iter())
+        .chain(state.player.discard.iter())
+    {
+        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+            let max_d = crate::broker::max_durability(c.card_id);
+            if max_d > 0 {
+                let cur = c.combat_var(crate::cards::VarKey::BrokerDurability);
+                let eff = if cur <= 0 { max_d } else { cur };
+                total_durability += eff.min(10);
+            }
+        }
+    }
+    if total_durability > 0 {
+        score += (0.003 * (total_durability.min(20) as f32)) * combat_remaining;
+    }
+
     score.clamp(-0.25, 0.30)
 }
 
