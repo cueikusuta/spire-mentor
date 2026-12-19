@@ -694,6 +694,10 @@ impl RunPolicy for BrokerMetaPolicy {
                                 | CardId::MasterBlade
                                 | CardId::PreOpen
                                 | CardId::Replica
+                                | CardId::CompoundInterest
+                                | CardId::Connoisseur
+                                | CardId::MoneyLaundering
+                                | CardId::BreakageInsurance
                         )
                 });
                 let children: &[sts2_core::map::MapCoord] = match map.current {
