@@ -17266,13 +17266,25 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     if state.round <= 3 && crate::broker::player_power_amount(state, PowerKind::VipTreatment) > 0 {
         score += 0.025 * combat_remaining;
     }
-    // 8. Early draw-engine setup (GrandMerchant / SupplyRoute) & zero-cost burst readiness
+    // 8. Early draw-engine & core scaling setup (round <= 4) + zero-cost burst readiness
     // when Shady/Engine payoffs are online.
-    if state.round <= 4
-        && (crate::broker::player_power_amount(state, PowerKind::GrandMerchant) > 0
-            || crate::broker::player_power_amount(state, PowerKind::SupplyRoute) > 0)
-    {
-        score += 0.022 * combat_remaining;
+    if state.round <= 4 {
+        let mut early_setup: f32 = 0.0;
+        if crate::broker::player_power_amount(state, PowerKind::GrandMerchant) > 0
+            || crate::broker::player_power_amount(state, PowerKind::SupplyRoute) > 0
+        {
+            early_setup += 0.022;
+        }
+        if crate::broker::player_power_amount(state, PowerKind::FireSale) > 0
+            || crate::broker::player_power_amount(state, PowerKind::HiddenLedger) > 0
+            || crate::broker::player_power_amount(state, PowerKind::SpecialOrder) > 0
+            || crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0
+        {
+            early_setup += 0.018;
+        }
+        if early_setup > 0.0 {
+            score += early_setup.min(0.036) * combat_remaining;
+        }
     }
     let burst_engine_online =
         crate::broker::player_power_amount(state, PowerKind::Connoisseur) > 0
