@@ -710,7 +710,9 @@ impl RunPolicy for BrokerMetaPolicy {
                     use sts2_core::map::MapPointType;
                     match room {
                         MapPointType::Shop => {
-                            if view.gold >= 220 || (curse_cnt >= 2 && view.gold >= 90) {
+                            if view.gold >= 300 {
+                                0.62
+                            } else if view.gold >= 220 || (curse_cnt >= 2 && view.gold >= 90) {
                                 0.55
                             } else if view.gold < 75 {
                                 -0.25
