@@ -1615,6 +1615,16 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         if vs_ref >= best_val_score {
             best_val_score = vs_ref;
             best_weights = weights.clone();
+            if let Some(top_ep) = val_pool.first() {
+                let post_swa = blend_weights(&best_weights, &top_ep.1, 0.35);
+                let tv_pswa = Instant::now();
+                let vr_pswa = eval_batch(&val_seeds, &post_swa, 0.0, sims, boss_sims);
+                let vs_pswa = summarize_runs("Val PostRef SWA", &vr_pswa, tv_pswa.elapsed().as_secs_f64());
+                if vs_pswa > best_val_score {
+                    best_val_score = vs_pswa;
+                    best_weights = post_swa;
+                }
+            }
         } else {
             // Multi-alpha weight-space EMA blend grid (0.25, 0.40, 0.55, 0.70) against fixed anchor_weights
             for &alpha in &[0.25f64, 0.40, 0.55, 0.70] {
