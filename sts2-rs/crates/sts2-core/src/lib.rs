@@ -17235,9 +17235,12 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     // 6. Backyard end-of-turn hand block, BlockNextTurn, ForbiddenTome, VipElixir, NightFlight readiness.
     let backyard = crate::broker::player_power_amount(state, PowerKind::Backyard).max(0);
     if backyard > 0 && !state.player.hand.is_empty() {
-        let h = state.player.hand.len().min(8) as f32;
+        let h = state.player.hand.len().min(10) as f32;
         let low_blk_boost = if state.player.block < 10 { 1.25 } else { 1.0 };
-        score += (0.0055 * low_blk_boost * h * (backyard.min(2) as f32)).min(0.07) * combat_remaining;
+        let full_hand_bonus = if state.player.hand.len() >= 7 { 0.012 } else { 0.0 };
+        score += ((0.0055 * low_blk_boost * h * (backyard.min(2) as f32)).min(0.075)
+            + full_hand_bonus)
+            * combat_remaining;
     }
     let next_blk = crate::broker::player_power_amount(state, PowerKind::BlockNextTurn).max(0);
     if next_blk > 0 {
