@@ -112,7 +112,7 @@ def apply_preset(preset: str) -> None:
         params = replace_param_field(params, "FireSale", "upg_effect", "4")
 
 
-    elif preset in ("user_v1", "user_v2"):
+    elif preset in ("user_v1", "user_v2", "user_v3"):
         # 1. 大盤振る舞い: 1(0)コスト、手札いっぱいに訳アリ品を加えるのみ（0コスト化・UG品質化なし）
         specs = replace_upgrade_delta(
             specs, "Extravaganza",
@@ -158,12 +158,19 @@ def apply_preset(preset: str) -> None:
             specs = replace_spec_field(specs, "Replica", "cost", "0")
             params = replace_param_field(params, "Replica", "draw", "2")
             params = replace_param_field(params, "Replica", "upg_draw", "1")
-        # 7. デポジット: 18(24)ブロック
-        specs = replace_spec_field(specs, "Deposit", "base_block", "18")
-        specs = replace_upgrade_delta(
-            specs, "Deposit",
-            "CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(24), keywords: None }),",
-        )
+        # 7. デポジット: user_v1/v2=18(24)ブロック, user_v3=16(20)ブロック
+        if preset == "user_v3":
+            specs = replace_spec_field(specs, "Deposit", "base_block", "16")
+            specs = replace_upgrade_delta(
+                specs, "Deposit",
+                "CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(20), keywords: None }),",
+            )
+        else:
+            specs = replace_spec_field(specs, "Deposit", "base_block", "18")
+            specs = replace_upgrade_delta(
+                specs, "Deposit",
+                "CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(24), keywords: None }),",
+            )
         # 8. プレオープン: 1コストに
         specs = replace_spec_field(specs, "PreOpen", "cost", "1")
         # 9. オイル缶: 0コスト +2(3)
@@ -210,7 +217,7 @@ def apply_preset(preset: str) -> None:
             "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),",
         )
 
-    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2"):
+    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2", "user_v3"):
         raise ValueError(f"Unknown preset: {preset}")
 
     SPECS.write_text(specs, encoding="utf-8")
