@@ -811,12 +811,16 @@ impl RunPolicy for BrokerMetaPolicy {
                         RunAction::ShopRemoveCard { deck_idx } => {
                             if let Some((cid, upg)) = deck_pairs.get(*deck_idx) {
                                 let act_bonus = if view.act_index >= 1 { 0.18 } else { 0.0 };
-                                let remove_val = if *cid == CardId::BrokerCurse && !curse_synergy_deck {
+                                let is_other_curse = *cid != CardId::BrokerCurse
+                                    && sts2_runai::eval::card_stats::card_stats(*cid, *upg).curse_like;
+                                let remove_val = if is_other_curse {
+                                    1.45
+                                } else if *cid == CardId::BrokerCurse && !curse_synergy_deck {
                                     1.35
-                                } else if *cid == CardId::StrikeBroker && !*upg && deck_pairs.len() >= 12 {
-                                    0.95 + act_bonus
-                                } else if *cid == CardId::DefendBroker && !*upg && deck_pairs.len() >= 14 {
-                                    0.78 + act_bonus
+                                } else if *cid == CardId::StrikeBroker && !*upg && deck_pairs.len() >= 11 {
+                                    0.98 + act_bonus
+                                } else if *cid == CardId::DefendBroker && !*upg && deck_pairs.len() >= 13 {
+                                    0.80 + act_bonus
                                 } else {
                                     -0.50
                                 };
