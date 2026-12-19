@@ -1393,7 +1393,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             e.1 += 1;
         }
     }
-    let m_relic = 8.0;
+    let m_relic = 7.0;
     for (rid, (sum_sc, cnt)) in relic_stats {
         if cnt < 4 {
             continue;
@@ -1401,7 +1401,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
         let lift = (sum_sc - base_score * cnt as f64) / (cnt as f64 + m_relic);
         let step = (lift / 14.0).clamp(-0.9, 0.9);
         let cur = weights.relic_bonus.entry(rid).or_insert(0.0);
-        *cur = (*cur + lr * 0.50 * step).clamp(-0.8, 1.0);
+        *cur = (*cur + lr * 0.50 * step).clamp(-0.9, 1.1);
     }
 
     // Dynamic skip_bias & deck_size_penalty learning (stage-controlled on Act 3 runs
