@@ -527,6 +527,81 @@ impl RunPolicy for BrokerMetaPolicy {
             }
         }
 
+        // Broker-aware MapChoice nudge: prioritize Shop when rich/cursed, RestSite for key upgrades/low HP,
+        // and adjust Elite risk by HP & deck readiness while keeping HeuristicV full-act pathing as anchor.
+        if phase == Phase::MapChoice && actions.len() > 1 {
+            let view = VisibleRunView::from_run_manager(rm);
+            if let Some(map) = &view.map {
+                let hp_ratio = view.hp as f64 / view.max_hp.max(1) as f64;
+                let curse_cnt = view.deck.iter().filter(|c| c.card_id == CardId::BrokerCurse).count();
+                let has_key_upg = view.deck.iter().any(|c| {
+                    !c.upgraded
+                        && matches!(
+                            c.card_id,
+                            CardId::SpecialOrder
+                                | CardId::Extravaganza
+                                | CardId::VipTreatment
+                                | CardId::Backyard
+                                | CardId::Deposit
+                                | CardId::MasterBlade
+                                | CardId::PreOpen
+                                | CardId::Replica
+                        )
+                });
+                let children: &[sts2_core::map::MapCoord] = match map.current {
+                    Some(cur) => map.nodes.get(&cur).map_or(&[], |n| n.children.as_slice()),
+                    None => map.start_children.as_slice(),
+                };
+                let mut best_a = base_idx;
+                let mut best_val = f64::NEG_INFINITY;
+                for (ai, act) in actions.iter().enumerate() {
+                    let base_anchor = if ai == base_idx { 0.45 } else { 0.0 };
+                    let mut bonus = 0.0;
+                    if let RunAction::Move { col } = act {
+                        if let Some(coord) = children.iter().find(|c| c.col == *col) {
+                            if let Some(node) = map.nodes.get(coord) {
+                                use sts2_core::map::MapPointType;
+                                bonus = match node.room {
+                                    MapPointType::Shop => {
+                                        if view.gold >= 220 || (curse_cnt >= 2 && view.gold >= 90) {
+                                            0.55
+                                        } else if view.gold < 75 {
+                                            -0.25
+                                        } else {
+                                            0.0
+                                        }
+                                    }
+                                    MapPointType::RestSite => {
+                                        if hp_ratio <= 0.45 || has_key_upg {
+                                            0.48
+                                        } else {
+                                            0.10
+                                        }
+                                    }
+                                    MapPointType::Elite => {
+                                        if hp_ratio <= 0.42 {
+                                            -0.65
+                                        } else if hp_ratio >= 0.72 && view.deck.len() >= 14 {
+                                            0.35
+                                        } else {
+                                            0.0
+                                        }
+                                    }
+                                    _ => 0.0,
+                                };
+                            }
+                        }
+                    }
+                    let val = base_anchor + bonus;
+                    if val > best_val {
+                        best_val = val;
+                        best_a = ai;
+                    }
+                }
+                return Some(best_a);
+            }
+        }
+
         // Campfire Rest vs Smith override: Broker-aware upgrade snowball vs survival HP threshold
         if phase == Phase::RestSite
             && actions
