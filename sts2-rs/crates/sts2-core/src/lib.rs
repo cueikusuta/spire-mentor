@@ -17279,6 +17279,9 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
             || crate::broker::player_power_amount(state, PowerKind::HiddenLedger) > 0
             || crate::broker::player_power_amount(state, PowerKind::SpecialOrder) > 0
             || crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0
+            || crate::broker::player_power_amount(state, PowerKind::CurseBurst) > 0
+            || crate::broker::player_power_amount(state, PowerKind::Tsukumogami) > 0
+            || crate::broker::player_power_amount(state, PowerKind::BreakageInsurance) > 0
         {
             early_setup += 0.018;
         }
