@@ -743,8 +743,8 @@ fn run_single_broker(
     );
     let mut pol = MctsCombatPolicy::new(meta, budget, seed);
     let cfg = FullRunConfig {
-        max_steps: 4000,
-        livelock_stall_limit: 200,
+        max_steps: 12000,
+        livelock_stall_limit: 250,
         invincible: false,
         record_trace: false,
     };
