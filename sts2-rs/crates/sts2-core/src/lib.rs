@@ -17327,7 +17327,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         }
     }
 
-    score.clamp(-0.32, 0.48)
+    score.clamp(-0.32, 0.52)
 }
 
 /// MCTS reward from the **player's** perspective.
