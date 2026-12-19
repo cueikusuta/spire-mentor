@@ -514,21 +514,28 @@ impl RunPolicy for BrokerMetaPolicy {
             }
         }
 
-        // Campfire SmithCard override with learned upgrade weights + optional exploration
+        // Campfire SmithCard override with learned upgrade weights + key v1.4.1 upgrade awareness
         if phase == Phase::RestSite && matches!(actions.first(), Some(RunAction::SmithCard { .. })) {
             if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
                 return Some(self.next_usize(actions.len()));
             }
-            if !self.weights.upg_bonus.is_empty() {
+            if !self.weights.upg_bonus.is_empty() || !self.weights.card_bonus.is_empty() {
                 let view = VisibleRunView::from_run_manager(rm);
                 let mut best_a = base_idx;
                 let mut best_val = f64::NEG_INFINITY;
                 for (ai, act) in actions.iter().enumerate() {
                     if let RunAction::SmithCard { idx } = act {
-                        let base_anchor = if ai == base_idx { 0.35 } else { 0.0 };
+                        let base_anchor = if ai == base_idx { 0.18 } else { 0.0 };
                         let cid = view.deck.get(*idx).map(|c| c.card_id);
-                        let bonus = cid.and_then(|id| self.weights.upg_bonus.get(&id).copied()).unwrap_or(0.0);
-                        let val = base_anchor + bonus;
+                        let upg_b = cid.and_then(|id| self.weights.upg_bonus.get(&id).copied()).unwrap_or(0.0);
+                        let card_b = cid.and_then(|id| self.weights.card_bonus.get(&id).copied()).unwrap_or(0.0) * 0.25;
+                        // Key cost-reduction / Innate / Retain upgrades in v1.4.1
+                        let key_upg = match cid {
+                            Some(CardId::SpecialOrder | CardId::Extravaganza | CardId::VipTreatment | CardId::Backyard) => 0.22,
+                            Some(CardId::Deposit | CardId::MasterBlade | CardId::PreOpen | CardId::Replica) => 0.14,
+                            _ => 0.0,
+                        };
+                        let val = base_anchor + upg_b + card_b + key_upg;
                         if val > best_val {
                             best_val = val;
                             best_a = ai;
@@ -586,12 +593,13 @@ impl RunPolicy for BrokerMetaPolicy {
                     let val = match act {
                         RunAction::ShopRemoveCard { deck_idx } => {
                             if let Some((cid, upg)) = deck_pairs.get(*deck_idx) {
+                                let act_bonus = if view.act_index >= 1 { 0.18 } else { 0.0 };
                                 let remove_val = if *cid == CardId::BrokerCurse && !curse_synergy_deck {
-                                    1.25
-                                } else if *cid == CardId::StrikeBroker && !*upg && deck_pairs.len() >= 13 {
-                                    0.82
-                                } else if *cid == CardId::DefendBroker && !*upg && deck_pairs.len() >= 15 {
-                                    0.68
+                                    1.35
+                                } else if *cid == CardId::StrikeBroker && !*upg && deck_pairs.len() >= 12 {
+                                    0.95 + act_bonus
+                                } else if *cid == CardId::DefendBroker && !*upg && deck_pairs.len() >= 14 {
+                                    0.78 + act_bonus
                                 } else {
                                     -0.50
                                 };
@@ -603,8 +611,9 @@ impl RunPolicy for BrokerMetaPolicy {
                         RunAction::ShopBuyCard { idx } => {
                             if let Some(Some(offer)) = shop.cards.get(*idx) {
                                 let sc = self.card_score(offer.card.card_id, &deck_pairs, view.act_index);
-                                let deck_pressure = ((deck_pairs.len() as f64 - 16.0).max(0.0))
-                                    * (self.weights.deck_size_penalty * 1.4);
+                                let excess = (deck_pairs.len() as f64 - 16.0).max(0.0);
+                                let deck_pressure = excess * (self.weights.deck_size_penalty * 1.4)
+                                    + 0.004 * excess * excess;
                                 base_anchor + sc - deck_pressure - (offer.price as f64 / 260.0)
                             } else {
                                 -9.0
