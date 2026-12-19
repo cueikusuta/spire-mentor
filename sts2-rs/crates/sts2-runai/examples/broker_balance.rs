@@ -510,6 +510,20 @@ impl BrokerMetaPolicy {
                 }
             }
         }
+        // v1.4.1 Replica (0-cost, generates 2(3) Shady Goods) synergy with hand/shady engines
+        if cid == CardId::Replica
+            && deck.iter().any(|(id, _)| {
+                matches!(
+                    *id,
+                    CardId::Connoisseur
+                        | CardId::MoneyLaundering
+                        | CardId::BargainBlitz
+                        | CardId::Backyard
+                )
+            })
+        {
+            s += 0.08;
+        }
         // Combo cloner (Imitation) loves high-impact/scaling cards in deck
         if cid == CardId::Imitation {
             let targets = deck
