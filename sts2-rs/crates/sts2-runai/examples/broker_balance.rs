@@ -939,15 +939,16 @@ impl RunPolicy for BrokerMetaPolicy {
                         }
                         RunAction::ShopBuyCard { idx } => {
                             if let Some(Some(offer)) = shop.cards.get(*idx) {
+                                let learned_upg = self
+                                    .weights
+                                    .upg_bonus
+                                    .get(&offer.card.card_id)
+                                    .copied()
+                                    .unwrap_or(0.0);
                                 let upg_add = if offer.card.upgraded {
-                                    0.14 + self
-                                        .weights
-                                        .upg_bonus
-                                        .get(&offer.card.card_id)
-                                        .copied()
-                                        .unwrap_or(0.0)
-                                        .max(0.0)
-                                        * 0.55
+                                    0.14 + learned_upg.max(0.0) * 0.55
+                                } else if view.act_index <= 1 && learned_upg >= 0.25 {
+                                    0.04
                                 } else {
                                     0.0
                                 };
