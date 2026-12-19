@@ -1275,18 +1275,18 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             }
         }
     }
-    let m_pair = 12.0;
+    let m_pair = 14.0;
     for ((a, b), (sum_sc, cnt)) in pair_stats {
-        if cnt < 4 {
+        if cnt < 5 {
             continue;
         }
         let expected = base_score
             + single_lift.get(&a).copied().unwrap_or(0.0)
             + single_lift.get(&b).copied().unwrap_or(0.0);
         let excess = (sum_sc - expected * cnt as f64) / (cnt as f64 + m_pair);
-        let step = (excess / 14.0).clamp(-1.2, 1.2);
+        let step = (excess / 14.0).clamp(-0.9, 0.9);
         let cur = weights.pair_bonus.entry((a, b)).or_insert(0.0);
-        *cur = (*cur + lr * 0.45 * step).clamp(-0.6, 0.6);
+        *cur = (*cur + lr * 0.42 * step).clamp(-0.6, 0.6);
     }
 
     // Empirical-Bayes relic lift learning (Boss Relics & Shop Relics)
@@ -1302,15 +1302,15 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             e.1 += 1;
         }
     }
-    let m_relic = 6.0;
+    let m_relic = 8.0;
     for (rid, (sum_sc, cnt)) in relic_stats {
-        if cnt < 3 {
+        if cnt < 4 {
             continue;
         }
         let lift = (sum_sc - base_score * cnt as f64) / (cnt as f64 + m_relic);
-        let step = (lift / 14.0).clamp(-1.2, 1.2);
+        let step = (lift / 14.0).clamp(-0.9, 0.9);
         let cur = weights.relic_bonus.entry(rid).or_insert(0.0);
-        *cur = (*cur + lr * 0.55 * step).clamp(-0.8, 1.0);
+        *cur = (*cur + lr * 0.50 * step).clamp(-0.8, 1.0);
     }
 
     // Dynamic skip_bias & deck_size_penalty learning (stage-controlled on Act 3 runs
