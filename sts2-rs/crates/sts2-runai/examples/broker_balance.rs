@@ -1616,8 +1616,8 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             best_val_score = vs_ref;
             best_weights = weights.clone();
         } else {
-            // Multi-alpha weight-space EMA blend grid (0.35, 0.50, 0.65) against fixed anchor_weights
-            for &alpha in &[0.35f64, 0.50, 0.65] {
+            // Multi-alpha weight-space EMA blend grid (0.25, 0.40, 0.55, 0.70) against fixed anchor_weights
+            for &alpha in &[0.25f64, 0.40, 0.55, 0.70] {
                 let blended = blend_weights(&anchor_weights, &weights, alpha);
                 let tv_ema = Instant::now();
                 let vr_ema = eval_batch(&val_seeds, &blended, 0.0, sims, boss_sims);
