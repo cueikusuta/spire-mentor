@@ -1421,7 +1421,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let val_seeds: Vec<i32> = (901..=948).collect();
         let mut best_weights = weights.clone();
         let mut best_val_score = f64::NEG_INFINITY;
-        let num_epochs = 6;
+        let num_epochs = 7;
         let mut prev2_tr: Vec<RunTelemetry> = Vec::new();
         let mut prev_tr: Vec<RunTelemetry> = Vec::new();
         for epoch in 1..=num_epochs {
