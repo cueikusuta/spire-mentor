@@ -347,11 +347,12 @@ impl BrokerMetaPolicy {
         // Mild duplicate penalty so decks stay balanced (relaxed for 0-cost/key synergies)
         let copies = deck.iter().filter(|(id, _)| *id == cid).count();
         if copies >= 2 {
-            s -= 0.14 * (copies as f64 - 1.0);
+            s -= 0.16 * (copies as f64 - 1.0);
         }
-        // Mild deck-size penalty beyond 25 cards
-        if deck.len() > 25 {
-            s -= 0.035 * (deck.len() as f64 - 25.0);
+        // Progressive deck-size penalty beyond 22 cards to prevent 30+ card bloat
+        if deck.len() > 22 {
+            let over = (deck.len() - 22) as f64;
+            s -= 0.045 * over + 0.003 * over * over;
         }
 
         // Act-phase curve guidance using real Broker card_stats
@@ -371,8 +372,11 @@ impl BrokerMetaPolicy {
 
         // Exact Broker mechanic synergy counters (replaces brittle string matching)
         let shady_cnt = deck.iter().filter(|(id, _)| is_shady_gen(*id)).count();
-        if (is_shady_payoff(cid) || is_shady_gen(cid)) && shady_cnt > 0 {
+        if is_shady_payoff(cid) && shady_cnt > 0 {
             s += self.weights.shady_synergy * (shady_cnt.min(4) as f64);
+        } else if is_shady_gen(cid) && shady_cnt > 0 {
+            let damp = if shady_cnt >= 3 { 0.40 } else { 0.70 };
+            s += self.weights.shady_synergy * damp * (shady_cnt.min(3) as f64);
         }
         let debt_cnt = deck.iter().filter(|(id, _)| is_debt_gen(*id)).count();
         if is_debt_payoff(cid) && debt_cnt > 0 {
@@ -482,8 +486,9 @@ impl RunPolicy for BrokerMetaPolicy {
                                 offers.get(*oi).map(|c| base_anchor + self.card_score(c.card_id, &deck_pairs, view.act_index)).unwrap_or(-9.0)
                             }
                             RunAction::PickCardReward { idx: None } => {
-                                let deck_pressure = ((deck_pairs.len() as f64 - 16.0).max(0.0))
-                                    * self.weights.deck_size_penalty;
+                                let excess = (deck_pairs.len() as f64 - 16.0).max(0.0);
+                                let deck_pressure = excess * self.weights.deck_size_penalty
+                                    + 0.004 * excess * excess;
                                 self.weights.skip_bias + deck_pressure
                             }
                             _ => base_anchor - 5.0,
@@ -948,10 +953,10 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     for r in runs {
         if r.act_index >= 3 {
             let sc = progress_score(r.won, r.act_index, r.floor);
-            if r.final_deck.len() <= 27 {
+            if r.final_deck.len() <= 24 {
                 lean_sum += sc;
                 lean_n += 1;
-            } else if r.final_deck.len() >= 31 {
+            } else if r.final_deck.len() >= 28 {
                 bloat_sum += sc;
                 bloat_n += 1;
             }
@@ -960,15 +965,53 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     if lean_n >= 3 && bloat_n >= 3 {
         let lean_avg = lean_sum / lean_n as f64;
         let bloat_avg = bloat_sum / bloat_n as f64;
-        let delta = ((lean_avg - bloat_avg) / 20.0).clamp(-0.06, 0.08);
-        weights.deck_size_penalty = (weights.deck_size_penalty + lr * 0.20 * delta).clamp(0.030, 0.090);
-        weights.skip_bias = (weights.skip_bias + lr * 0.15 * delta).clamp(-0.08, 0.30);
+        let delta = ((lean_avg - bloat_avg) / 18.0).clamp(-0.08, 0.12);
+        weights.deck_size_penalty = (weights.deck_size_penalty + lr * 0.25 * delta).clamp(0.035, 0.14);
+        weights.skip_bias = (weights.skip_bias + lr * 0.25 * delta).clamp(-0.05, 0.70);
     }
 
-    weights.shady_synergy = (weights.shady_synergy + 0.04).clamp(0.0, 0.20);
-    weights.debt_synergy = (weights.debt_synergy + 0.03).clamp(0.0, 0.15);
-    weights.curse_synergy = (weights.curse_synergy + 0.03).clamp(0.0, 0.15);
-    weights.durability_synergy = (weights.durability_synergy + 0.03).clamp(0.0, 0.15);
+    // Data-driven archetype synergy learning (enabler + payoff co-occurrence lift)
+    let mut arch_sum = [0.0f64; 4];
+    let mut arch_cnt = [0usize; 4];
+    for r in runs {
+        let sc = progress_score(r.won, r.act_index, r.floor);
+        let has_sg = r.ever_owned.keys().any(|&c| is_shady_gen(c));
+        let has_sp = r.ever_owned.keys().any(|&c| is_shady_payoff(c));
+        if has_sg && has_sp {
+            arch_sum[0] += sc;
+            arch_cnt[0] += 1;
+        }
+        let has_dg = r.ever_owned.keys().any(|&c| is_debt_gen(c));
+        let has_dp = r.ever_owned.keys().any(|&c| is_debt_payoff(c));
+        if has_dg && has_dp {
+            arch_sum[1] += sc;
+            arch_cnt[1] += 1;
+        }
+        let has_cp = r.ever_owned.keys().any(|&c| is_curse_or_exhaust_payoff(c));
+        let has_c_src = r.ever_owned.contains_key(&CardId::BrokerCurse)
+            || r.ever_owned.keys().filter(|&&c| sts2_core::broker::max_durability(c) > 0).count() >= 3;
+        if has_cp && has_c_src {
+            arch_sum[2] += sc;
+            arch_cnt[2] += 1;
+        }
+        let has_durp = r.ever_owned.keys().any(|&c| is_durability_payoff(c));
+        let dur_n = r.ever_owned.keys().filter(|&&c| sts2_core::broker::max_durability(c) > 0).count();
+        if has_durp && dur_n >= 2 {
+            arch_sum[3] += sc;
+            arch_cnt[3] += 1;
+        }
+    }
+    let update_arch = |cur: f64, sum: f64, cnt: usize, cap: f64| -> f64 {
+        if cnt < 4 {
+            return cur;
+        }
+        let lift = (sum - base_score * cnt as f64) / (cnt as f64 + 10.0);
+        (cur + lr * 0.20 * (lift / 15.0)).clamp(0.0, cap)
+    };
+    weights.shady_synergy = update_arch(weights.shady_synergy, arch_sum[0], arch_cnt[0], 0.22);
+    weights.debt_synergy = update_arch(weights.debt_synergy, arch_sum[1], arch_cnt[1], 0.18);
+    weights.curse_synergy = update_arch(weights.curse_synergy, arch_sum[2], arch_cnt[2], 0.18);
+    weights.durability_synergy = update_arch(weights.durability_synergy, arch_sum[3], arch_cnt[3], 0.18);
 }
 
 fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bool) {
