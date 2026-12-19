@@ -726,7 +726,8 @@ impl RunPolicy for BrokerMetaPolicy {
                             | CardId::Replica
                     ) || self.weights.upg_bonus.get(&c.card_id).copied().unwrap_or(0.0) >= 0.18)
             });
-            let rest_threshold = if view.act_index >= 1 { 0.34 } else { 0.28 };
+            let base_rest = if view.act_index >= 1 { 0.34 } else { 0.28 };
+            let rest_threshold = if view.act_floor >= 13 { base_rest + 0.10 } else { base_rest };
             if hp_ratio <= rest_threshold {
                 if let Some(pos) = actions
                     .iter()
