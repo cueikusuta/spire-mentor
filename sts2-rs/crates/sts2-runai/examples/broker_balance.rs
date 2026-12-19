@@ -541,7 +541,14 @@ impl RunPolicy for BrokerMetaPolicy {
                                 let excess = (deck_pairs.len() as f64 - 16.0).max(0.0);
                                 let deck_pressure = excess * self.weights.deck_size_penalty
                                     + 0.004 * excess * excess;
-                                self.weights.skip_bias + deck_pressure
+                                let act_skip_adj = if view.act_index == 0 && deck_pairs.len() < 16 {
+                                    -0.10
+                                } else if view.act_index >= 2 && deck_pairs.len() >= 22 {
+                                    0.12
+                                } else {
+                                    0.0
+                                };
+                                self.weights.skip_bias + deck_pressure + act_skip_adj
                             }
                             _ => base_anchor - 5.0,
                         };
