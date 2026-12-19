@@ -839,6 +839,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 });
                 let mut best_a = base_idx;
                 let mut best_val = f64::NEG_INFINITY;
+                let act3_spend = if view.act_index >= 2 { 0.16 } else { 0.0 };
                 for (ai, act) in actions.iter().enumerate() {
                     let base_anchor = if ai == base_idx { 0.25 } else { 0.0 };
                     let val = match act {
@@ -858,7 +859,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                 } else {
                                     -0.50
                                 };
-                                base_anchor + remove_val - (shop.removal_cost as f64 / 450.0)
+                                base_anchor + remove_val + act3_spend - (shop.removal_cost as f64 / 450.0)
                             } else {
                                 -9.0
                             }
@@ -882,7 +883,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                 let deck_pressure = excess * (self.weights.deck_size_penalty * 1.2)
                                     + 0.0015 * excess * excess;
                                 let price_div = if view.gold >= 300 { 380.0 } else { 260.0 };
-                                base_anchor + sc - deck_pressure - (offer.price as f64 / price_div)
+                                base_anchor + sc + act3_spend - deck_pressure - (offer.price as f64 / price_div)
                             } else {
                                 -9.0
                             }
@@ -896,7 +897,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                     .copied()
                                     .unwrap_or(0.0);
                                 let price_div = if view.gold >= 300 { 650.0 } else { 480.0 };
-                                base_anchor + 0.65 + rb - (offer.price as f64 / price_div)
+                                base_anchor + 0.65 + rb + act3_spend - (offer.price as f64 / price_div)
                             } else {
                                 -9.0
                             }
@@ -1226,7 +1227,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             }
             single_lift.insert(cid, lift);
             let cur = weights.card_bonus.entry(cid).or_insert(0.0);
-            *cur = (*cur + lr * (lift / 12.0)).clamp(-1.5, 1.5);
+            *cur = (*cur + lr * (lift / 12.0)).clamp(-1.8, 1.9);
         }
         // Act-stratified survivorship-controlled lift adjustment (stronger shrinkage in Act 2/3 to prevent small-n noise)
         for a in 0..3 {
