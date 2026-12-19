@@ -401,9 +401,20 @@ impl BrokerMetaPolicy {
                     s += 0.08;
                 }
             }
-        } else if st.scaling || st.draw >= 2.0 {
-            // Act 2/3 values scaling & draw engines
-            s += 0.08;
+        } else {
+            // Act 2/3 values scaling & draw engines, plus a minimum strong-block floor against heavy multi-hits
+            if st.scaling || st.draw >= 2.0 {
+                s += 0.08;
+            }
+            if st.block_per_play >= 8.0 {
+                let strong_blks = deck
+                    .iter()
+                    .filter(|(did, dupg)| sts2_runai::eval::card_stats::card_stats(*did, *dupg).block_per_play >= 8.0)
+                    .count();
+                if strong_blks < 4 {
+                    s += 0.09;
+                }
+            }
         }
         // Maintain brisk cycle speed in thicker (24+) Broker decks
         if deck.len() >= 24 && (st.draw >= 2.0 || st.energy >= 1.0) {
