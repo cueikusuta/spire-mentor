@@ -580,15 +580,16 @@ impl RunPolicy for BrokerMetaPolicy {
                                 offers
                                     .get(*oi)
                                     .map(|c| {
+                                        let learned_upg = self
+                                            .weights
+                                            .upg_bonus
+                                            .get(&c.card_id)
+                                            .copied()
+                                            .unwrap_or(0.0);
                                         let upg_add = if c.upgraded {
-                                            0.14 + self
-                                                .weights
-                                                .upg_bonus
-                                                .get(&c.card_id)
-                                                .copied()
-                                                .unwrap_or(0.0)
-                                                .max(0.0)
-                                                * 0.55
+                                            0.14 + learned_upg.max(0.0) * 0.55
+                                        } else if view.act_index <= 1 && learned_upg >= 0.25 {
+                                            0.04
                                         } else {
                                             0.0
                                         };
