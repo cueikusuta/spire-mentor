@@ -1276,6 +1276,133 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::Defile
         | CardId::DrainPower => 40,
 
+        // ── Broker rollout-coverage pass (117 cards: pool + starters + curse + ShadyGoods) ──
+        // -2: powers cost <= 1 (15)
+        CardId::SupplyRoute
+        | CardId::BreakageInsurance
+        | CardId::RoughHandling
+        | CardId::Connoisseur
+        | CardId::CompoundInterest
+        | CardId::ChainOfCurses
+        | CardId::ReturnStock
+        | CardId::HaggleDown
+        | CardId::HiddenLedger
+        | CardId::Backyard
+        | CardId::DoubleContract
+        | CardId::CurseBurst
+        | CardId::FireSale
+        | CardId::MarginTrading
+        | CardId::Tsukumogami => -2,
+        // 0: powers cost >= 2 (7)
+        CardId::OnARoll
+        | CardId::GrandMerchant
+        | CardId::SpecialOrder
+        | CardId::VipTreatment
+        | CardId::BlackCard
+        | CardId::LostCrown
+        | CardId::LuckyMallet => 0,
+        // 22: block skills (15)
+        CardId::TatteredShield
+        | CardId::Restock
+        | CardId::Installment
+        | CardId::HushMoney
+        | CardId::WardOff
+        | CardId::Layaway
+        | CardId::SilkVeil
+        | CardId::Safety
+        | CardId::Deposit
+        | CardId::PawnRedemption
+        | CardId::EarlyRepayment
+        | CardId::ClosedToday
+        | CardId::Amulet
+        | CardId::BrassShield
+        | CardId::GuardianStatue => 22,
+        // 20: utility/draw/setup skills (37)
+        CardId::StockSort
+        | CardId::CashOut
+        | CardId::BlackDeal
+        | CardId::Stocktaking
+        | CardId::DoubleDown
+        | CardId::TrickBox
+        | CardId::BargainBlitz
+        | CardId::Replica
+        | CardId::Sorting
+        | CardId::ExtraTab
+        | CardId::Futures
+        | CardId::MasterRepair
+        | CardId::CashIn
+        | CardId::UnlimitedTab
+        | CardId::PreOpen
+        | CardId::NightFlight
+        | CardId::MoneyLaundering
+        | CardId::FlipOver
+        | CardId::Extravaganza
+        | CardId::Imitation
+        | CardId::ReturnToSender
+        | CardId::CashAdvance
+        | CardId::PocketWatch
+        | CardId::BloodDagger
+        | CardId::MirrorShield
+        | CardId::HeavyWeight
+        | CardId::PolishingCloth
+        | CardId::Bookmark
+        | CardId::PriceTag
+        | CardId::Receipt
+        | CardId::IncenseWood
+        | CardId::Hourglass
+        | CardId::ForgedDeed
+        | CardId::TreasureChest
+        | CardId::ScapegoatDoll
+        | CardId::ForbiddenTome
+        | CardId::Kaleidoscope => 20,
+        // 30: free attacks (7)
+        CardId::GlassKnife
+        | CardId::QuickRush
+        | CardId::BulkPurchase
+        | CardId::CurseReturn
+        | CardId::ScatterShot
+        | CardId::ThrowingKnife
+        | CardId::Firecracker => 30,
+        // 40: costed attacks (33)
+        CardId::JunkDagger
+        | CardId::KeepStrike
+        | CardId::SawBlade
+        | CardId::SwingBell
+        | CardId::MassSeizure
+        | CardId::Shakedown
+        | CardId::LoanStrike
+        | CardId::StopLoss
+        | CardId::PolishUp
+        | CardId::TripleLoan
+        | CardId::RustyFlurry
+        | CardId::Patchwork
+        | CardId::MasterBlade
+        | CardId::ClearanceSale
+        | CardId::WriteOff
+        | CardId::GuardSlash
+        | CardId::Overflow
+        | CardId::MassCollection
+        | CardId::RipOff
+        | CardId::JointLiability
+        | CardId::JunkStorm
+        | CardId::AllIn
+        | CardId::LastShot
+        | CardId::NightParade
+        | CardId::Masterpiece
+        | CardId::BalanceScale
+        | CardId::TripleNeedles
+        | CardId::Chime
+        | CardId::SkullUrn
+        | CardId::PowderKeg
+        | CardId::HeavyHammer
+        | CardId::Guillotine
+        | CardId::ChainBomb => 40,
+        // 55: basics (2)
+        CardId::StrikeBroker
+        | CardId::DefendBroker => 55,
+        // 70: curses (1)
+        CardId::BrokerCurse => 70,
+
         // Default for everything else (most STS2 cards, including
         // Silent/Defect cards we haven't classified).
         _ => NEUTRAL_PRIORITY,
