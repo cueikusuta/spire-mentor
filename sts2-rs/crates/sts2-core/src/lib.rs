@@ -17026,13 +17026,33 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     let debt = crate::broker::current_debt(state).max(0) as f32;
     let limit = crate::broker::debt_limit(state).max(1) as f32;
     let unlimited = crate::broker::player_power_amount(state, PowerKind::UnlimitedTab) > 0;
+    let has_debt_discount_in_hand = state.player.hand.iter().any(|&uid| {
+        state
+            .cards
+            .get((uid.0.get() as usize).saturating_sub(1))
+            .is_some_and(|c| {
+                matches!(
+                    c.card_id,
+                    crate::cards::CardId::Deposit | crate::cards::CardId::Overflow
+                )
+            })
+    });
     if !unlimited && debt > 0.0 {
         let ratio = (debt / limit).min(1.5);
         let debt_synergy = crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0
             || crate::broker::player_power_amount(state, PowerKind::MarginTrading) > 0
             || crate::broker::player_power_amount(state, PowerKind::DoubleContract) > 0;
-        let coeff = if debt_synergy { 0.04 } else { 0.085 };
+        let coeff = if debt_synergy {
+            0.038
+        } else if has_debt_discount_in_hand {
+            0.055
+        } else {
+            0.085
+        };
         score -= coeff * ratio * ratio * combat_remaining;
+        if debt >= limit {
+            score -= 0.055 * combat_remaining;
+        }
     }
 
     // 2. Broker engine & scaling powers (encourage MCTS to establish key Broker
@@ -17189,7 +17209,24 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         score += (0.003 * (total_durability.min(20) as f32)) * combat_remaining;
     }
 
-    score.clamp(-0.25, 0.30)
+    // 6. Backyard end-of-turn hand block, BlockNextTurn, ForbiddenTome, VipElixir, NightFlight readiness.
+    let backyard = crate::broker::player_power_amount(state, PowerKind::Backyard).max(0);
+    if backyard > 0 && !state.player.hand.is_empty() {
+        let h = state.player.hand.len().min(8) as f32;
+        score += (0.0055 * h * (backyard.min(2) as f32)).min(0.06) * combat_remaining;
+    }
+    let next_blk = crate::broker::player_power_amount(state, PowerKind::BlockNextTurn).max(0);
+    if next_blk > 0 {
+        score += (0.0028 * (next_blk.min(25) as f32)) * combat_remaining;
+    }
+    if crate::broker::player_power_amount(state, PowerKind::ForbiddenTome) > 0 {
+        score += 0.065 * combat_remaining;
+    }
+    if crate::broker::player_power_amount(state, PowerKind::VipElixir) > 0 {
+        score += 0.035 * combat_remaining;
+    }
+
+    score.clamp(-0.28, 0.35)
 }
 
 /// MCTS reward from the **player's** perspective.
