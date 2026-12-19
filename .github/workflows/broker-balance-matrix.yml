@@ -6,7 +6,7 @@ on:
       preset:
         description: "Balance preset to apply via apply_balance_preset.py"
         required: true
-        default: "user_v1"
+        default: "baseline"
         type: string
       n_train:
         description: "Training runs per epoch (0 = reuse committed broker_weights.tsv)"
