@@ -1247,10 +1247,10 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             if let (Some(&(sp, cp)), Some(&(ss, cs))) =
                 (offer_picked.get(&cid), offer_skipped.get(&cid))
             {
-                if cp >= 6 && cs >= 6 {
+                if cp >= 6 && cs >= 8 {
                     let cf_raw = (sp / cp as f64) - (ss / cs as f64);
                     let cf_shrink = (cp.min(cs) as f64) / (cp.min(cs) as f64 + 12.0);
-                    lift = 0.88 * lift + 0.12 * (cf_raw * cf_shrink);
+                    lift = 0.90 * lift + 0.10 * (cf_raw * cf_shrink);
                 }
             }
             single_lift.insert(cid, lift);
@@ -1260,9 +1260,9 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
         // Act-stratified survivorship-controlled lift adjustment (stronger shrinkage in Act 2/3 to prevent small-n noise)
         for a in 0..3 {
             let (min_cnt, m_act, act_lr, clamp_lim) = if a == 0 {
-                (4usize, 10.0, 0.45, 0.55)
+                (4usize, 10.0, 0.45, 0.65)
             } else {
-                (6usize, 16.0, 0.35, 0.45)
+                (6usize, 16.0, 0.38, 0.55)
             };
             if act_reach_cnt[a] >= 10 {
                 let act_base = act_reach_sum[a] / act_reach_cnt[a] as f64;
