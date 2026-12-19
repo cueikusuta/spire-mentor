@@ -17182,7 +17182,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
             if crate::broker::is_shady_goods(c.card_id) {
                 shady_in_hand += 1;
-                if c.effective_cost() <= 0 {
+                if c.local_cost() <= 0 {
                     free_shady_in_hand += 1;
                 }
             }

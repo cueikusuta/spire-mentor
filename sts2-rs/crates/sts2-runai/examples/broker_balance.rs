@@ -382,11 +382,11 @@ impl BrokerMetaPolicy {
         }
 
         // Energy-curve guard: discourage clunky non-Debt 2+ cost bloat when deck already has many heavy cards
-        if st.eff_cost >= 2.0 && !is_debt_gen(cid) {
+        if st.cost >= 2.0 && !is_debt_gen(cid) {
             let heavy_cnt = deck
                 .iter()
                 .filter(|(id, upg)| {
-                    !is_debt_gen(*id) && sts2_runai::eval::card_stats::card_stats(*id, *upg).eff_cost >= 2.0
+                    !is_debt_gen(*id) && sts2_runai::eval::card_stats::card_stats(*id, *upg).cost >= 2.0
                 })
                 .count();
             if heavy_cnt >= 5 {
