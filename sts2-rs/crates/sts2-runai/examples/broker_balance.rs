@@ -1360,9 +1360,9 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             }
         }
     }
-    let m_pair = 14.0;
+    let m_pair = 12.0;
     for ((a, b), (sum_sc, cnt)) in pair_stats {
-        if cnt < 5 {
+        if cnt < 6 {
             continue;
         }
         let expected = base_score
