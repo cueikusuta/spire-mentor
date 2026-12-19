@@ -841,10 +841,11 @@ impl RunPolicy for BrokerMetaPolicy {
                                     0.0
                                 };
                                 let sc = self.card_score(offer.card.card_id, &deck_pairs, view.act_index) + upg_add;
-                                let excess = (deck_pairs.len() as f64 - 16.0).max(0.0);
-                                let deck_pressure = excess * (self.weights.deck_size_penalty * 1.4)
-                                    + 0.004 * excess * excess;
-                                base_anchor + sc - deck_pressure - (offer.price as f64 / 260.0)
+                                let excess = (deck_pairs.len() as f64 - 24.0).max(0.0);
+                                let deck_pressure = excess * (self.weights.deck_size_penalty * 1.2)
+                                    + 0.0015 * excess * excess;
+                                let price_div = if view.gold >= 300 { 380.0 } else { 260.0 };
+                                base_anchor + sc - deck_pressure - (offer.price as f64 / price_div)
                             } else {
                                 -9.0
                             }
@@ -857,7 +858,8 @@ impl RunPolicy for BrokerMetaPolicy {
                                     .get(&offer.relic_id)
                                     .copied()
                                     .unwrap_or(0.0);
-                                base_anchor + 0.62 + rb - (offer.price as f64 / 480.0)
+                                let price_div = if view.gold >= 300 { 650.0 } else { 480.0 };
+                                base_anchor + 0.65 + rb - (offer.price as f64 / price_div)
                             } else {
                                 -9.0
                             }
