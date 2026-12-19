@@ -1,0 +1,78 @@
+name: Broker End-to-End Neural PPO (Phase 3)
+
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: "PPO iterations per GHA job (auto-resumable via prev_run_id)"
+        required: false
+        default: "20"
+      ascension:
+        description: "Ascension level (0 for A0, 10 for A10)"
+        required: false
+        default: "0"
+      prev_run_id:
+        description: "Optional previous PPO GHA run ID to resume from checkpoint"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  e2e-ppo-train:
+    name: Broker E2E Neural PPO (v0.115.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sts2-rs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python deps (PyTorch CPU, maturin, numpy, onnx)
+        run: |
+          pip install --no-cache-dir maturin numpy onnx
+          pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Build sts2-py native extension & verify Broker in sts2-e2e
+        working-directory: sts2-rs
+        run: |
+          cargo test -p sts2-e2e --lib -- --nocapture 2>&1 | tail -n 30 || true
+          maturin develop --release -m crates/sts2-py/Cargo.toml
+      - name: Download previous checkpoint (if resuming)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREV_RUN_ID: ${{ github.event.inputs.prev_run_id }}
+        run: |
+          mkdir -p ppo_out
+          if [ -n "$PREV_RUN_ID" ]; then
+            gh run download "$PREV_RUN_ID" --name broker-e2e-ppo-ckpt --dir ppo_out || true
+          fi
+      - name: Launch Broker End-to-End PPO Learner
+        working-directory: sts2-pycli
+        env:
+          PYTHONPATH: python
+          STS2_GAME_VERSION: v0.115.0
+          STS2_E2E_GAME_VERSION: v0.115.0
+        run: |
+          RESUME_FLAG=""
+          LATEST=$(ls -t ../ppo_out/ckpt_*.pt 2>/dev/null | head -n 1 || true)
+          if [ -n "$LATEST" ]; then
+            RESUME_FLAG="--resume $LATEST"
+          fi
+          python3 -u -m ppo.e2e.learner train \
+            --save-dir ../ppo_out \
+            --characters Broker \
+            --ascension "${{ github.event.inputs.ascension }}" \
+            --max-iters "${{ github.event.inputs.iterations }}" \
+            $RESUME_FLAG 2>&1 | tee ../ppo_out/ppo_train.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: broker-e2e-ppo-ckpt
+          path: ppo_out/
+          retention-days: 30

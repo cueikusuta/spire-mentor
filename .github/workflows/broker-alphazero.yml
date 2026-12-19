@@ -1,0 +1,149 @@
+name: Broker AlphaZero ValueNet Self-Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: "Parallel self-play shards (max 20)"
+        required: false
+        default: "20"
+      runs_per_shard:
+        description: "Self-play runs per shard (e.g. 150 x 20 = 3,000 runs)"
+        required: false
+        default: "150"
+      sims:
+        description: "MCTS combat sims during self-play"
+        required: false
+        default: "60"
+      eps:
+        description: "Exploration epsilon during self-play"
+        required: false
+        default: "0.08"
+      prev_run_id:
+        description: "Optional previous GHA run ID to warm-start ValueNet + weights (for Gen 2+)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-and-seed:
+    name: Build & Seed Weights
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      shard_matrix: ${{ steps.mkmatrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sts2-rs
+      - name: Build broker_balance (release)
+        working-directory: sts2-rs
+        run: cargo build --release -p sts2-runai --example broker_balance
+      - name: Prepare seed weights (either warm-start or fresh train)
+        working-directory: sts2-rs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREV_RUN_ID: ${{ github.event.inputs.prev_run_id }}
+        run: |
+          mkdir -p train_out
+          if [ -n "$PREV_RUN_ID" ]; then
+            gh run download "$PREV_RUN_ID" --name broker-alphazero-model --dir train_out || true
+          fi
+          if [ ! -f train_out/broker_weights.tsv ]; then
+            BROKER_OUT_DIR=train_out BROKER_SAVE_WEIGHTS=train_out/broker_weights.tsv \
+              ./target/release/examples/broker_balance ml 128 0 30 0.0 skip_vanilla | tee train_out/seed_train.log
+          fi
+      - id: mkmatrix
+        run: |
+          SHARDS="${{ github.event.inputs.shards }}"
+          JSON=$(python3 -c "import json; print(json.dumps(list(range(int('$SHARDS')))))")
+          echo "matrix=$JSON" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broker-az-seed
+          path: |
+            sts2-rs/target/release/examples/broker_balance
+            sts2-rs/train_out/broker_weights.tsv
+            sts2-rs/train_out/broker_valuenet.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+  selfplay-matrix:
+    name: Self-Play Shard ${{ matrix.shard }}
+    needs: build-and-seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.build-and-seed.outputs.shard_matrix) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: broker-az-seed
+          path: work
+      - name: Run self-play shard & dump trajectories
+        run: |
+          chmod +x work/target/release/examples/broker_balance
+          mkdir -p shard_out
+          OFFSET=$(( ${{ matrix.shard }} * ${{ github.event.inputs.runs_per_shard }} + 10000 ))
+          if [ -f work/train_out/broker_valuenet.txt ]; then
+            export BROKER_VALUENET_PATH="$PWD/work/train_out/broker_valuenet.txt"
+          fi
+          BROKER_LOAD_WEIGHTS="$PWD/work/train_out/broker_weights.tsv" \
+          BROKER_SEED_OFFSET="$OFFSET" \
+          BROKER_OUT_DIR="$PWD/shard_out" \
+          BROKER_TRAJ_OUT="$PWD/shard_out/traj_${{ matrix.shard }}.csv" \
+            ./work/target/release/examples/broker_balance ml 0 "${{ github.event.inputs.runs_per_shard }}" "${{ github.event.inputs.sims }}" "${{ github.event.inputs.eps }}" skip_vanilla | tee shard_out/shard.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: az-traj-${{ matrix.shard }}
+          path: shard_out/traj_${{ matrix.shard }}.csv
+          retention-days: 3
+
+  train-and-eval:
+    name: Train ValueNet & Held-out Eval (100/200 + 250/600)
+    needs: [build-and-seed, selfplay-matrix]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: broker-az-seed
+          path: work
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: az-traj-*
+          path: traj_shards
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PyTorch CPU & NumPy
+        run: pip install --no-cache-dir numpy torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Train BrokerValueNet (94 -> 128 -> 64 -> 2)
+        run: |
+          mkdir -p model_out
+          cp work/train_out/broker_weights.tsv model_out/broker_weights.tsv
+          python3 sts2-rs/scripts/train_broker_valuenet.py \
+            --traj-glob "traj_shards/traj_*.csv" \
+            --out model_out/broker_valuenet.txt \
+            --epochs 30 | tee model_out/valuenet_train.log
+      - name: Held-out Evaluation with BrokerValueNet (100/200 & 250/600)
+        run: |
+          chmod +x work/target/release/examples/broker_balance
+          BROKER_LOAD_WEIGHTS="$PWD/model_out/broker_weights.tsv" \
+          BROKER_VALUENET_PATH="$PWD/model_out/broker_valuenet.txt" \
+          BROKER_OUT_DIR="$PWD/model_out" \
+            ./work/target/release/examples/broker_balance ml 0 0 30 0.0 skip_vanilla | tee model_out/eval_valuenet.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broker-alphazero-model
+          path: model_out/
+          retention-days: 14

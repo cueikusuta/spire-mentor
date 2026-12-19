@@ -321,6 +321,144 @@ fn is_durability_payoff(id: CardId) -> bool {
     )
 }
 
+const VN_FEAT_DIM: usize = 94; // 14 global state features + 80 Broker pool cards
+
+struct BrokerValueNet {
+    d_in: usize,
+    d_h1: usize,
+    d_h2: usize,
+    w1: Vec<f32>,
+    b1: Vec<f32>,
+    w2: Vec<f32>,
+    b2: Vec<f32>,
+    w3: Vec<f32>,
+    b3: Vec<f32>,
+}
+
+impl BrokerValueNet {
+    fn load_from_file(path: &str) -> Option<Self> {
+        let text = fs::read_to_string(path).ok()?;
+        let mut toks = text.split_whitespace();
+        if toks.next()? != "VN1" {
+            return None;
+        }
+        let d_in: usize = toks.next()?.parse().ok()?;
+        let d_h1: usize = toks.next()?.parse().ok()?;
+        let d_h2: usize = toks.next()?.parse().ok()?;
+        let d_out: usize = toks.next()?.parse().ok()?;
+        if d_in != VN_FEAT_DIM || d_out != 2 {
+            return None;
+        }
+        let mut take_vec = |n: usize| -> Option<Vec<f32>> {
+            let mut v = Vec::with_capacity(n);
+            for _ in 0..n {
+                v.push(toks.next()?.parse::<f32>().ok()?);
+            }
+            Some(v)
+        };
+        let w1 = take_vec(d_h1 * d_in)?;
+        let b1 = take_vec(d_h1)?;
+        let w2 = take_vec(d_h2 * d_h1)?;
+        let b2 = take_vec(d_h2)?;
+        let w3 = take_vec(2 * d_h2)?;
+        let b3 = take_vec(2)?;
+        Some(Self { d_in, d_h1, d_h2, w1, b1, w2, b2, w3, b3 })
+    }
+
+    fn predict(&self, x: &[f32; VN_FEAT_DIM]) -> f64 {
+        let mut h1 = vec![0.0f32; self.d_h1];
+        for i in 0..self.d_h1 {
+            let mut s = self.b1[i];
+            let row = i * self.d_in;
+            for j in 0..self.d_in {
+                s += self.w1[row + j] * x[j];
+            }
+            h1[i] = s.max(0.0);
+        }
+        let mut h2 = vec![0.0f32; self.d_h2];
+        for i in 0..self.d_h2 {
+            let mut s = self.b2[i];
+            let row = i * self.d_h1;
+            for j in 0..self.d_h1 {
+                s += self.w2[row + j] * h1[j];
+            }
+            h2[i] = s.max(0.0);
+        }
+        let mut out = [self.b3[0], self.b3[1]];
+        for o in 0..2 {
+            let row = o * self.d_h2;
+            for j in 0..self.d_h2 {
+                out[o] += self.w3[row + j] * h2[j];
+            }
+        }
+        let p_win = 1.0 / (1.0 + (-out[0] as f64).exp());
+        let prog = (out[1] as f64).clamp(0.0, 1.2);
+        0.65 * p_win + 0.35 * prog
+    }
+}
+
+fn global_valuenet() -> Option<&'static BrokerValueNet> {
+    static CELL: std::sync::OnceLock<Option<BrokerValueNet>> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        let path = env::var("BROKER_VALUENET_PATH").ok()?;
+        let trimmed = path.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let net = BrokerValueNet::load_from_file(trimmed);
+        if net.is_some() {
+            eprintln!("[BrokerValueNet] Loaded neural value network from {trimmed}");
+        }
+        net
+    })
+    .as_ref()
+}
+
+fn traj_recording_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| env::var("BROKER_TRAJ_OUT").is_ok_and(|s| !s.trim().is_empty()))
+}
+
+fn extract_state_features(
+    deck: &[(CardId, bool)],
+    hp: i32,
+    max_hp: i32,
+    gold: i32,
+    act_index: u8,
+    floor: i32,
+    relic_count: usize,
+) -> [f32; VN_FEAT_DIM] {
+    let mut f = [0.0f32; VN_FEAT_DIM];
+    let dlen = deck.len().max(1) as f32;
+    let curse_cnt = deck.iter().filter(|(id, _)| *id == CardId::BrokerCurse).count() as f32;
+    let upg_cnt = deck.iter().filter(|(_, u)| *u).count() as f32;
+    let shady_cnt = deck.iter().filter(|(id, _)| is_shady_gen(*id) || is_shady_payoff(*id)).count() as f32;
+    let debt_cnt = deck.iter().filter(|(id, _)| is_debt_gen(*id) || is_debt_payoff(*id)).count() as f32;
+    let dur_cnt = deck.iter().filter(|(id, _)| sts2_core::broker::max_durability(*id) > 0).count() as f32;
+    f[0] = (hp as f32) / (max_hp.max(1) as f32);
+    f[1] = (max_hp as f32) / 100.0;
+    f[2] = (gold as f32).min(800.0) / 400.0;
+    f[3] = if act_index == 0 { 1.0 } else { 0.0 };
+    f[4] = if act_index == 1 { 1.0 } else { 0.0 };
+    f[5] = if act_index >= 2 { 1.0 } else { 0.0 };
+    f[6] = (floor.max(0) as f32) / 17.0;
+    f[7] = (deck.len() as f32) / 40.0;
+    f[8] = curse_cnt / 6.0;
+    f[9] = upg_cnt / dlen;
+    f[10] = (relic_count as f32) / 15.0;
+    f[11] = shady_cnt / 8.0;
+    f[12] = debt_cnt / 8.0;
+    f[13] = dur_cnt / 6.0;
+    for &(cid, upg) in deck {
+        if let Some(pos) = BROKER_POOL_IDS.iter().position(|&id| id == cid) {
+            if 14 + pos < VN_FEAT_DIM {
+                f[14 + pos] += if upg { 0.42 } else { 0.33 };
+            }
+        }
+    }
+    f
+}
+
 #[derive(Clone, Default)]
 struct RunTelemetry {
     seed: i32,
@@ -334,6 +472,7 @@ struct RunTelemetry {
     ever_owned: HashMap<CardId, (bool, bool, u8)>, // (ever_base, ever_upg, first_act_0based) across entire run (captures broken durability cards!)
     offered_cards: Vec<(CardId, bool)>, // (card_id, was_picked)
     event_choices: Vec<(EventId, usize)>, // (event_id, chosen_option_idx) across Neow & all 74 events
+    traj_samples: Vec<[f32; VN_FEAT_DIM]>,
     steps: usize,
     outcome_ok: bool,
 }
@@ -346,6 +485,7 @@ struct BrokerMetaPolicy {
     ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
     offered_cards_shared: std::sync::Arc<std::sync::Mutex<Vec<(CardId, bool)>>>,
     event_choices_shared: std::sync::Arc<std::sync::Mutex<Vec<(EventId, usize)>>>,
+    traj_shared: std::sync::Arc<std::sync::Mutex<Vec<[f32; VN_FEAT_DIM]>>>,
     trace_enabled: bool,
     trace_lines: Vec<String>,
 }
@@ -359,6 +499,7 @@ impl BrokerMetaPolicy {
         ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
         offered_cards_shared: std::sync::Arc<std::sync::Mutex<Vec<(CardId, bool)>>>,
         event_choices_shared: std::sync::Arc<std::sync::Mutex<Vec<(EventId, usize)>>>,
+        traj_shared: std::sync::Arc<std::sync::Mutex<Vec<[f32; VN_FEAT_DIM]>>>,
     ) -> Self {
         Self {
             inner: HeuristicPolicy::new(),
@@ -368,6 +509,7 @@ impl BrokerMetaPolicy {
             ever_owned_shared,
             offered_cards_shared,
             event_choices_shared,
+            traj_shared,
             trace_enabled,
             trace_lines: Vec::new(),
         }
@@ -774,10 +916,34 @@ impl RunPolicy for BrokerMetaPolicy {
             let offers = &view.offers.card_rewards;
             if !offers.is_empty() {
                 let deck_pairs: Vec<(CardId, bool)> = view.deck.iter().map(|d| (d.card_id, d.upgraded)).collect();
+                let vn_opt = global_valuenet();
+                let base_feat_opt = if vn_opt.is_some() || traj_recording_enabled() {
+                    let bf = extract_state_features(
+                        &deck_pairs,
+                        view.hp,
+                        view.max_hp,
+                        view.gold,
+                        view.act_index,
+                        view.act_floor,
+                        view.relics.len(),
+                    );
+                    if traj_recording_enabled() {
+                        if let Ok(mut tg) = self.traj_shared.lock() {
+                            tg.push(bf);
+                        }
+                    }
+                    Some(bf)
+                } else {
+                    None
+                };
+                let v_base = match (vn_opt, base_feat_opt.as_ref()) {
+                    (Some(vn), Some(bf)) => vn.predict(bf),
+                    _ => 0.0,
+                };
                 let chosen_idx = if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
                     self.next_usize(actions.len())
-                } else if !self.weights.card_bonus.is_empty() || self.weights.skip_bias.abs() > 1e-6 {
-                    // Small tie-breaker anchor (+0.05) to HeuristicPolicy, letting learned card_score drive picks
+                } else if !self.weights.card_bonus.is_empty() || self.weights.skip_bias.abs() > 1e-6 || vn_opt.is_some() {
+                    // Small tie-breaker anchor (+0.05) to HeuristicPolicy, letting learned card_score + BrokerValueNet drive picks
                     let mut best_a = base_idx;
                     let mut best_val = f64::NEG_INFINITY;
                     for (ai, act) in actions.iter().enumerate() {
@@ -800,7 +966,23 @@ impl RunPolicy for BrokerMetaPolicy {
                                         } else {
                                             0.0
                                         };
-                                        base_anchor + self.card_score(c.card_id, &deck_pairs, view.act_index) + upg_add
+                                        let vn_delta = if let Some(vn) = vn_opt {
+                                            let mut plus_deck = deck_pairs.clone();
+                                            plus_deck.push((c.card_id, c.upgraded));
+                                            let pf = extract_state_features(
+                                                &plus_deck,
+                                                view.hp,
+                                                view.max_hp,
+                                                view.gold,
+                                                view.act_index,
+                                                view.act_floor,
+                                                view.relics.len(),
+                                            );
+                                            5.5 * (vn.predict(&pf) - v_base)
+                                        } else {
+                                            0.0
+                                        };
+                                        base_anchor + self.card_score(c.card_id, &deck_pairs, view.act_index) + upg_add + vn_delta
                                     })
                                     .unwrap_or(-9.0)
                             }
@@ -1233,6 +1415,8 @@ fn run_single_broker(
         std::sync::Arc::new(std::sync::Mutex::new(Vec::<(CardId, bool)>::new()));
     let event_choices_shared =
         std::sync::Arc::new(std::sync::Mutex::new(Vec::<(EventId, usize)>::new()));
+    let traj_shared =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::<[f32; VN_FEAT_DIM]>::new()));
     let meta = BrokerMetaPolicy::new(
         weights.clone(),
         epsilon,
@@ -1241,6 +1425,7 @@ fn run_single_broker(
         std::sync::Arc::clone(&ever_owned_shared),
         std::sync::Arc::clone(&offered_cards_shared),
         std::sync::Arc::clone(&event_choices_shared),
+        std::sync::Arc::clone(&traj_shared),
     );
     let mut pol = MctsCombatPolicy::new(meta, budget, seed);
     let cfg = FullRunConfig {
@@ -1278,6 +1463,10 @@ fn run_single_broker(
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
+    let traj_samples = traj_shared
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
     let trace_lines = Vec::new();
     let tel = RunTelemetry {
         seed,
@@ -1291,6 +1480,7 @@ fn run_single_broker(
         ever_owned,
         offered_cards: offered,
         event_choices,
+        traj_samples,
         steps: report.steps,
         outcome_ok,
     };
@@ -2235,6 +2425,29 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             "  {:<22} dur={max_d} ever_n={n:3} final_n={final_n:3} | Act1={:5.1}% Act2={:5.1}% Win={:5.1}% | lift={sl:+6.2}",
             format!("{cid:?}"), a1 * 100.0, a2 * 100.0, wn * 100.0
         );
+    }
+
+    if let Ok(traj_path) = env::var("BROKER_TRAJ_OUT") {
+        if !traj_path.trim().is_empty() {
+            if let Ok(mut f) = fs::File::create(traj_path.trim()) {
+                let mut rows_written = 0usize;
+                for r in &eval_runs {
+                    let won_f = if r.won { 1.0f32 } else { 0.0f32 };
+                    let prog_f = (progress_score(r.won, r.act_index, r.floor) / 100.0) as f32;
+                    for feat in &r.traj_samples {
+                        for (i, &val) in feat.iter().enumerate() {
+                            if i > 0 {
+                                let _ = write!(f, ",");
+                            }
+                            let _ = write!(f, "{val:.4}");
+                        }
+                        let _ = writeln!(f, ",{won_f:.1},{prog_f:.4}");
+                        rows_written += 1;
+                    }
+                }
+                println!("Saved {rows_written} trajectory rows to {}", traj_path.trim());
+            }
+        }
     }
 
     println!("\nSaved CSV reports to {}", out_dir.display());

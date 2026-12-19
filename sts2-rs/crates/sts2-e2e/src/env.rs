@@ -219,13 +219,14 @@ pub const CHARACTERS: [CharacterId; 5] = [
 /// v0.113.0 on The Fool too (`build.characters`, GH #1535).
 #[must_use]
 pub fn characters_for(gv: sts2_core::GameVersion) -> &'static [CharacterId] {
-    const LATER: [CharacterId; 6] = [
+    const LATER: [CharacterId; 7] = [
         CharacterId::Ironclad,
         CharacterId::Silent,
         CharacterId::Defect,
         CharacterId::Regent,
         CharacterId::Necrobinder,
         CharacterId::Fool,
+        CharacterId::Broker,
     ];
     if gv == sts2_core::GameVersion::V0_111_0 {
         &CHARACTERS

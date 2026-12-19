@@ -461,13 +461,14 @@ pub const MAX_ARROW_TOKENS: usize = 8;
 pub const FOOL_COUNT_CAP: i64 = 15;
 /// `contracts.CHARACTERS`: X_CHAR is 1 + the index; 0, the column's absent
 /// value, is a row without "chars" data.
-pub const CHARACTERS: [&str; 6] = [
+pub const CHARACTERS: [&str; 7] = [
     "Ironclad",
     "Silent",
     "Defect",
     "Regent",
     "Necrobinder",
     "Fool",
+    "Broker",
 ];
 
 /// `contracts.char_id(name)`: X_CHAR of a run's character.

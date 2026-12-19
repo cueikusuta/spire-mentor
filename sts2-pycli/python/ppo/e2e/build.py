@@ -44,7 +44,10 @@ CARD_KIND: Final[dict[str, str]] = {
 
 _BASE_CHARACTERS: Final = ("Ironclad", "Silent", "Defect", "Regent", "Necrobinder")
 # Characters added by a build: they play on it and every later one.
-_ADDED: Final[dict[str, tuple[str, ...]]] = {"v0.113.0": ("Fool",)}
+_ADDED: Final[dict[str, tuple[str, ...]]] = {
+    "v0.113.0": ("Fool",),
+    "v0.115.0": ("Broker",),
+}
 
 
 def resolve(raw: str | None) -> str:

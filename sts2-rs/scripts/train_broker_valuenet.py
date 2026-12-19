@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Train BrokerValueNet (94 -> 128 -> 64 -> 2 MLP) from shard trajectory CSVs and export VN1 weights."""
+import argparse
+import glob
+import math
+from pathlib import Path
+import numpy as np
+import torch
+import torch.nn as nn
+from torch.utils.data import TensorDataset, DataLoader
+
+
+class BrokerValueNet(nn.Module):
+    def __init__(self, d_in: int = 94, d_h1: int = 128, d_h2: int = 64):
+        super().__init__()
+        self.d_in, self.d_h1, self.d_h2 = d_in, d_h1, d_h2
+        self.fc1 = nn.Linear(d_in, d_h1)
+        self.fc2 = nn.Linear(d_h1, d_h2)
+        self.fc3 = nn.Linear(d_h2, 2)
+        self.drop = nn.Dropout(0.10)
+
+    def forward(self, x):
+        h1 = self.drop(torch.relu(self.fc1(x)))
+        h2 = self.drop(torch.relu(self.fc2(h1)))
+        return self.fc3(h2)
+
+
+def export_vn1(model: BrokerValueNet, out_path: Path) -> None:
+    model.eval()
+    parts = [f"VN1 {model.d_in} {model.d_h1} {model.d_h2} 2"]
+    for t in [
+        model.fc1.weight.detach().cpu().numpy().ravel(),
+        model.fc1.bias.detach().cpu().numpy().ravel(),
+        model.fc2.weight.detach().cpu().numpy().ravel(),
+        model.fc2.bias.detach().cpu().numpy().ravel(),
+        model.fc3.weight.detach().cpu().numpy().ravel(),
+        model.fc3.bias.detach().cpu().numpy().ravel(),
+    ]:
+        parts.append(" ".join(f"{float(v):.6f}" for v in t))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(parts) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--traj-glob", required=True, help="Glob for trajectory CSV files")
+    ap.add_argument("--out", required=True, help="Output VN1 weights file path")
+    ap.add_argument("--epochs", type=int, default=30)
+    ap.add_argument("--batch-size", type=int, default=512)
+    ap.add_argument("--lr", type=float, default=1.5e-3)
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args()
+
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+
+    files = sorted(glob.glob(args.traj_glob, recursive=True))
+    if not files:
+        raise SystemExit(f"No trajectory files matched: {args.traj_glob}")
+
+    arrays = []
+    for fp in files:
+        p = Path(fp)
+        if p.stat().st_size == 0:
+            continue
+        arr = np.loadtxt(fp, delimiter=",", dtype=np.float32)
+        if arr.ndim == 1:
+            arr = arr[None, :]
+        if arr.shape[1] == 96:
+            arrays.append(arr)
+    if not arrays:
+        raise SystemExit("No valid 96-column trajectory rows loaded.")
+
+    data = np.concatenate(arrays, axis=0)
+    rng = np.random.default_rng(args.seed)
+    data = data[rng.permutation(len(data))]
+
+    X = data[:, :94]
+    y_win = data[:, 94]
+    y_prog = data[:, 95]
+    n_val = max(1, int(0.10 * len(data)))
+    X_tr, X_va = X[n_val:], X[:n_val]
+    yw_tr, yw_va = y_win[n_val:], y_win[:n_val]
+    yp_tr, yp_va = y_prog[n_val:], y_prog[:n_val]
+
+    print(
+        f"Loaded {len(data)} samples from {len(files)} file(s) "
+        f"(train={len(X_tr)}, val={len(X_va)}, win_rate={y_win.mean()*100:.2f}%, mean_prog={y_prog.mean()*100:.2f})"
+    )
+
+    tr_loader = DataLoader(
+        TensorDataset(torch.from_numpy(X_tr), torch.from_numpy(yw_tr), torch.from_numpy(yp_tr)),
+        batch_size=args.batch_size,
+        shuffle=True,
+    )
+    X_va_t = torch.from_numpy(X_va)
+    yw_va_t = torch.from_numpy(yw_va)
+    yp_va_t = torch.from_numpy(yp_va)
+
+    model = BrokerValueNet()
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-3)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
+    bce = nn.BCEWithLogitsLoss()
+    huber = nn.SmoothL1Loss()
+
+    best_loss = math.inf
+    best_state = None
+    for ep in range(1, args.epochs + 1):
+        model.train()
+        for xb, ywb, ypb in tr_loader:
+            opt.zero_grad()
+            out = model(xb)
+            loss = bce(out[:, 0], ywb) + 1.5 * huber(out[:, 1], ypb)
+            loss.backward()
+            opt.step()
+        sched.step()
+
+        model.eval()
+        with torch.no_grad():
+            vo = model(X_va_t)
+            v_bce = bce(vo[:, 0], yw_va_t).item()
+            v_hub = huber(vo[:, 1], yp_va_t).item()
+            v_loss = v_bce + 1.5 * v_hub
+            probs = torch.sigmoid(vo[:, 0])
+            acc = ((probs >= 0.5).float() == yw_va_t).float().mean().item()
+        if v_loss < best_loss:
+            best_loss = v_loss
+            best_state = {k: v.clone() for k, v in model.state_dict().items()}
+        if ep in (1, 5, 10, 15, 20, args.epochs):
+            print(f"Epoch {ep:2d}/{args.epochs} | val_loss={v_loss:.4f} (bce={v_bce:.4f}, huber={v_hub:.4f}) | val_acc={acc*100:.2f}%")
+
+    if best_state is not None:
+        model.load_state_dict(best_state)
+    export_vn1(model, Path(args.out))
+    print(f"Exported best BrokerValueNet (val_loss={best_loss:.4f}) -> {args.out}")
+
+
+if __name__ == "__main__":
+    main()

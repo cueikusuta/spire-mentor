@@ -787,7 +787,7 @@ FILL_CHARS: Final = "chars"
 # The playable characters, as `rm.character` names them. X_CHAR holds 1 + the
 # index; 0, the column's absent value, is a row without "chars" data.
 # Fool exists from v0.113.0 on; it has its id so that a later build's run encodes.
-CHARACTERS: Final = ("Ironclad", "Silent", "Defect", "Regent", "Necrobinder", "Fool")
+CHARACTERS: Final = ("Ironclad", "Silent", "Defect", "Regent", "Necrobinder", "Fool", "Broker")
 CHAR_ID: Final[Mapping[str, int]] = {c: i + 1 for i, c in enumerate(CHARACTERS)}
 # The launch character: its rows carry the "chars" event only when declared.
 BASE_CHARACTER: Final = CHARACTERS[0]
