@@ -17070,6 +17070,8 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         PowerKind::GrandMerchant,
         PowerKind::SupplyRoute,
         PowerKind::Backyard,
+        PowerKind::SpecialOrder,
+        PowerKind::BreakageInsurance,
         PowerKind::BlackCard,
         PowerKind::UnlimitedTab,
     ];
@@ -17078,9 +17080,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         PowerKind::DoubleContract,
         PowerKind::SilkVeil,
         PowerKind::RoughHandling,
-        PowerKind::SpecialOrder,
         PowerKind::ReturnStock,
-        PowerKind::BreakageInsurance,
         PowerKind::ChainOfCurses,
         PowerKind::OnARoll,
         PowerKind::HaggleDown,
@@ -17091,16 +17091,16 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     for pk in high_engines {
         let amt = crate::broker::player_power_amount(state, pk);
         if amt > 0 {
-            engine_bonus += 0.055 + 0.015 * ((amt - 1).min(3) as f32);
+            engine_bonus += 0.072 + 0.018 * ((amt - 1).min(3) as f32);
         }
     }
     for pk in med_engines {
         let amt = crate::broker::player_power_amount(state, pk);
         if amt > 0 {
-            engine_bonus += 0.032 + 0.008 * ((amt - 1).min(3) as f32);
+            engine_bonus += 0.040 + 0.010 * ((amt - 1).min(3) as f32);
         }
     }
-    score += engine_bonus.min(0.28) * combat_remaining;
+    score += engine_bonus.min(0.36) * combat_remaining;
 
     // 3. BrokerCurse / durability preservation awareness.
     let curse_burst = crate::broker::player_power_amount(state, PowerKind::CurseBurst) > 0;
