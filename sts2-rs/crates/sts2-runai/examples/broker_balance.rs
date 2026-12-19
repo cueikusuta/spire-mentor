@@ -1156,7 +1156,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 {
                     return Some(pos);
                 }
-            } else if let Some(vn) = global_value_net() {
+            } else if let Some(vn) = global_valuenet() {
                 // Phase 2.5: AlphaZero 1-ply ValueNet lookahead for Rest vs Smith
                 let deck_pairs: Vec<(CardId, bool)> =
                     view.deck.iter().map(|d| (d.card_id, d.upgraded)).collect();
@@ -1306,7 +1306,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 let mut best_a = base_idx;
                 let mut best_val = f64::NEG_INFINITY;
                 let act3_spend = if view.act_index >= 2 { 0.16 } else { 0.0 };
-                let vn_base = global_value_net().map(|vn| {
+                let vn_base = global_valuenet().map(|vn| {
                     let f0 = extract_state_features(
                         &deck_pairs,
                         view.hp,
@@ -1349,7 +1349,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                 } else {
                                     -0.50
                                 };
-                                let vn_delta = match (global_value_net(), vn_base) {
+                                let vn_delta = match (global_valuenet(), vn_base) {
                                     (Some(vn), Some(v0)) => {
                                         let mut cand = deck_pairs.clone();
                                         cand.remove(*deck_idx);
@@ -1391,7 +1391,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                 let deck_pressure = excess * (self.weights.deck_size_penalty * 1.2)
                                     + 0.0015 * excess * excess;
                                 let price_div = if view.gold >= 300 { 380.0 } else { 260.0 };
-                                let vn_delta = match (global_value_net(), vn_base) {
+                                let vn_delta = match (global_valuenet(), vn_base) {
                                     (Some(vn), Some(v0)) => {
                                         let mut cand = deck_pairs.clone();
                                         cand.push((offer.card.card_id, offer.card.upgraded));

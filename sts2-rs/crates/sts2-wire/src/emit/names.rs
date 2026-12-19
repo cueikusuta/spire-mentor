@@ -82,9 +82,10 @@ pub fn character_from_str(s: &str) -> Result<CharacterId, String> {
         "Regent" | "regent" => Ok(CharacterId::Regent),
         "Necrobinder" | "necrobinder" => Ok(CharacterId::Necrobinder),
         "Fool" | "fool" => Ok(CharacterId::Fool),
+        "Broker" | "broker" => Ok(CharacterId::Broker),
         other => Err(format!(
             "unknown character {other:?} — expected one of \
-             Ironclad/Silent/Defect/Regent/Necrobinder/Fool"
+             Ironclad/Silent/Defect/Regent/Necrobinder/Fool/Broker"
         )),
     }
 }
@@ -99,6 +100,7 @@ pub const fn character_str(c: CharacterId) -> &'static str {
         CharacterId::Regent => "Regent",
         CharacterId::Necrobinder => "Necrobinder",
         CharacterId::Fool => "Fool",
+        CharacterId::Broker => "Broker",
     }
 }
 
