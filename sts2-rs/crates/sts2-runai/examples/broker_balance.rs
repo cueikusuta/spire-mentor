@@ -509,6 +509,12 @@ impl BrokerMetaPolicy {
                     s -= 0.05;
                 }
             }
+            let has_durp = deck.iter().any(|(id, _)| is_durability_payoff(*id));
+            if dur_cnt >= 5 && has_durp {
+                if is_durability_payoff(cid) || sts2_core::broker::max_durability(cid) > 0 {
+                    s += 0.06;
+                }
+            }
         }
         // v1.4.1 Replica (0-cost, generates 2(3) Shady Goods) synergy with hand/shady engines
         if cid == CardId::Replica
