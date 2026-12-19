@@ -431,6 +431,27 @@ impl BrokerMetaPolicy {
         if is_durability_payoff(cid) && dur_cnt >= 2 {
             s += self.weights.durability_synergy * (dur_cnt.min(5) as f64);
         }
+        // Act 2/3 archetype concentration: reward leaning into an established Shady or Debt core
+        // and reduce off-archetype dilution once committed.
+        if act_index >= 1 {
+            let has_sp = deck.iter().any(|(id, _)| is_shady_payoff(*id));
+            let has_dp = deck.iter().any(|(id, _)| is_debt_payoff(*id));
+            let shady_core = shady_cnt >= 3 && has_sp;
+            let debt_core = debt_cnt >= 3 && has_dp;
+            if shady_core && !debt_core {
+                if is_shady_gen(cid) || is_shady_payoff(cid) || cid == CardId::Replica {
+                    s += 0.08;
+                } else if is_debt_gen(cid) && !is_shady_gen(cid) {
+                    s -= 0.05;
+                }
+            } else if debt_core && !shady_core {
+                if is_debt_gen(cid) || is_debt_payoff(cid) {
+                    s += 0.08;
+                } else if is_shady_gen(cid) && !is_debt_gen(cid) {
+                    s -= 0.05;
+                }
+            }
+        }
         // Combo cloner (Imitation) loves high-impact/scaling cards in deck
         if cid == CardId::Imitation {
             let targets = deck
