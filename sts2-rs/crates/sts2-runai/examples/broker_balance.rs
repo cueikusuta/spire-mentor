@@ -377,16 +377,37 @@ impl BrokerMetaPolicy {
         // Act-phase curve guidance using real Broker card_stats
         let st = sts2_runai::eval::card_stats::card_stats(cid, false);
         if act_index == 0 {
-            // Act 1 values frontloaded damage & efficient block
+            // Act 1 values frontloaded damage & efficient block; extra urgency if deck lacks early floor
+            let mut frontload_atks = 0usize;
+            let mut strong_blks = 0usize;
+            for &(did, dupg) in deck {
+                let ds = sts2_runai::eval::card_stats::card_stats(did, dupg);
+                if ds.damage_per_play >= 10.0 {
+                    frontload_atks += 1;
+                }
+                if ds.block_per_play >= 8.0 {
+                    strong_blks += 1;
+                }
+            }
             if st.damage_per_play >= 10.0 {
                 s += 0.08 * (st.frontload() / 8.0).min(1.5);
+                if frontload_atks < 2 {
+                    s += 0.10;
+                }
             }
             if st.block_per_play >= 8.0 {
                 s += 0.05;
+                if strong_blks < 2 {
+                    s += 0.08;
+                }
             }
         } else if st.scaling || st.draw >= 2.0 {
             // Act 2/3 values scaling & draw engines
             s += 0.08;
+        }
+        // Maintain brisk cycle speed in thicker (24+) Broker decks
+        if deck.len() >= 24 && (st.draw >= 2.0 || st.energy >= 1.0) {
+            s += 0.06;
         }
 
         // Energy-curve guard: discourage clunky non-Debt 2+ cost bloat when deck already has many heavy cards
