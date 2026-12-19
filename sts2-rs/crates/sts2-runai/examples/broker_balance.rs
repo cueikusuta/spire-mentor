@@ -416,6 +416,15 @@ impl BrokerMetaPolicy {
             if act_index >= 2 && (st.scaling || st.block_per_play >= 12.0) {
                 s += 0.07;
             }
+            if act_index >= 2 && st.scaling {
+                let scaling_cnt = deck
+                    .iter()
+                    .filter(|(did, dupg)| sts2_runai::eval::card_stats::card_stats(*did, *dupg).scaling)
+                    .count();
+                if scaling_cnt < 3 {
+                    s += 0.08;
+                }
+            }
             if st.block_per_play >= 8.0 {
                 let strong_blks = deck
                     .iter()
