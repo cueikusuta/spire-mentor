@@ -1386,10 +1386,10 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     for r in runs {
         if r.act_index >= 3 {
             let sc = train_reward(r.won, r.act_index, r.floor);
-            if r.final_deck.len() <= 27 {
+            if r.final_deck.len() <= 28 {
                 lean_sum += sc;
                 lean_n += 1;
-            } else if r.final_deck.len() >= 34 {
+            } else if r.final_deck.len() >= 36 {
                 bloat_sum += sc;
                 bloat_n += 1;
             }
@@ -1399,8 +1399,8 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
         let lean_avg = lean_sum / lean_n as f64;
         let bloat_avg = bloat_sum / bloat_n as f64;
         let delta = ((lean_avg - bloat_avg) / 18.0).clamp(-0.08, 0.12);
-        weights.deck_size_penalty = (weights.deck_size_penalty + lr * 0.25 * delta).clamp(0.015, 0.07);
-        weights.skip_bias = (weights.skip_bias + lr * 0.25 * delta).clamp(-0.10, 0.45);
+        weights.deck_size_penalty = (weights.deck_size_penalty + lr * 0.25 * delta).clamp(0.008, 0.065);
+        weights.skip_bias = (weights.skip_bias + lr * 0.25 * delta).clamp(-0.12, 0.42);
     }
 
     // Data-driven archetype synergy learning (enabler + payoff co-occurrence lift)
