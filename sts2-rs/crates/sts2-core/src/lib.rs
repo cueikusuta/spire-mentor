@@ -17240,8 +17240,17 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     if crate::broker::player_power_amount(state, PowerKind::VipElixir) > 0 {
         score += 0.035 * combat_remaining;
     }
+    // 7. Broker Strength/Dexterity & early-turn VipTreatment setup value
+    let str_amt = crate::broker::player_power_amount(state, PowerKind::Strength).clamp(-4, 12);
+    let dex_amt = crate::broker::player_power_amount(state, PowerKind::Dexterity).clamp(-4, 12);
+    if str_amt != 0 || dex_amt != 0 {
+        score += (0.008 * (str_amt as f32) + 0.007 * (dex_amt as f32)) * combat_remaining;
+    }
+    if state.round <= 3 && crate::broker::player_power_amount(state, PowerKind::VipTreatment) > 0 {
+        score += 0.025 * combat_remaining;
+    }
 
-    score.clamp(-0.32, 0.45)
+    score.clamp(-0.32, 0.48)
 }
 
 /// MCTS reward from the **player's** perspective.
