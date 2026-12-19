@@ -514,6 +514,46 @@ impl RunPolicy for BrokerMetaPolicy {
             }
         }
 
+        // Campfire Rest vs Smith override: Broker-aware upgrade snowball vs survival HP threshold
+        if phase == Phase::RestSite
+            && actions
+                .iter()
+                .any(|a| matches!(a, RunAction::RestOption { idx: 1 }))
+        {
+            let view = VisibleRunView::from_run_manager(rm);
+            let hp_ratio = view.hp as f64 / view.max_hp.max(1) as f64;
+            let has_key_upg = view.deck.iter().any(|c| {
+                !c.upgraded
+                    && (matches!(
+                        c.card_id,
+                        CardId::SpecialOrder
+                            | CardId::Extravaganza
+                            | CardId::VipTreatment
+                            | CardId::Backyard
+                            | CardId::Deposit
+                            | CardId::MasterBlade
+                            | CardId::PreOpen
+                            | CardId::Replica
+                    ) || self.weights.upg_bonus.get(&c.card_id).copied().unwrap_or(0.0) >= 0.18)
+            });
+            let rest_threshold = if view.act_index >= 1 { 0.52 } else { 0.42 };
+            if hp_ratio <= rest_threshold {
+                if let Some(pos) = actions
+                    .iter()
+                    .position(|a| matches!(a, RunAction::RestOption { idx: 0 }))
+                {
+                    return Some(pos);
+                }
+            } else if has_key_upg && hp_ratio >= 0.58 {
+                if let Some(pos) = actions
+                    .iter()
+                    .position(|a| matches!(a, RunAction::RestOption { idx: 1 }))
+                {
+                    return Some(pos);
+                }
+            }
+        }
+
         // Campfire SmithCard override with learned upgrade weights + key v1.4.1 upgrade awareness
         if phase == Phase::RestSite && matches!(actions.first(), Some(RunAction::SmithCard { .. })) {
             if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
@@ -634,7 +674,14 @@ impl RunPolicy for BrokerMetaPolicy {
                         }
                         RunAction::ShopBuyPotion { .. } => base_anchor + 0.25,
                         RunAction::LeaveShop => {
-                            if ai == base_idx { 0.58 } else { 0.52 }
+                            let gold_pressure = if view.gold >= 260 {
+                                0.16
+                            } else if view.gold >= 180 {
+                                0.08
+                            } else {
+                                0.0
+                            };
+                            (if ai == base_idx { 0.58 } else { 0.52 }) - gold_pressure
                         }
                         _ => base_anchor,
                     };
