@@ -17261,6 +17261,41 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     if state.round <= 3 && crate::broker::player_power_amount(state, PowerKind::VipTreatment) > 0 {
         score += 0.025 * combat_remaining;
     }
+    // 8. Early draw-engine setup (GrandMerchant / SupplyRoute) & zero-cost burst readiness
+    // when Shady/Engine payoffs are online.
+    if state.round <= 4
+        && (crate::broker::player_power_amount(state, PowerKind::GrandMerchant) > 0
+            || crate::broker::player_power_amount(state, PowerKind::SupplyRoute) > 0)
+    {
+        score += 0.022 * combat_remaining;
+    }
+    let burst_engine_online =
+        crate::broker::player_power_amount(state, PowerKind::Connoisseur) > 0
+            || crate::broker::player_power_amount(state, PowerKind::MoneyLaundering) > 0
+            || crate::broker::player_power_amount(state, PowerKind::BargainBlitz) > 0;
+    if burst_engine_online && state.player.energy > 0 {
+        let low_cost_playable = state
+            .player
+            .hand
+            .iter()
+            .filter(|&&uid| {
+                state
+                    .cards
+                    .get((uid.0.get() as usize).saturating_sub(1))
+                    .is_some_and(|c| {
+                        c.local_cost() == 0
+                            && c.card_id != crate::cards::CardId::BrokerCurse
+                            && !matches!(
+                                c.card_type,
+                                crate::cards::CardType::Status | crate::cards::CardType::Curse
+                            )
+                    })
+            })
+            .count();
+        if low_cost_playable > 0 {
+            score += (0.007 * (low_cost_playable.min(4) as f32)) * combat_remaining;
+        }
+    }
 
     score.clamp(-0.32, 0.48)
 }
