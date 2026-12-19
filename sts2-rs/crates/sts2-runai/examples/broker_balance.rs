@@ -1445,8 +1445,8 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             );
         }
     } else {
-        // Internal validation split (48 seeds, disjoint from training 1..=768 and held-out test 1001..=1064)
-        let val_seeds: Vec<i32> = (901..=948).collect();
+        // Internal validation split (64 seeds, strictly disjoint from training/refine 1..=1024 and held-out test 1001..=1064)
+        let val_seeds: Vec<i32> = (1501..=1564).collect();
         let mut best_weights = weights.clone();
         let mut best_val_score = f64::NEG_INFINITY;
         let num_epochs = 7;
