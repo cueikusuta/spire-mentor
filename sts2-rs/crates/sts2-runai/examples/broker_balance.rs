@@ -1430,13 +1430,14 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             let te = Instant::now();
             let tr = eval_batch(&train_seeds, &weights, eps, sims, boss_sims);
             summarize_runs(&format!("Train Epoch {epoch} (eps={eps:.2})"), &tr, te.elapsed().as_secs_f64());
-            // Sliding 3-epoch replay buffer: triples effective sample size per update with zero extra sim cost
+            // Recency-weighted 3-epoch replay buffer (1:1:2): keeps 3-epoch stability while doubling freshest on-policy weight
             if prev_tr.is_empty() {
                 update_weights_from_runs(&mut weights, &tr, epoch_lr);
             } else {
-                let mut combined = Vec::with_capacity(prev2_tr.len() + prev_tr.len() + tr.len());
+                let mut combined = Vec::with_capacity(prev2_tr.len() + prev_tr.len() + tr.len() * 2);
                 combined.extend_from_slice(&prev2_tr);
                 combined.extend_from_slice(&prev_tr);
+                combined.extend_from_slice(&tr);
                 combined.extend_from_slice(&tr);
                 let buf_lr = if prev2_tr.is_empty() { epoch_lr * 0.85 } else { epoch_lr * 0.78 };
                 update_weights_from_runs(&mut weights, &combined, buf_lr);
