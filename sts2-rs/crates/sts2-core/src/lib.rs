@@ -17053,6 +17053,10 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         if debt >= limit {
             score -= 0.055 * combat_remaining;
         }
+        // Extra survival guard: discourage heavy Debt accumulation when player HP is critical (<=33%)
+        if !debt_synergy && state.player.current_hp * 3 <= state.player.max_hp.max(1) {
+            score -= 0.025 * ratio * combat_remaining;
+        }
     }
 
     // 2. Broker engine & scaling powers (encourage MCTS to establish key Broker
@@ -17223,7 +17227,8 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     let backyard = crate::broker::player_power_amount(state, PowerKind::Backyard).max(0);
     if backyard > 0 && !state.player.hand.is_empty() {
         let h = state.player.hand.len().min(8) as f32;
-        score += (0.0055 * h * (backyard.min(2) as f32)).min(0.06) * combat_remaining;
+        let low_blk_boost = if state.player.block < 10 { 1.25 } else { 1.0 };
+        score += (0.0055 * low_blk_boost * h * (backyard.min(2) as f32)).min(0.07) * combat_remaining;
     }
     let next_blk = crate::broker::player_power_amount(state, PowerKind::BlockNextTurn).max(0);
     if next_blk > 0 {
