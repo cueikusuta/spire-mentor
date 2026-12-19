@@ -707,6 +707,25 @@ fn test_wave2_choices_and_combat_eval() {
         let _ = apply_power_to_creature_cardless(&mut cs_debt, pid, PowerKind::BrokerDebt, 5);
         let debt_v = sts2_core::broker_combat_eval_normalized(&cs_debt);
         assert!(debt_v < base_v, "High unmitigated Debt must decrease Broker combat eval");
+
+        // Wave 7-10 MCTS eval invariants: early GrandMerchant setup & low-HP SilkVeil mitigation
+        let mut cs_gm = make_test_combat();
+        cs_gm.round = 2;
+        let pid_gm = cs_gm.player.creature_uid.unwrap();
+        let _ = apply_power_to_creature_cardless(&mut cs_gm, pid_gm, PowerKind::GrandMerchant, 1);
+        let gm_early = sts2_core::broker_combat_eval_normalized(&cs_gm);
+        cs_gm.round = 7;
+        let gm_late = sts2_core::broker_combat_eval_normalized(&cs_gm);
+        assert!(gm_early > gm_late, "Early GrandMerchant setup (round<=4) must score higher than late setup");
+
+        let mut cs_sv = make_test_combat();
+        let pid_sv = cs_sv.player.creature_uid.unwrap();
+        let _ = apply_power_to_creature_cardless(&mut cs_sv, pid_sv, PowerKind::SilkVeil, 1);
+        cs_sv.player.current_hp = cs_sv.player.max_hp;
+        let sv_full = sts2_core::broker_combat_eval_normalized(&cs_sv);
+        cs_sv.player.current_hp = (cs_sv.player.max_hp / 3).max(1);
+        let sv_low = sts2_core::broker_combat_eval_normalized(&cs_sv);
+        assert!(sv_low > sv_full, "SilkVeil mitigation must gain extra value when player HP <= 40%");
     }
 
     // 5. MasterRepair (名匠の修理) opens choice over durability cards (no hardcoded durability=1 priority)
