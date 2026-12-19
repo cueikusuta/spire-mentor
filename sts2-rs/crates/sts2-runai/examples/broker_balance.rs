@@ -366,16 +366,17 @@ impl BrokerMetaPolicy {
                 | CardId::DoubleContract
                 | CardId::ForbiddenTome
         );
+        let st = sts2_runai::eval::card_stats::card_stats(cid, false);
         if is_non_stacking_power && copies >= 1 {
             s -= 0.22 * (copies as f64);
         } else if copies >= 2 {
-            s -= 0.12 * (copies as f64 - 1.0);
+            let dup_pen = if st.cost <= 0.0 || st.draw >= 2.0 { 0.05 } else { 0.12 };
+            s -= dup_pen * (copies as f64 - 1.0);
         }
         // Deck-size pressure is handled solely in PickCardReward::Skip / ShopBuyCard
         // (avoids double-penalizing 24–33 card Broker decks that thrive with durability/curse buffer).
 
         // Act-phase curve guidance using real Broker card_stats
-        let st = sts2_runai::eval::card_stats::card_stats(cid, false);
         if act_index == 0 {
             // Act 1 values frontloaded damage & efficient block; extra urgency if deck lacks early floor
             let mut frontload_atks = 0usize;
@@ -405,6 +406,9 @@ impl BrokerMetaPolicy {
             // Act 2/3 values scaling & draw engines, plus a minimum strong-block floor against heavy multi-hits
             if st.scaling || st.draw >= 2.0 {
                 s += 0.08;
+            }
+            if act_index >= 2 && (st.scaling || st.block_per_play >= 12.0) {
+                s += 0.07;
             }
             if st.block_per_play >= 8.0 {
                 let strong_blks = deck
