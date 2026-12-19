@@ -942,7 +942,7 @@ fn run_single_broker(
     let mut pol = MctsCombatPolicy::new(meta, budget, seed);
     let cfg = FullRunConfig {
         max_steps: 12000,
-        livelock_stall_limit: 250,
+        livelock_stall_limit: 350,
         invincible: false,
         record_trace: false,
     };
@@ -1015,8 +1015,8 @@ fn bench_char(name: &str, ch: CharacterId, n: i32, sims: u32, boss_sims: u32) {
             combat: CombatBudgetKind::EvalStrong,
             sims_override: Some(sims),
             boss_sims_override: Some(boss_sims),
-            max_steps: 4000,
-            livelock_stall_limit: 200,
+            max_steps: 12000,
+            livelock_stall_limit: 350,
             act1: Act1Choice::Roll,
             game_version: GameVersion::default(),
             game_mode: GameMode::Standard,
@@ -1520,8 +1520,8 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
                 combat: CombatBudgetKind::EvalStrong,
                 sims_override: Some(100),
                 boss_sims_override: Some(200),
-                max_steps: 4000,
-                livelock_stall_limit: 200,
+                max_steps: 12000,
+                livelock_stall_limit: 350,
                 act1: Act1Choice::Roll,
                 game_version: GameVersion::default(),
                 game_mode: GameMode::Standard,
