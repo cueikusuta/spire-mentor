@@ -18,6 +18,7 @@ use rayon::prelude::*;
 use sts2_content::cards::broker_pool::BROKER_POOL_IDS;
 use sts2_core::broker::current_debt;
 use sts2_core::cards::CardId;
+use sts2_core::events::EventId;
 use sts2_core::full_run::{drive_full_run, FullRunConfig, RunPolicy};
 use sts2_core::potions::CharacterId;
 use sts2_core::run_manager::{Phase, RunAction, RunManager};
@@ -64,6 +65,8 @@ struct BrokerWeights {
     pair_bonus: HashMap<(CardId, CardId), f64>,
     /// Learned relic value bonus (Boss Relics & Shop Relics).
     relic_bonus: HashMap<RelicId, f64>,
+    /// Learned event-option value bonus `(EventId, option_idx)` (covers Neow + all 74 events).
+    event_bonus: HashMap<(EventId, usize), f64>,
     skip_bias: f64,
     /// Per-card skip-threshold scaling above 18 cards to prevent deck bloat.
     deck_size_penalty: f64,
@@ -128,6 +131,15 @@ impl BrokerWeights {
         for (k, v) in relics {
             out.push_str(&format!("RELIC\t{k}\t{v:.6}\n"));
         }
+        let mut events: Vec<(String, usize, f64)> = self
+            .event_bonus
+            .iter()
+            .map(|((eid, idx), v)| (format!("{eid:?}"), *idx, *v))
+            .collect();
+        events.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (e, idx, v) in events {
+            out.push_str(&format!("EVENT\t{e}\t{idx}\t{v:.6}\n"));
+        }
         fs::write(path, out)
     }
 
@@ -147,6 +159,11 @@ impl BrokerWeights {
             .iter()
             .copied()
             .map(|r| (format!("{r:?}"), r))
+            .collect();
+        let event_map: HashMap<String, EventId> = EventId::all()
+            .iter()
+            .copied()
+            .map(|e| (format!("{e:?}"), e))
             .collect();
         let mut w = Self::default();
         for line in content.lines() {
@@ -195,6 +212,11 @@ impl BrokerWeights {
                 ["RELIC", name, v] => {
                     if let (Some(&rid), Ok(x)) = (relic_map.get(*name), v.parse()) {
                         w.relic_bonus.insert(rid, x);
+                    }
+                }
+                ["EVENT", name, idx_s, v] => {
+                    if let (Some(&eid), Ok(idx), Ok(x)) = (event_map.get(*name), idx_s.parse::<usize>(), v.parse()) {
+                        w.event_bonus.insert((eid, idx), x);
                     }
                 }
                 _ => {}
@@ -311,6 +333,7 @@ struct RunTelemetry {
     final_deck: Vec<(CardId, bool)>,
     ever_owned: HashMap<CardId, (bool, bool, u8)>, // (ever_base, ever_upg, first_act_0based) across entire run (captures broken durability cards!)
     offered_cards: Vec<(CardId, bool)>, // (card_id, was_picked)
+    event_choices: Vec<(EventId, usize)>, // (event_id, chosen_option_idx) across Neow & all 74 events
     steps: usize,
     outcome_ok: bool,
 }
@@ -322,6 +345,7 @@ struct BrokerMetaPolicy {
     rng_state: u64,
     ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
     offered_cards_shared: std::sync::Arc<std::sync::Mutex<Vec<(CardId, bool)>>>,
+    event_choices_shared: std::sync::Arc<std::sync::Mutex<Vec<(EventId, usize)>>>,
     trace_enabled: bool,
     trace_lines: Vec<String>,
 }
@@ -334,6 +358,7 @@ impl BrokerMetaPolicy {
         trace_enabled: bool,
         ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
         offered_cards_shared: std::sync::Arc<std::sync::Mutex<Vec<(CardId, bool)>>>,
+        event_choices_shared: std::sync::Arc<std::sync::Mutex<Vec<(EventId, usize)>>>,
     ) -> Self {
         Self {
             inner: HeuristicPolicy::new(),
@@ -342,6 +367,7 @@ impl BrokerMetaPolicy {
             rng_state: (seed as u64).wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407),
             ever_owned_shared,
             offered_cards_shared,
+            event_choices_shared,
             trace_enabled,
             trace_lines: Vec::new(),
         }
@@ -604,6 +630,144 @@ impl RunPolicy for BrokerMetaPolicy {
             }
         }
 
+        // Phase-agnostic interactive deck selections from Events / Neow / Relics
+        // (RemoveDeckCard, UpgradeDeckCard, TransformDeckCard) using Broker learned weights.
+        if matches!(actions.first(), Some(RunAction::RemoveDeckCard { .. })) {
+            let view = VisibleRunView::from_run_manager(rm);
+            let curse_synergy_deck = view.deck.iter().any(|c| is_curse_or_exhaust_payoff(c.card_id));
+            let mut best_a = base_idx;
+            let mut best_val = f64::NEG_INFINITY;
+            for (ai, act) in actions.iter().enumerate() {
+                if let RunAction::RemoveDeckCard { idx } = act {
+                    if let Some(c) = view.deck.get(*idx) {
+                        let base_anchor = if ai == base_idx { 0.08 } else { 0.0 };
+                        let is_other_curse = c.card_id != CardId::BrokerCurse
+                            && sts2_runai::eval::card_stats::card_stats(c.card_id, c.upgraded).curse_like;
+                        let val = base_anchor
+                            + if is_other_curse {
+                                1.50
+                            } else if c.card_id == CardId::BrokerCurse && !curse_synergy_deck {
+                                1.40
+                            } else if c.card_id == CardId::StrikeBroker && !c.upgraded {
+                                1.00
+                            } else if c.card_id == CardId::DefendBroker && !c.upgraded {
+                                0.82
+                            } else {
+                                let cb = self.weights.card_bonus.get(&c.card_id).copied().unwrap_or(0.0);
+                                -cb - if c.upgraded { 0.35 } else { 0.0 }
+                            };
+                        if val > best_val {
+                            best_val = val;
+                            best_a = ai;
+                        }
+                    }
+                }
+            }
+            return Some(best_a);
+        }
+
+        if matches!(actions.first(), Some(RunAction::UpgradeDeckCard { .. })) {
+            let view = VisibleRunView::from_run_manager(rm);
+            let unupg: Vec<CardId> = view
+                .deck
+                .iter()
+                .filter(|c| !c.upgraded)
+                .map(|c| c.card_id)
+                .collect();
+            let mut best_a = base_idx;
+            let mut best_val = f64::NEG_INFINITY;
+            for (ai, act) in actions.iter().enumerate() {
+                if let RunAction::UpgradeDeckCard { idx } = act {
+                    if let Some(&cid) = unupg.get(*idx) {
+                        let base_anchor = if ai == base_idx { 0.10 } else { 0.0 };
+                        let upg_b = self.weights.upg_bonus.get(&cid).copied().unwrap_or(0.0);
+                        let card_b = self.weights.card_bonus.get(&cid).copied().unwrap_or(0.0) * 0.25;
+                        let key_upg = match cid {
+                            CardId::SpecialOrder | CardId::Extravaganza | CardId::VipTreatment | CardId::Backyard => 0.22,
+                            CardId::Deposit | CardId::MasterBlade | CardId::PreOpen | CardId::Replica => 0.14,
+                            CardId::CompoundInterest | CardId::Connoisseur | CardId::MoneyLaundering | CardId::BreakageInsurance => 0.10,
+                            _ => 0.0,
+                        };
+                        let val = base_anchor + upg_b + card_b + key_upg;
+                        if val > best_val {
+                            best_val = val;
+                            best_a = ai;
+                        }
+                    }
+                }
+            }
+            return Some(best_a);
+        }
+
+        if matches!(actions.first(), Some(RunAction::TransformDeckCard { .. }))
+            && !actions.contains(&RunAction::ConfirmDeckSelection)
+        {
+            let view = VisibleRunView::from_run_manager(rm);
+            let eligible = rm.transform_eligible_deck_indices();
+            let mut best_a = base_idx;
+            let mut best_val = f64::NEG_INFINITY;
+            for (ai, act) in actions.iter().enumerate() {
+                if let RunAction::TransformDeckCard { idx } = act {
+                    if let Some(&deck_pos) = eligible.get(*idx) {
+                        if let Some(c) = view.deck.get(deck_pos) {
+                            let base_anchor = if ai == base_idx { 0.08 } else { 0.0 };
+                            let val = base_anchor
+                                + if c.card_id == CardId::StrikeBroker && !c.upgraded {
+                                    1.00
+                                } else if c.card_id == CardId::DefendBroker && !c.upgraded {
+                                    0.85
+                                } else {
+                                    let cb = self.weights.card_bonus.get(&c.card_id).copied().unwrap_or(0.0);
+                                    -cb - if c.upgraded { 0.35 } else { 0.0 }
+                                };
+                            if val > best_val {
+                                best_val = val;
+                                best_a = ai;
+                            }
+                        }
+                    }
+                }
+            }
+            return Some(best_a);
+        }
+
+        // Phase::Event (Neow + all 74 events) with learned event_bonus + epsilon exploration
+        // (MctsCombatPolicy still applies veto_lethal_event_choice on top for HP safety).
+        if phase == Phase::Event && actions.len() > 1 {
+            let view = VisibleRunView::from_run_manager(rm);
+            if let Some(eid) = view.current_event {
+                let chosen_idx = if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
+                    self.next_usize(actions.len())
+                } else if !self.weights.event_bonus.is_empty() {
+                    let mut best_a = base_idx;
+                    let mut best_val = f64::NEG_INFINITY;
+                    for (ai, act) in actions.iter().enumerate() {
+                        let base_anchor = if ai == base_idx { 0.06 } else { 0.0 };
+                        let val = match act {
+                            RunAction::EventChoice { idx } => {
+                                base_anchor
+                                    + self.weights.event_bonus.get(&(eid, *idx)).copied().unwrap_or(0.0)
+                            }
+                            _ => base_anchor - 5.0,
+                        };
+                        if val > best_val {
+                            best_val = val;
+                            best_a = ai;
+                        }
+                    }
+                    best_a
+                } else {
+                    base_idx
+                };
+                if let RunAction::EventChoice { idx } = actions[chosen_idx] {
+                    if let Ok(mut guard) = self.event_choices_shared.lock() {
+                        guard.push((eid, idx));
+                    }
+                }
+                return Some(chosen_idx);
+            }
+        }
+
         // Card reward override with learned weights + optional exploration
         if phase == Phase::CardReward {
             let view = VisibleRunView::from_run_manager(rm);
@@ -658,6 +822,12 @@ impl RunPolicy for BrokerMetaPolicy {
                         if val > best_val {
                             best_val = val;
                             best_a = ai;
+                        }
+                    }
+                    // Driftwood relic: if Skip wins and RerollCardReward is available, reroll once to see a fresh set of cards
+                    if matches!(actions[best_a], RunAction::PickCardReward { idx: None }) {
+                        if let Some(reroll_i) = actions.iter().position(|a| matches!(a, RunAction::RerollCardReward)) {
+                            best_a = reroll_i;
                         }
                     }
                     best_a
@@ -1061,6 +1231,8 @@ fn run_single_broker(
         std::sync::Arc::new(std::sync::Mutex::new(HashMap::<CardId, (bool, bool, u8)>::new()));
     let offered_cards_shared =
         std::sync::Arc::new(std::sync::Mutex::new(Vec::<(CardId, bool)>::new()));
+    let event_choices_shared =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::<(EventId, usize)>::new()));
     let meta = BrokerMetaPolicy::new(
         weights.clone(),
         epsilon,
@@ -1068,6 +1240,7 @@ fn run_single_broker(
         trace,
         std::sync::Arc::clone(&ever_owned_shared),
         std::sync::Arc::clone(&offered_cards_shared),
+        std::sync::Arc::clone(&event_choices_shared),
     );
     let mut pol = MctsCombatPolicy::new(meta, budget, seed);
     let cfg = FullRunConfig {
@@ -1101,6 +1274,10 @@ fn run_single_broker(
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
+    let event_choices = event_choices_shared
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
     let trace_lines = Vec::new();
     let tel = RunTelemetry {
         seed,
@@ -1113,6 +1290,7 @@ fn run_single_broker(
         final_deck,
         ever_owned,
         offered_cards: offered,
+        event_choices,
         steps: report.steps,
         outcome_ok,
     };
@@ -1220,6 +1398,9 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     }
     for v in weights.relic_bonus.values_mut() {
         *v *= core_decay;
+    }
+    for v in weights.event_bonus.values_mut() {
+        *v *= aux_decay;
     }
     for v in weights.upg_bonus.values_mut() {
         *v *= core_decay;
@@ -1409,6 +1590,50 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
         *cur = (*cur + lr * 0.50 * step).clamp(-0.9, 1.1);
     }
 
+    // Event-option bonus learning (Neow + all 74 events): event-conditioned Empirical Bayes lift
+    // compares each (EventId, opt_idx) against the mean outcome of all runs that encountered the same EventId,
+    // avoiding Act-survivorship bias between Act 1 and Act 3 events.
+    let mut event_totals: HashMap<EventId, (f64, usize)> = HashMap::new();
+    let mut event_opt_stats: HashMap<(EventId, usize), (f64, usize)> = HashMap::new();
+    for r in runs {
+        let sc = train_reward(r.won, r.act_index, r.floor);
+        let mut seen_events: Vec<EventId> = Vec::new();
+        let mut seen_opts: Vec<(EventId, usize)> = Vec::new();
+        for &(eid, opt_idx) in &r.event_choices {
+            if !seen_events.contains(&eid) {
+                seen_events.push(eid);
+            }
+            if !seen_opts.contains(&(eid, opt_idx)) {
+                seen_opts.push((eid, opt_idx));
+            }
+        }
+        for eid in seen_events {
+            let e = event_totals.entry(eid).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+        for key in seen_opts {
+            let e = event_opt_stats.entry(key).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+    }
+    let m_event = 6.0;
+    for ((eid, opt_idx), (sum_sc, cnt)) in event_opt_stats {
+        if cnt < 3 {
+            continue;
+        }
+        let ev_base = event_totals
+            .get(&eid)
+            .filter(|(_, n)| *n > 0)
+            .map(|(s, n)| s / (*n as f64))
+            .unwrap_or(base_score);
+        let lift = (sum_sc - ev_base * cnt as f64) / (cnt as f64 + m_event);
+        let step = (lift / 14.0).clamp(-0.75, 0.75);
+        let cur = weights.event_bonus.entry((eid, opt_idx)).or_insert(0.0);
+        *cur = (*cur + lr * 0.45 * step).clamp(-0.85, 0.85);
+    }
+
     // Dynamic skip_bias & deck_size_penalty learning (stage-controlled on Act 3 runs
     // to eliminate survivorship bias from early Act 2 deaths having smaller decks).
     let mut lean_sum = 0.0;
@@ -1573,6 +1798,10 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             }
             for (&k, &v) in &b.relic_bonus {
                 let e = blended.relic_bonus.entry(k).or_insert(0.0);
+                *e = keep * (*e) + alpha * v;
+            }
+            for (&k, &v) in &b.event_bonus {
+                let e = blended.event_bonus.entry(k).or_insert(0.0);
                 *e = keep * (*e) + alpha * v;
             }
             blended.skip_bias = keep * blended.skip_bias + alpha * b.skip_bias;
