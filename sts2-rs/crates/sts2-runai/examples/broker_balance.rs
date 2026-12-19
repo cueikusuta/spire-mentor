@@ -620,41 +620,56 @@ impl RunPolicy for BrokerMetaPolicy {
                 };
                 let mut best_a = base_idx;
                 let mut best_val = f64::NEG_INFINITY;
+                let room_bonus = |room: sts2_core::map::MapPointType| -> f64 {
+                    use sts2_core::map::MapPointType;
+                    match room {
+                        MapPointType::Shop => {
+                            if view.gold >= 220 || (curse_cnt >= 2 && view.gold >= 90) {
+                                0.55
+                            } else if view.gold < 75 {
+                                -0.25
+                            } else {
+                                0.0
+                            }
+                        }
+                        MapPointType::RestSite => {
+                            if hp_ratio <= 0.45 || has_key_upg {
+                                0.48
+                            } else {
+                                0.10
+                            }
+                        }
+                        MapPointType::Elite => {
+                            if hp_ratio <= 0.42 {
+                                -0.65
+                            } else if hp_ratio >= 0.72 && view.deck.len() >= 14 {
+                                0.35
+                            } else {
+                                0.0
+                            }
+                        }
+                        _ => 0.0,
+                    }
+                };
                 for (ai, act) in actions.iter().enumerate() {
                     let base_anchor = if ai == base_idx { 0.45 } else { 0.0 };
                     let mut bonus = 0.0;
                     if let RunAction::Move { col } = act {
                         if let Some(coord) = children.iter().find(|c| c.col == *col) {
                             if let Some(node) = map.nodes.get(coord) {
-                                use sts2_core::map::MapPointType;
-                                bonus = match node.room {
-                                    MapPointType::Shop => {
-                                        if view.gold >= 220 || (curse_cnt >= 2 && view.gold >= 90) {
-                                            0.55
-                                        } else if view.gold < 75 {
-                                            -0.25
-                                        } else {
-                                            0.0
-                                        }
+                                bonus = room_bonus(node.room);
+                                // 2-ply lookahead: value the best reachable next floor room (0.35 weight)
+                                if !node.children.is_empty() {
+                                    let best_next = node
+                                        .children
+                                        .iter()
+                                        .filter_map(|gc| map.nodes.get(gc))
+                                        .map(|gn| room_bonus(gn.room))
+                                        .fold(f64::NEG_INFINITY, f64::max);
+                                    if best_next.is_finite() {
+                                        bonus += 0.35 * best_next;
                                     }
-                                    MapPointType::RestSite => {
-                                        if hp_ratio <= 0.45 || has_key_upg {
-                                            0.48
-                                        } else {
-                                            0.10
-                                        }
-                                    }
-                                    MapPointType::Elite => {
-                                        if hp_ratio <= 0.42 {
-                                            -0.65
-                                        } else if hp_ratio >= 0.72 && view.deck.len() >= 14 {
-                                            0.35
-                                        } else {
-                                            0.0
-                                        }
-                                    }
-                                    _ => 0.0,
-                                };
+                                }
                             }
                         }
                     }
