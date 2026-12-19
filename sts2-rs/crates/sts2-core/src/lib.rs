@@ -17177,15 +17177,25 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     }
 
     let mut shady_in_hand: i32 = 0;
+    let mut free_shady_in_hand: i32 = 0;
     for &uid in &state.player.hand {
         if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
             if crate::broker::is_shady_goods(c.card_id) {
                 shady_in_hand += 1;
+                if c.effective_cost() <= 0 {
+                    free_shady_in_hand += 1;
+                }
             }
         }
     }
     if shady_in_hand > 0 {
-        score += (0.012 * (shady_in_hand.min(4) as f32)) * combat_remaining;
+        let shady_payoff_active = crate::broker::player_power_amount(state, PowerKind::Connoisseur) > 0
+            || crate::broker::player_power_amount(state, PowerKind::MoneyLaundering) > 0
+            || crate::broker::player_power_amount(state, PowerKind::BargainBlitz) > 0;
+        let per_shady = if shady_payoff_active { 0.020 } else { 0.012 };
+        score += (per_shady * (shady_in_hand.min(5) as f32)
+            + 0.008 * (free_shady_in_hand.min(4) as f32))
+            * combat_remaining;
     }
 
     let mut total_durability: i32 = 0;
@@ -17226,7 +17236,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         score += 0.035 * combat_remaining;
     }
 
-    score.clamp(-0.28, 0.35)
+    score.clamp(-0.32, 0.45)
 }
 
 /// MCTS reward from the **player's** perspective.
