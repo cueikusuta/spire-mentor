@@ -669,6 +669,13 @@ impl RunPolicy for BrokerMetaPolicy {
                                 0.0
                             }
                         }
+                        MapPointType::Unknown | MapPointType::Treasure => {
+                            if hp_ratio <= 0.45 {
+                                0.22
+                            } else {
+                                0.0
+                            }
+                        }
                         _ => 0.0,
                     }
                 };
@@ -728,6 +735,7 @@ impl RunPolicy for BrokerMetaPolicy {
             });
             let base_rest = if view.act_index >= 1 { 0.34 } else { 0.28 };
             let rest_threshold = if view.act_floor >= 13 { base_rest + 0.10 } else { base_rest };
+            let smith_hp_min = if view.act_floor < 13 { 0.60 } else { 0.68 };
             if hp_ratio <= rest_threshold {
                 if let Some(pos) = actions
                     .iter()
@@ -735,7 +743,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 {
                     return Some(pos);
                 }
-            } else if has_key_upg && hp_ratio >= 0.65 {
+            } else if has_key_upg && hp_ratio >= smith_hp_min {
                 if let Some(pos) = actions
                     .iter()
                     .position(|a| matches!(a, RunAction::RestOption { idx: 1 }))
