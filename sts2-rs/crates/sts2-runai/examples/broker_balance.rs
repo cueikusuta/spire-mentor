@@ -39,6 +39,8 @@ fn progress_score(won: bool, act_index: u8, floor: u32) -> f64 {
 #[derive(Clone, Default)]
 struct BrokerWeights {
     card_bonus: HashMap<CardId, f64>,
+    /// Learned Act-stratified card timing adjustments (`0=Act1, 1=Act2, 2=Act3`).
+    act_card_bonus: [HashMap<CardId, f64>; 3],
     upg_bonus: HashMap<CardId, f64>,
     /// Learned pairwise excess-synergy bonus for canonical ordered pairs `(min, max)`.
     pair_bonus: HashMap<(CardId, CardId), f64>,
@@ -70,6 +72,16 @@ impl BrokerWeights {
         cards.sort_by(|a, b| a.0.cmp(&b.0));
         for (k, v) in cards {
             out.push_str(&format!("CARD\t{k}\t{v:.6}\n"));
+        }
+        for act in 0..3 {
+            let mut ac: Vec<(String, f64)> = self.act_card_bonus[act]
+                .iter()
+                .map(|(k, v)| (format!("{k:?}"), *v))
+                .collect();
+            ac.sort_by(|a, b| a.0.cmp(&b.0));
+            for (k, v) in ac {
+                out.push_str(&format!("ACT_CARD\t{act}\t{k}\t{v:.6}\n"));
+            }
         }
         let mut upgs: Vec<(String, f64)> = self
             .upg_bonus
@@ -143,6 +155,13 @@ impl BrokerWeights {
                 ["CARD", name, v] => {
                     if let (Some(&cid), Ok(x)) = (card_map.get(*name), v.parse()) {
                         w.card_bonus.insert(cid, x);
+                    }
+                }
+                ["ACT_CARD", act_s, name, v] => {
+                    if let (Ok(act), Some(&cid), Ok(x)) = (act_s.parse::<usize>(), card_map.get(*name), v.parse()) {
+                        if act < 3 {
+                            w.act_card_bonus[act].insert(cid, x);
+                        }
                     }
                 }
                 ["UPG", name, v] => {
@@ -272,7 +291,7 @@ struct RunTelemetry {
     final_relics: usize,
     final_relic_ids: Vec<RelicId>,
     final_deck: Vec<(CardId, bool)>,
-    ever_owned: HashMap<CardId, (bool, bool)>, // (ever_base, ever_upg) across entire run (captures broken durability cards!)
+    ever_owned: HashMap<CardId, (bool, bool, u8)>, // (ever_base, ever_upg, first_act_0based) across entire run (captures broken durability cards!)
     offered_cards: Vec<(CardId, bool)>, // (card_id, was_picked)
     steps: usize,
     outcome_ok: bool,
@@ -283,7 +302,7 @@ struct BrokerMetaPolicy {
     weights: BrokerWeights,
     epsilon: f64,
     rng_state: u64,
-    ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool)>>>,
+    ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
     offered_cards: Vec<(CardId, bool)>,
     trace_enabled: bool,
     trace_lines: Vec<String>,
@@ -295,7 +314,7 @@ impl BrokerMetaPolicy {
         epsilon: f64,
         seed: i32,
         trace_enabled: bool,
-        ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool)>>>,
+        ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool, u8)>>>,
     ) -> Self {
         Self {
             inner: HeuristicPolicy::new(),
@@ -322,7 +341,9 @@ impl BrokerMetaPolicy {
     }
 
     fn card_score(&self, cid: CardId, deck: &[(CardId, bool)], act_index: u8) -> f64 {
-        let mut s = *self.weights.card_bonus.get(&cid).unwrap_or(&0.0);
+        let act_slot = (act_index as usize).min(2);
+        let mut s = *self.weights.card_bonus.get(&cid).unwrap_or(&0.0)
+            + *self.weights.act_card_bonus[act_slot].get(&cid).unwrap_or(&0.0);
         // Mild duplicate penalty so decks stay balanced (relaxed for 0-cost/key synergies)
         let copies = deck.iter().filter(|(id, _)| *id == cid).count();
         if copies >= 2 {
@@ -417,13 +438,15 @@ impl RunPolicy for BrokerMetaPolicy {
         // Record all cards currently in master_deck so durability cards that later break
         // into BrokerCurse are still accurately tracked for ML & balance analytics.
         if let Ok(mut map) = self.ever_owned_shared.lock() {
+            let cur_act = (rm.run_state.act_index as u8).min(2);
             for c in &rm.run_state.master_deck {
-                let entry = map.entry(c.card_id).or_insert((false, false));
+                let entry = map.entry(c.card_id).or_insert((false, false, cur_act));
                 if c.upgraded {
                     entry.1 = true;
                 } else {
                     entry.0 = true;
                 }
+                entry.2 = entry.2.min(cur_act);
             }
         }
 
@@ -633,7 +656,7 @@ fn run_single_broker(
     );
     let budget = CombatBudgetKind::EvalStrong.budget(Some(sims), Some(boss_sims)).unwrap();
     let ever_owned_shared =
-        std::sync::Arc::new(std::sync::Mutex::new(HashMap::<CardId, (bool, bool)>::new()));
+        std::sync::Arc::new(std::sync::Mutex::new(HashMap::<CardId, (bool, bool, u8)>::new()));
     let meta = BrokerMetaPolicy::new(
         weights.clone(),
         epsilon,
@@ -660,8 +683,9 @@ fn run_single_broker(
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
+    let end_act = view.act_index.min(2);
     for &(cid, upg) in &final_deck {
-        let entry = ever_owned.entry(cid).or_insert((false, false));
+        let entry = ever_owned.entry(cid).or_insert((false, false, end_act));
         if upg {
             entry.1 = true;
         } else {
@@ -779,15 +803,24 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     let n = runs.len().max(1) as f64;
     let base_score = runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum::<f64>() / n;
     let mut sum_present: HashMap<CardId, (f64, usize)> = HashMap::new();
+    let mut sum_present_act: [HashMap<CardId, (f64, usize)>; 3] = Default::default();
+    let mut act_reach_sum = [0.0f64; 3];
+    let mut act_reach_cnt = [0usize; 3];
     let mut sum_upg: HashMap<CardId, (f64, usize)> = HashMap::new();
     let mut sum_base: HashMap<CardId, (f64, usize)> = HashMap::new();
 
     for r in runs {
         let sc = progress_score(r.won, r.act_index, r.floor);
+        for a in 0..3 {
+            if r.act_index >= (a as u8 + 1) {
+                act_reach_sum[a] += sc;
+                act_reach_cnt[a] += 1;
+            }
+        }
         let mut seen: HashSet<CardId> = HashSet::new();
         let mut seen_upg: HashSet<CardId> = HashSet::new();
         let mut seen_base: HashSet<CardId> = HashSet::new();
-        for (&cid, &(hb, hu)) in &r.ever_owned {
+        for (&cid, &(hb, hu, first_act)) in &r.ever_owned {
             seen.insert(cid);
             if hu {
                 seen_upg.insert(cid);
@@ -795,6 +828,10 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             if hb {
                 seen_base.insert(cid);
             }
+            let a = (first_act as usize).min(2);
+            let ae = sum_present_act[a].entry(cid).or_default();
+            ae.0 += sc;
+            ae.1 += 1;
         }
         for cid in seen {
             let e = sum_present.entry(cid).or_default();
@@ -822,6 +859,19 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             single_lift.insert(cid, lift);
             let cur = weights.card_bonus.entry(cid).or_insert(0.0);
             *cur = (*cur + lr * (lift / 12.0)).clamp(-1.5, 1.5);
+        }
+        // Act-stratified survivorship-controlled lift adjustment (prior m_act = 10)
+        for a in 0..3 {
+            if act_reach_cnt[a] >= 8 {
+                let act_base = act_reach_sum[a] / act_reach_cnt[a] as f64;
+                if let Some(&(sa, ca)) = sum_present_act[a].get(&cid) {
+                    if ca >= 3 {
+                        let act_lift = (sa - act_base * ca as f64) / (ca as f64 + 10.0);
+                        let cur = weights.act_card_bonus[a].entry(cid).or_insert(0.0);
+                        *cur = (*cur + lr * 0.50 * (act_lift / 14.0)).clamp(-0.75, 0.75);
+                    }
+                }
+            }
         }
         if let (Some(&(su, cu)), Some(&(sb, cb))) = (sum_upg.get(&cid), sum_base.get(&cid)) {
             if cu >= 3 && cb >= 3 {
@@ -1132,7 +1182,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let wn = usize::from(r.won);
 
         let mut present: HashMap<CardId, (bool, bool)> = HashMap::new(); // (has_base, has_upg)
-        for (&cid, &(hb, hu)) in &r.ever_owned {
+        for (&cid, &(hb, hu, _)) in &r.ever_owned {
             if !reward_set.contains(&cid) {
                 continue;
             }
