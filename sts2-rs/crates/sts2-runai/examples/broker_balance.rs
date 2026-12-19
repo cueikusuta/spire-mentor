@@ -875,6 +875,11 @@ impl RunPolicy for BrokerMetaPolicy {
                                     0.95 + act_bonus
                                 } else if *cid == CardId::DefendBroker && !*upg && deck_pairs.len() >= 14 {
                                     0.78 + act_bonus
+                                } else if !*upg
+                                    && self.weights.card_bonus.get(cid).copied().unwrap_or(0.0) <= -0.45
+                                    && deck_pairs.len() >= 16
+                                {
+                                    0.55 + act_bonus
                                 } else {
                                     -0.50
                                 };
