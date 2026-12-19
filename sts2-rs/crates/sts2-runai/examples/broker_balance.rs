@@ -1446,7 +1446,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         for epoch in 1..=num_epochs {
             let t = (epoch - 1) as f64 / (num_epochs - 1) as f64;
             let eps = 0.02 + 0.5 * (0.42 - 0.02) * (1.0 + (std::f64::consts::PI * t).cos());
-            let epoch_lr = 0.65 - 0.22 * t;
+            let epoch_lr = 0.62 - 0.24 * t;
             let train_seeds: Vec<i32> = ((epoch - 1) * n_train + 1..=epoch * n_train).collect();
             let te = Instant::now();
             let tr = eval_batch(&train_seeds, &weights, eps, sims, boss_sims);
@@ -1488,7 +1488,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             &tr_ref,
             tr_ref_t.elapsed().as_secs_f64(),
         );
-        update_weights_from_runs(&mut weights, &tr_ref, 0.42);
+        update_weights_from_runs(&mut weights, &tr_ref, 0.36);
         let tv_ref = Instant::now();
         let vr_ref = eval_batch(&val_seeds, &weights, 0.0, sims, boss_sims);
         let vs_ref = summarize_runs("Val Refine Epoch 7", &vr_ref, tv_ref.elapsed().as_secs_f64());
