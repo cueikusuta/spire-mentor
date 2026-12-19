@@ -41,9 +41,14 @@ fn progress_score(won: bool, act_index: u8, floor: u32) -> f64 {
 /// apples-to-apples across all loops.
 fn train_reward(won: bool, act_index: u8, floor: u32) -> f64 {
     if won {
-        118.0
+        120.0
     } else {
-        progress_score(false, act_index, floor)
+        let base = progress_score(false, act_index, floor);
+        if act_index >= 3 {
+            base + 4.0
+        } else {
+            base
+        }
     }
 }
 
