@@ -1483,8 +1483,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let val_seeds: Vec<i32> = (1501..=1564).collect();
         let mut best_weights = weights.clone();
         let mut best_val_score = f64::NEG_INFINITY;
-        let mut second_best_weights: Option<BrokerWeights> = None;
-        let mut second_best_val_score = f64::NEG_INFINITY;
+        let mut val_pool: Vec<(f64, BrokerWeights)> = Vec::new();
         let num_epochs = 7;
         let mut prev2_tr: Vec<RunTelemetry> = Vec::new();
         let mut prev_tr: Vec<RunTelemetry> = Vec::new();
@@ -1514,16 +1513,10 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
                 let tv = Instant::now();
                 let vr = eval_batch(&val_seeds, &weights, 0.0, sims, boss_sims);
                 let vs = summarize_runs(&format!("Val Epoch {epoch}"), &vr, tv.elapsed().as_secs_f64());
+                val_pool.push((vs, weights.clone()));
                 if vs > best_val_score {
-                    if best_val_score.is_finite() {
-                        second_best_val_score = best_val_score;
-                        second_best_weights = Some(best_weights.clone());
-                    }
                     best_val_score = vs;
                     best_weights = weights.clone();
-                } else if vs > second_best_val_score {
-                    second_best_val_score = vs;
-                    second_best_weights = Some(weights.clone());
                 }
             }
         }
@@ -1558,15 +1551,26 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             blended.durability_synergy = keep * blended.durability_synergy + alpha * b.durability_synergy;
             blended
         };
-        // SWA candidate: 50/50 average of top-2 validation checkpoints before Stage-2 Refine
-        if let Some(ref sb) = second_best_weights {
-            let swa = blend_weights(&best_weights, sb, 0.50);
-            let tv_swa = Instant::now();
-            let vr_swa = eval_batch(&val_seeds, &swa, 0.0, sims, boss_sims);
-            let vs_swa = summarize_runs("Val SWA(top2)", &vr_swa, tv_swa.elapsed().as_secs_f64());
-            if vs_swa > best_val_score {
-                best_val_score = vs_swa;
-                best_weights = swa;
+        // SWA candidates: Top-2 (50/50) and Top-3 (33/33/33) averages of best validation checkpoints
+        val_pool.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        if val_pool.len() >= 2 {
+            let swa2 = blend_weights(&val_pool[0].1, &val_pool[1].1, 0.50);
+            let tv_swa2 = Instant::now();
+            let vr_swa2 = eval_batch(&val_seeds, &swa2, 0.0, sims, boss_sims);
+            let vs_swa2 = summarize_runs("Val SWA(top2)", &vr_swa2, tv_swa2.elapsed().as_secs_f64());
+            if vs_swa2 > best_val_score {
+                best_val_score = vs_swa2;
+                best_weights = swa2.clone();
+            }
+            if val_pool.len() >= 3 {
+                let swa3 = blend_weights(&swa2, &val_pool[2].1, 1.0 / 3.0);
+                let tv_swa3 = Instant::now();
+                let vr_swa3 = eval_batch(&val_seeds, &swa3, 0.0, sims, boss_sims);
+                let vs_swa3 = summarize_runs("Val SWA(top3)", &vr_swa3, tv_swa3.elapsed().as_secs_f64());
+                if vs_swa3 > best_val_score {
+                    best_val_score = vs_swa3;
+                    best_weights = swa3;
+                }
             }
         }
         // Stage-2 high-sim refinement epoch starting from best validation checkpoint
