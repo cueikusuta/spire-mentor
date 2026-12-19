@@ -643,7 +643,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                     + 0.0015 * excess * excess;
                                 let act_skip_adj = if view.act_index == 0 && deck_pairs.len() < 18 {
                                     -0.12
-                                } else if view.act_index >= 2 && deck_pairs.len() >= 34 {
+                                } else if view.act_index >= 2 && deck_pairs.len() >= 36 {
                                     0.12
                                 } else {
                                     0.0
