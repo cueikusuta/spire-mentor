@@ -1602,7 +1602,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let ref_boss_sims = boss_sims.max(160);
         let ref_seeds: Vec<i32> = (num_epochs * n_train + 1..=num_epochs * n_train + ref_n).collect();
         let tr_ref_t = Instant::now();
-        let tr_ref = eval_batch(&ref_seeds, &weights, 0.05, ref_sims, ref_boss_sims);
+        let tr_ref = eval_batch(&ref_seeds, &weights, 0.03, ref_sims, ref_boss_sims);
         summarize_runs(
             &format!("Refine Epoch 7 ({ref_sims}/{ref_boss_sims})"),
             &tr_ref,
