@@ -36,6 +36,17 @@ fn progress_score(won: bool, act_index: u8, floor: u32) -> f64 {
     }
 }
 
+/// Training-only reward shaping: gives Act 3 Boss victories a sharper gradient
+/// (+34.2 over Act 3 floor-17 death) while keeping reported `progress_score`
+/// apples-to-apples across all loops.
+fn train_reward(won: bool, act_index: u8, floor: u32) -> f64 {
+    if won {
+        118.0
+    } else {
+        progress_score(false, act_index, floor)
+    }
+}
+
 #[derive(Clone, Default)]
 struct BrokerWeights {
     card_bonus: HashMap<CardId, f64>,
@@ -1037,7 +1048,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     }
 
     let n = runs.len().max(1) as f64;
-    let base_score = runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum::<f64>() / n;
+    let base_score = runs.iter().map(|r| train_reward(r.won, r.act_index, r.floor)).sum::<f64>() / n;
     let mut sum_present: HashMap<CardId, (f64, usize)> = HashMap::new();
     let mut sum_present_act: [HashMap<CardId, (f64, usize)>; 3] = Default::default();
     let mut act_reach_sum = [0.0f64; 3];
@@ -1048,7 +1059,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     let mut offer_skipped: HashMap<CardId, (f64, usize)> = HashMap::new();
 
     for r in runs {
-        let sc = progress_score(r.won, r.act_index, r.floor);
+        let sc = train_reward(r.won, r.act_index, r.floor);
         for a in 0..3 {
             if r.act_index >= (a as u8 + 1) {
                 act_reach_sum[a] += sc;
@@ -1160,7 +1171,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     // Empirical-Bayes pair-synergy excess lift learning across Broker reward cards
     let mut pair_stats: HashMap<(CardId, CardId), (f64, usize)> = HashMap::new();
     for r in runs {
-        let sc = progress_score(r.won, r.act_index, r.floor);
+        let sc = train_reward(r.won, r.act_index, r.floor);
         let mut owned: Vec<CardId> = r
             .ever_owned
             .keys()
@@ -1193,7 +1204,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     // Empirical-Bayes relic lift learning (Boss Relics & Shop Relics)
     let mut relic_stats: HashMap<RelicId, (f64, usize)> = HashMap::new();
     for r in runs {
-        let sc = progress_score(r.won, r.act_index, r.floor);
+        let sc = train_reward(r.won, r.act_index, r.floor);
         let mut seen: Vec<RelicId> = r.final_relic_ids.clone();
         seen.sort();
         seen.dedup();
@@ -1221,7 +1232,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     let mut bloat_n = 0usize;
     for r in runs {
         if r.act_index >= 3 {
-            let sc = progress_score(r.won, r.act_index, r.floor);
+            let sc = train_reward(r.won, r.act_index, r.floor);
             if r.final_deck.len() <= 24 {
                 lean_sum += sc;
                 lean_n += 1;
@@ -1243,7 +1254,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
     let mut arch_sum = [0.0f64; 4];
     let mut arch_cnt = [0usize; 4];
     for r in runs {
-        let sc = progress_score(r.won, r.act_index, r.floor);
+        let sc = train_reward(r.won, r.act_index, r.floor);
         let has_sg = r.ever_owned.keys().any(|&c| is_shady_gen(c));
         let has_sp = r.ever_owned.keys().any(|&c| is_shady_payoff(c));
         if has_sg && has_sp {
