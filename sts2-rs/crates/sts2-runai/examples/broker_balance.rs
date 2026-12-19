@@ -772,7 +772,7 @@ impl RunPolicy for BrokerMetaPolicy {
                 let mut best_val = f64::NEG_INFINITY;
                 for (ai, act) in actions.iter().enumerate() {
                     if let RunAction::PickBossRelic { idx } = act {
-                        let base_anchor = if ai == base_idx { 0.30 } else { 0.0 };
+                        let base_anchor = if ai == base_idx { 0.16 } else { 0.0 };
                         let bonus = offers
                             .get(*idx)
                             .and_then(|rid| self.weights.relic_bonus.get(rid).copied())
