@@ -1013,6 +1013,8 @@ impl RunPolicy for BrokerMetaPolicy {
                         RunAction::LeaveShop => {
                             let gold_pressure = if view.gold >= 260 {
                                 0.16
+                            } else if view.act_index >= 2 && view.gold >= 120 {
+                                0.12
                             } else if view.gold >= 180 {
                                 0.08
                             } else {
