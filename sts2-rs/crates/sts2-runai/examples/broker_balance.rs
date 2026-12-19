@@ -697,6 +697,8 @@ impl RunPolicy for BrokerMetaPolicy {
             }
             if !self.weights.upg_bonus.is_empty() || !self.weights.card_bonus.is_empty() {
                 let view = VisibleRunView::from_run_manager(rm);
+                let has_shady_payoff = view.deck.iter().any(|c| is_shady_payoff(c.card_id));
+                let has_debt_payoff = view.deck.iter().any(|c| is_debt_payoff(c.card_id));
                 let mut best_a = base_idx;
                 let mut best_val = f64::NEG_INFINITY;
                 for (ai, act) in actions.iter().enumerate() {
@@ -711,7 +713,25 @@ impl RunPolicy for BrokerMetaPolicy {
                             Some(CardId::Deposit | CardId::MasterBlade | CardId::PreOpen | CardId::Replica) => 0.14,
                             _ => 0.0,
                         };
-                        let val = base_anchor + upg_b + card_b + key_upg;
+                        let mut ctx_upg = 0.0;
+                        if let Some(id) = cid {
+                            if has_shady_payoff
+                                && (is_shady_gen(id) || is_shady_payoff(id) || id == CardId::Replica)
+                            {
+                                ctx_upg += 0.10;
+                            }
+                            if has_debt_payoff
+                                && (is_debt_gen(id) || is_debt_payoff(id) || id == CardId::VipTreatment)
+                            {
+                                ctx_upg += 0.08;
+                            }
+                            if view.act_index == 0
+                                && matches!(id, CardId::MasterBlade | CardId::Deposit | CardId::Backyard)
+                            {
+                                ctx_upg += 0.06;
+                            }
+                        }
+                        let val = base_anchor + upg_b + card_b + key_upg + ctx_upg;
                         if val > best_val {
                             best_val = val;
                             best_a = ai;
