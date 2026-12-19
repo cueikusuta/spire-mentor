@@ -489,6 +489,7 @@ pub fn build_scenario_state_with_run_rng(
         powered_hits_at_card_play_start: 0,
         vigor_latch_card: None,
         fool: None,
+        broker: sts2_core::broker::BrokerCombatState::default(),
         generated_cards_this_combat: 0,
         skills_played_this_turn: 0,
         card_plays_started_this_turn: 0,

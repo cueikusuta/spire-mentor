@@ -987,13 +987,15 @@ impl RunPolicy for BrokerMetaPolicy {
                                     .unwrap_or(-9.0)
                             }
                             RunAction::PickCardReward { idx: None } => {
-                                let excess = (deck_pairs.len() as f64 - 24.0).max(0.0);
+                                let excess = (deck_pairs.len() as f64 - 22.0).max(0.0);
                                 let deck_pressure = excess * self.weights.deck_size_penalty
-                                    + 0.0015 * excess * excess;
+                                    + 0.0030 * excess * excess;
                                 let act_skip_adj = if view.act_index == 0 && deck_pairs.len() < 18 {
                                     -0.12
-                                } else if view.act_index >= 2 && deck_pairs.len() >= 36 {
-                                    0.12
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 34 {
+                                    0.36
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 28 {
+                                    0.18
                                 } else {
                                     0.0
                                 };

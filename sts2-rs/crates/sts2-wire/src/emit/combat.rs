@@ -71,6 +71,7 @@ const fn class_str_from_character(c: Option<CharacterId>) -> &'static str {
         Some(CharacterId::Necrobinder) => "necrobinder",
         Some(CharacterId::Regent) => "regent",
         Some(CharacterId::Fool) => "fool",
+        Some(CharacterId::Broker) => "broker",
     }
 }
 
