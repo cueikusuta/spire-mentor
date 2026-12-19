@@ -14942,9 +14942,11 @@ fn fold_modify_card_cost(
 /// powers and relics of the early pass (C# `IterateHookListeners` visits the
 /// cards last) and before every `...Late` override:
 /// - `Coda`: `max(0, cost - 2 x MelodiesThisTurn)`;
-/// - `ChoLimbs`: `max(0, cost - 2)` once Wah or Ki was played this turn.
+/// - `ChoLimbs`: `max(0, cost - 2)` once Wah or Ki was played this turn;
+/// - `Deposit` (Broker): `max(0, cost - current_debt)`;
+/// - `Overflow` (Broker): `0` when hand has 7 or more cards.
 ///
-/// Both skip a running cost of 0 or less. Every other card is untouched.
+/// All skip a running cost of 0 or less. Every other card is untouched.
 #[inline]
 fn card_self_cost(state: &CombatState, card_id: Option<CardId>, cost: i32) -> i32 {
     let reduction = match card_id {
@@ -14955,6 +14957,8 @@ fn card_self_cost(state: &CombatState, card_id: Option<CardId>, cost: i32) -> i3
         {
             2
         }
+        Some(CardId::Deposit) => crate::broker::current_debt(state),
+        Some(CardId::Overflow) if state.player.hand.len() >= 7 => cost,
         _ => return cost,
     };
     if cost <= 0 || reduction == 0 {

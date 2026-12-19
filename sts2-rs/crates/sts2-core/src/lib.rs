@@ -17107,6 +17107,44 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         }
     }
 
+    // 4. Pinned top-of-draw quality awareness (Restock / PutBack):
+    // Shallow MCTS rollouts rarely look past next turn's draw, so reward
+    // pinning strong non-basic cards on top of the draw pile and discourage
+    // pinning basic Strikes/Defends or curses/statuses.
+    if !state.player.pinned_top.is_empty() {
+        let mut pin_bonus: f32 = 0.0;
+        for &uid in &state.player.pinned_top {
+            if !state.player.draw.contains(&uid) {
+                continue;
+            }
+            if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+                let is_basic = matches!(
+                    c.card_id,
+                    crate::cards::CardId::StrikeBroker | crate::cards::CardId::DefendBroker
+                );
+                let is_bad = c.card_id == crate::cards::CardId::BrokerCurse
+                    || matches!(
+                        c.card_type,
+                        crate::cards::CardType::Status | crate::cards::CardType::Curse
+                    );
+                if is_bad {
+                    pin_bonus -= 0.020;
+                } else if is_basic {
+                    pin_bonus += 0.002;
+                } else {
+                    pin_bonus += 0.022;
+                    if c.upgraded {
+                        pin_bonus += 0.008;
+                    }
+                    if c.card_type == crate::cards::CardType::Power {
+                        pin_bonus += 0.012;
+                    }
+                }
+            }
+        }
+        score += pin_bonus.clamp(-0.04, 0.07) * combat_remaining;
+    }
+
     score.clamp(-0.25, 0.30)
 }
 

@@ -112,7 +112,7 @@ def apply_preset(preset: str) -> None:
         params = replace_param_field(params, "FireSale", "upg_effect", "4")
 
 
-    elif preset == "user_v1":
+    elif preset in ("user_v1", "user_v2"):
         # 1. 大盤振る舞い: 1(0)コスト、手札いっぱいに訳アリ品を加えるのみ（0コスト化・UG品質化なし）
         specs = replace_upgrade_delta(
             specs, "Extravaganza",
@@ -134,18 +134,30 @@ def apply_preset(preset: str) -> None:
             specs, "BulkPurchase",
             "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(7), base_block: None, keywords: None }),",
         )
-        # 5. 夜逃げ: 4(6)ダメージ、単体攻撃に変更
-        specs = replace_spec_field(specs, "NightFlight", "target_type", "TargetType::Enemy")
-        params = replace_param_field(params, "NightFlight", "is_aoe", "false")
-        params = replace_param_field(params, "NightFlight", "extra", "4")
-        params = replace_param_field(params, "NightFlight", "upg_extra", "2")
-        # 6. レプリカ: 1(0)コスト、2枚コピー
-        specs = replace_upgrade_delta(
-            specs, "Replica",
-            "CardId::Replica => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
-        )
-        params = replace_param_field(params, "Replica", "draw", "2")
-        params = replace_param_field(params, "Replica", "upg_draw", "0")
+        if preset == "user_v1":
+            # 5. 夜逃げ: 4(6)ダメージ、単体攻撃に変更
+            specs = replace_spec_field(specs, "NightFlight", "target_type", "TargetType::Enemy")
+            params = replace_param_field(params, "NightFlight", "is_aoe", "false")
+            params = replace_param_field(params, "NightFlight", "extra", "4")
+            params = replace_param_field(params, "NightFlight", "upg_extra", "2")
+            # 6. レプリカ: 1(0)コスト、2枚コピー
+            specs = replace_upgrade_delta(
+                specs, "Replica",
+                "CardId::Replica => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+            )
+            params = replace_param_field(params, "Replica", "draw", "2")
+            params = replace_param_field(params, "Replica", "upg_draw", "0")
+        else:
+            # 5. 夜逃げ (user_v2): 0コスト スキル、ダメージなし（負債全解除のみ）
+            specs = replace_spec_field(specs, "NightFlight", "card_type", "CardType::Skill")
+            specs = replace_spec_field(specs, "NightFlight", "target_type", "TargetType::Self_")
+            params = replace_param_field(params, "NightFlight", "is_aoe", "false")
+            params = replace_param_field(params, "NightFlight", "extra", "0")
+            params = replace_param_field(params, "NightFlight", "upg_extra", "0")
+            # 6. レプリカ (user_v2): 0コスト、2(3)枚コピー
+            specs = replace_spec_field(specs, "Replica", "cost", "0")
+            params = replace_param_field(params, "Replica", "draw", "2")
+            params = replace_param_field(params, "Replica", "upg_draw", "1")
         # 7. デポジット: 18(24)ブロック
         specs = replace_spec_field(specs, "Deposit", "base_block", "18")
         specs = replace_upgrade_delta(
@@ -198,7 +210,7 @@ def apply_preset(preset: str) -> None:
             "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),",
         )
 
-    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1"):
+    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2"):
         raise ValueError(f"Unknown preset: {preset}")
 
     SPECS.write_text(specs, encoding="utf-8")
