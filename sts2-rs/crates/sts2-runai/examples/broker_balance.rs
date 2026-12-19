@@ -345,26 +345,20 @@ impl BrokerMetaPolicy {
         let act_slot = (act_index as usize).min(2);
         let mut s = *self.weights.card_bonus.get(&cid).unwrap_or(&0.0)
             + *self.weights.act_card_bonus[act_slot].get(&cid).unwrap_or(&0.0);
-        // Card-type-aware duplicate penalty: non-stacking Powers suffer sharp diminishing returns
+        // Card-type-aware duplicate penalty: only truly non-stacking Powers suffer sharp 2nd-copy penalty;
+        // stackable engine Powers (CompoundInterest, Backyard, Connoisseur, MarginTrading, FireSale, VipTreatment, etc.) stay lightly penalized.
         let copies = deck.iter().filter(|(id, _)| *id == cid).count();
-        let is_diminishing_power = matches!(
+        let is_non_stacking_power = matches!(
             cid,
-            CardId::VipTreatment
-                | CardId::GrandMerchant
-                | CardId::FireSale
-                | CardId::UnlimitedTab
+            CardId::UnlimitedTab
                 | CardId::HiddenLedger
-                | CardId::CompoundInterest
                 | CardId::DoubleContract
-                | CardId::BreakageInsurance
-                | CardId::Connoisseur
-                | CardId::MarginTrading
                 | CardId::ForbiddenTome
         );
-        if is_diminishing_power && copies >= 1 {
-            s -= 0.28 * (copies as f64);
+        if is_non_stacking_power && copies >= 1 {
+            s -= 0.22 * (copies as f64);
         } else if copies >= 2 {
-            s -= 0.14 * (copies as f64 - 1.0);
+            s -= 0.12 * (copies as f64 - 1.0);
         }
         // Progressive deck-size penalty beyond 24 cards: prevents 30+ card bloat without blocking late win-cons
         if deck.len() > 24 {
@@ -990,10 +984,10 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             if let (Some(&(sp, cp)), Some(&(ss, cs))) =
                 (offer_picked.get(&cid), offer_skipped.get(&cid))
             {
-                if cp >= 3 && cs >= 3 {
+                if cp >= 6 && cs >= 6 {
                     let cf_raw = (sp / cp as f64) - (ss / cs as f64);
-                    let cf_shrink = (cp.min(cs) as f64) / (cp.min(cs) as f64 + 8.0);
-                    lift = 0.65 * lift + 0.35 * (cf_raw * cf_shrink);
+                    let cf_shrink = (cp.min(cs) as f64) / (cp.min(cs) as f64 + 12.0);
+                    lift = 0.88 * lift + 0.12 * (cf_raw * cf_shrink);
                 }
             }
             single_lift.insert(cid, lift);
