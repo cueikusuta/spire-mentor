@@ -1277,7 +1277,38 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::DrainPower => 40,
 
         // ── Broker rollout-coverage pass (117 cards: pool + starters + curse + ShadyGoods) ──
-        // -2: powers cost <= 1 (15)
+        // -20: energy / free draw / cost-reduction / cycle engine (14)
+        CardId::BlackDeal
+        | CardId::CashAdvance
+        | CardId::ExtraTab
+        | CardId::UnlimitedTab
+        | CardId::PreOpen
+        | CardId::Extravaganza
+        | CardId::StockSort
+        | CardId::Sorting
+        | CardId::Stocktaking
+        | CardId::PocketWatch
+        | CardId::Receipt
+        | CardId::PriceTag
+        | CardId::Hourglass
+        | CardId::Bookmark => -20,
+        // -12: ShadyGoods / Replica / DoubleDown / setup buffs (15)
+        CardId::BargainBlitz
+        | CardId::Replica
+        | CardId::Imitation
+        | CardId::DoubleDown
+        | CardId::TrickBox
+        | CardId::MasterRepair
+        | CardId::PolishingCloth
+        | CardId::ForgedDeed
+        | CardId::TreasureChest
+        | CardId::ForbiddenTome
+        | CardId::Kaleidoscope
+        | CardId::MirrorShield
+        | CardId::IncenseWood
+        | CardId::BloodDagger
+        | CardId::HeavyWeight => -12,
+        // -5: powers cost <= 1 (15)
         CardId::SupplyRoute
         | CardId::BreakageInsurance
         | CardId::RoughHandling
@@ -1292,7 +1323,7 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::CurseBurst
         | CardId::FireSale
         | CardId::MarginTrading
-        | CardId::Tsukumogami => -2,
+        | CardId::Tsukumogami => -5,
         // 0: powers cost >= 2 (7)
         CardId::OnARoll
         | CardId::GrandMerchant
@@ -1301,7 +1332,7 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::BlackCard
         | CardId::LostCrown
         | CardId::LuckyMallet => 0,
-        // 22: block skills (15)
+        // 12: block & tactical utility skills (22)
         CardId::TatteredShield
         | CardId::Restock
         | CardId::Installment
@@ -1316,57 +1347,28 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::ClosedToday
         | CardId::Amulet
         | CardId::BrassShield
-        | CardId::GuardianStatue => 22,
-        // 20: utility/draw/setup skills (37)
-        CardId::StockSort
-        | CardId::CashOut
-        | CardId::BlackDeal
-        | CardId::Stocktaking
-        | CardId::DoubleDown
-        | CardId::TrickBox
-        | CardId::BargainBlitz
-        | CardId::Replica
-        | CardId::Sorting
-        | CardId::ExtraTab
+        | CardId::GuardianStatue
+        | CardId::ScapegoatDoll
         | CardId::Futures
-        | CardId::MasterRepair
-        | CardId::CashIn
-        | CardId::UnlimitedTab
-        | CardId::PreOpen
-        | CardId::NightFlight
         | CardId::MoneyLaundering
         | CardId::FlipOver
-        | CardId::Extravaganza
-        | CardId::Imitation
         | CardId::ReturnToSender
-        | CardId::CashAdvance
-        | CardId::PocketWatch
-        | CardId::BloodDagger
-        | CardId::MirrorShield
-        | CardId::HeavyWeight
-        | CardId::PolishingCloth
-        | CardId::Bookmark
-        | CardId::PriceTag
-        | CardId::Receipt
-        | CardId::IncenseWood
-        | CardId::Hourglass
-        | CardId::ForgedDeed
-        | CardId::TreasureChest
-        | CardId::ScapegoatDoll
-        | CardId::ForbiddenTome
-        | CardId::Kaleidoscope => 20,
-        // 30: free attacks (7)
+        | CardId::CashOut
+        | CardId::CashIn => 12,
+        // 25: free & high-efficiency attacks (11)
         CardId::GlassKnife
         | CardId::QuickRush
         | CardId::BulkPurchase
         | CardId::CurseReturn
         | CardId::ScatterShot
         | CardId::ThrowingKnife
-        | CardId::Firecracker => 30,
-        // 40: costed attacks (33)
-        CardId::JunkDagger
-        | CardId::KeepStrike
+        | CardId::Firecracker
+        | CardId::JunkDagger
         | CardId::SawBlade
+        | CardId::MasterBlade
+        | CardId::GuardSlash => 25,
+        // 36: standard costed attacks (27)
+        CardId::KeepStrike
         | CardId::SwingBell
         | CardId::MassSeizure
         | CardId::Shakedown
@@ -1376,17 +1378,13 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::TripleLoan
         | CardId::RustyFlurry
         | CardId::Patchwork
-        | CardId::MasterBlade
         | CardId::ClearanceSale
         | CardId::WriteOff
-        | CardId::GuardSlash
         | CardId::Overflow
         | CardId::MassCollection
         | CardId::RipOff
         | CardId::JointLiability
         | CardId::JunkStorm
-        | CardId::AllIn
-        | CardId::LastShot
         | CardId::NightParade
         | CardId::Masterpiece
         | CardId::BalanceScale
@@ -1396,7 +1394,11 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::PowderKeg
         | CardId::HeavyHammer
         | CardId::Guillotine
-        | CardId::ChainBomb => 40,
+        | CardId::ChainBomb => 36,
+        // 48: finishers / turn-enders (3)
+        CardId::AllIn
+        | CardId::LastShot
+        | CardId::NightFlight => 48,
         // 55: basics (2)
         CardId::StrikeBroker
         | CardId::DefendBroker => 55,

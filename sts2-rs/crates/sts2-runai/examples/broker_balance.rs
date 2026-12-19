@@ -1156,6 +1156,50 @@ impl RunPolicy for BrokerMetaPolicy {
                 {
                     return Some(pos);
                 }
+            } else if let Some(vn) = global_value_net() {
+                // Phase 2.5: AlphaZero 1-ply ValueNet lookahead for Rest vs Smith
+                let deck_pairs: Vec<(CardId, bool)> =
+                    view.deck.iter().map(|d| (d.card_id, d.upgraded)).collect();
+                let healed_hp = (view.hp + (view.max_hp * 3 / 10).max(1)).min(view.max_hp);
+                let f_rest = extract_state_features(
+                    &deck_pairs,
+                    healed_hp,
+                    view.max_hp,
+                    view.gold,
+                    view.act_index,
+                    view.act_floor as i32,
+                    view.relics.len(),
+                );
+                let v_rest = vn.predict(&f_rest);
+                let mut best_smith_v = f64::NEG_INFINITY;
+                for (di, &(cid, upg)) in deck_pairs.iter().enumerate() {
+                    if !upg && cid != CardId::BrokerCurse {
+                        let mut cand = deck_pairs.clone();
+                        cand[di].1 = true;
+                        let f_sm = extract_state_features(
+                            &cand,
+                            view.hp,
+                            view.max_hp,
+                            view.gold,
+                            view.act_index,
+                            view.act_floor as i32,
+                            view.relics.len(),
+                        );
+                        let v_sm = vn.predict(&f_sm);
+                        if v_sm > best_smith_v {
+                            best_smith_v = v_sm;
+                        }
+                    }
+                }
+                if best_smith_v > f64::NEG_INFINITY {
+                    let want_idx = if v_rest > best_smith_v { 0 } else { 1 };
+                    if let Some(pos) = actions
+                        .iter()
+                        .position(|a| matches!(a, RunAction::RestOption { idx } if *idx == want_idx))
+                    {
+                        return Some(pos);
+                    }
+                }
             } else if has_key_upg && hp_ratio >= smith_hp_min {
                 if let Some(pos) = actions
                     .iter()
@@ -1262,6 +1306,18 @@ impl RunPolicy for BrokerMetaPolicy {
                 let mut best_a = base_idx;
                 let mut best_val = f64::NEG_INFINITY;
                 let act3_spend = if view.act_index >= 2 { 0.16 } else { 0.0 };
+                let vn_base = global_value_net().map(|vn| {
+                    let f0 = extract_state_features(
+                        &deck_pairs,
+                        view.hp,
+                        view.max_hp,
+                        view.gold,
+                        view.act_index,
+                        view.act_floor as i32,
+                        view.relics.len(),
+                    );
+                    vn.predict(&f0)
+                });
                 for (ai, act) in actions.iter().enumerate() {
                     let base_anchor = if ai == base_idx { 0.14 } else { 0.0 };
                     let val = match act {
@@ -1293,7 +1349,24 @@ impl RunPolicy for BrokerMetaPolicy {
                                 } else {
                                     -0.50
                                 };
-                                base_anchor + remove_val + act3_spend - (shop.removal_cost as f64 / 450.0)
+                                let vn_delta = match (global_value_net(), vn_base) {
+                                    (Some(vn), Some(v0)) => {
+                                        let mut cand = deck_pairs.clone();
+                                        cand.remove(*deck_idx);
+                                        let f1 = extract_state_features(
+                                            &cand,
+                                            view.hp,
+                                            view.max_hp,
+                                            (view.gold - shop.removal_cost as i32).max(0),
+                                            view.act_index,
+                                            view.act_floor as i32,
+                                            view.relics.len(),
+                                        );
+                                        (vn.predict(&f1) - v0) * 4.5
+                                    }
+                                    _ => 0.0,
+                                };
+                                base_anchor + remove_val + act3_spend + vn_delta - (shop.removal_cost as f64 / 450.0)
                             } else {
                                 -9.0
                             }
@@ -1318,7 +1391,24 @@ impl RunPolicy for BrokerMetaPolicy {
                                 let deck_pressure = excess * (self.weights.deck_size_penalty * 1.2)
                                     + 0.0015 * excess * excess;
                                 let price_div = if view.gold >= 300 { 380.0 } else { 260.0 };
-                                base_anchor + sc + act3_spend - deck_pressure - (offer.price as f64 / price_div)
+                                let vn_delta = match (global_value_net(), vn_base) {
+                                    (Some(vn), Some(v0)) => {
+                                        let mut cand = deck_pairs.clone();
+                                        cand.push((offer.card.card_id, offer.card.upgraded));
+                                        let f1 = extract_state_features(
+                                            &cand,
+                                            view.hp,
+                                            view.max_hp,
+                                            (view.gold - offer.price as i32).max(0),
+                                            view.act_index,
+                                            view.act_floor as i32,
+                                            view.relics.len(),
+                                        );
+                                        (vn.predict(&f1) - v0) * 4.5
+                                    }
+                                    _ => 0.0,
+                                };
+                                base_anchor + sc + act3_spend + vn_delta - deck_pressure - (offer.price as f64 / price_div)
                             } else {
                                 -9.0
                             }

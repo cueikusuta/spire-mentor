@@ -29,7 +29,9 @@ def main():
     save_dir.mkdir(parents=True, exist_ok=True)
 
     run(["pip", "install", "-q", "maturin", "numpy", "onnx"])
-    run(["maturin", "develop", "--release", "-m", str(repo / "sts2-rs/crates/sts2-py/Cargo.toml")])
+    run(["maturin", "build", "--release", "-m", str(repo / "sts2-rs/crates/sts2-py/Cargo.toml")], cwd=str(repo / "sts2-rs"))
+    wheels = sorted((repo / "sts2-rs/target/wheels").glob("sts2_py-*.whl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    run(["pip", "install", "--force-reinstall", str(wheels[0])])
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(repo / "sts2-pycli/python")
@@ -39,11 +41,17 @@ def main():
     cmd = [
         "python3", "-u", "-m", "ppo.e2e.learner", "train",
         "--save-dir", str(save_dir),
-        "--characters", "Broker",
-        "--ascension", str(args.ascension),
+        "--character", "Broker",
+        "--rust-env", "true",
+        "--workers", "8",
+        "--n-envs", "16",
+        "--infer-device", "cuda:0",
+        "--update-devices", "cuda:0",
+        "--updater", "local",
+        "--fill-check", "false",
         "--max-iters", str(args.max_iters),
     ]
-    ckpts = sorted(save_dir.glob("ckpt_*.pt"), key=lambda p: p.stat().st_mtime, reverse=True)
+    ckpts = sorted(list(save_dir.glob("state_*.pt")) + list(save_dir.glob("ckpt_*.pt")), key=lambda p: p.stat().st_mtime, reverse=True)
     if ckpts:
         cmd.extend(["--resume", str(ckpts[0])])
     run(cmd, cwd=str(repo / "sts2-pycli"), env=env)
