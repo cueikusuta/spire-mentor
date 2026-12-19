@@ -760,7 +760,25 @@ impl RunPolicy for BrokerMetaPolicy {
                                 -9.0
                             }
                         }
-                        RunAction::ShopBuyPotion { .. } => base_anchor + 0.25,
+                        RunAction::ShopBuyPotion { idx } => {
+                            if let Some(Some(offer)) = shop.potions.get(*idx) {
+                                let hp_ratio = view.hp as f64 / view.max_hp.max(1) as f64;
+                                let open_slots = (view.max_potion_slots.max(0) as usize)
+                                    .saturating_sub(view.potions.len());
+                                if open_slots == 0 {
+                                    -1.0
+                                } else {
+                                    let need = if hp_ratio < 0.65 || view.act_index >= 1 {
+                                        0.62
+                                    } else {
+                                        0.38
+                                    };
+                                    base_anchor + need - (offer.price as f64 / 220.0)
+                                }
+                            } else {
+                                -9.0
+                            }
+                        }
                         RunAction::LeaveShop => {
                             let gold_pressure = if view.gold >= 260 {
                                 0.16
@@ -1255,8 +1273,8 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             );
         }
     } else {
-        // Internal validation split (disjoint from training 1..=512 and held-out test 1001..=1064)
-        let val_seeds: Vec<i32> = (901..=932).collect();
+        // Internal validation split (48 seeds, disjoint from training 1..=768 and held-out test 1001..=1064)
+        let val_seeds: Vec<i32> = (901..=948).collect();
         let mut best_weights = weights.clone();
         let mut best_val_score = f64::NEG_INFINITY;
         let num_epochs = 6;
