@@ -5799,6 +5799,7 @@ pub const fn var_key_wire_name(k: VarKey) -> &'static str {
         VarKey::ExhaustOwedAfterDraw => "exhaust_owed_after_draw",
         VarKey::AfterCardDrawnDeferred => "after_card_drawn_deferred",
         VarKey::AfterCardDrawnWalk => "after_card_drawn_walk",
+        VarKey::BrokerDurability => "broker_durability",
     }
 }
 
@@ -5836,6 +5837,7 @@ pub fn var_key_from_wire(name: &str) -> Option<VarKey> {
         VarKey::ExhaustOwedAfterDraw,
         VarKey::AfterCardDrawnDeferred,
         VarKey::AfterCardDrawnWalk,
+        VarKey::BrokerDurability,
     ];
     ALL.iter().copied().find(|k| var_key_wire_name(*k) == name)
 }

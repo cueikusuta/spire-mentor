@@ -42,7 +42,9 @@ jobs:
         working-directory: sts2-rs
         run: |
           cargo test -p sts2-e2e --lib -- --nocapture 2>&1 | tail -n 30 || true
-          maturin develop --release -m crates/sts2-py/Cargo.toml
+          maturin build --release -m crates/sts2-py/Cargo.toml
+          pip install --force-reinstall target/wheels/sts2_py-*.whl
+          python3 -c "import sts2_py; print('sts2_py OK:', dir(sts2_py)[:10])"
       - name: Download previous checkpoint (if resuming)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,15 +62,26 @@ jobs:
           STS2_E2E_GAME_VERSION: v0.115.0
         run: |
           RESUME_FLAG=""
-          LATEST=$(ls -t ../ppo_out/ckpt_*.pt 2>/dev/null | head -n 1 || true)
+          LATEST=$(ls -t ../ppo_out/state_*.pt ../ppo_out/ckpt_*.pt 2>/dev/null | head -n 1 || true)
           if [ -n "$LATEST" ]; then
             RESUME_FLAG="--resume $LATEST"
           fi
           python3 -u -m ppo.e2e.learner train \
             --save-dir ../ppo_out \
-            --characters Broker \
-            --ascension "${{ github.event.inputs.ascension }}" \
+            --character Broker \
+            --rust-env true \
+            --workers 4 \
+            --n-envs 8 \
+            --infer-device cpu \
+            --update-devices cpu \
+            --updater local \
+            --bf16 false \
+            --compile-serve false \
+            --fill-check false \
+            --state-every 2 \
+            --full-every 5 \
             --max-iters "${{ github.event.inputs.iterations }}" \
+            --max-wall-s 18000 \
             $RESUME_FLAG 2>&1 | tee ../ppo_out/ppo_train.log
       - uses: actions/upload-artifact@v4
         if: always()
