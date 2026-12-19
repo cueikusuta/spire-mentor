@@ -35,6 +35,8 @@ pub struct BrokerCombatState {
     pub forbidden_tome_active: bool,
     /// `DoubleContract`: number of Debt-paid cards returned to hand this turn.
     pub double_contract_returned_this_turn: u8,
+    /// `VipTreatment`: number of cards discounted/protected this turn (`u8::MAX` on play turn).
+    pub vip_treatment_used_this_turn: u8,
     /// Whether the currently resolving card play borrowed Debt (`deficit > 0`).
     pub current_play_borrowed: bool,
     /// Whether the currently resolving card play is protected by `VipElixirPower` (no Exhaust + no Durability loss).
@@ -123,7 +125,7 @@ pub fn broker_effective_cost_override(state: &CombatState, base_cost: i32) -> i3
         return 0;
     }
     let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-    if vip_t > 0 && (state.count_player_cards_played_this_turn(None) as i32) < vip_t {
+    if vip_t > 0 && (state.player.broker.vip_treatment_used_this_turn as i32) < vip_t {
         return 0;
     }
     base_cost
@@ -151,13 +153,18 @@ pub fn spend_card_energy_or_borrow(state: &mut CombatState, effective_cost: i32)
     state.player.broker.current_play_borrowed = false;
     state.player.broker.current_play_vip_protected = false;
     state.player.broker.current_play_vip_no_exhaust = false;
+    let cost = broker_effective_cost_override(state, effective_cost.max(0));
     if state.player.character == Some(CharacterId::Broker) {
         let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-        if vip_t > 0 && (state.count_player_cards_played_this_turn(None) as i32) < vip_t {
+        if vip_t > 0 && (state.player.broker.vip_treatment_used_this_turn as i32) < vip_t {
             state.player.broker.current_play_vip_no_exhaust = true;
+            state.player.broker.vip_treatment_used_this_turn = state
+                .player
+                .broker
+                .vip_treatment_used_this_turn
+                .saturating_add(1);
         }
     }
-    let cost = broker_effective_cost_override(state, effective_cost.max(0));
     if cost == 0 {
         if effective_cost > 0 {
             if player_power_amount(state, PowerKind::FreeDebt) > 0 {
@@ -312,6 +319,7 @@ pub fn on_player_turn_start(state: &mut CombatState) {
         return;
     }
     state.player.broker.double_contract_returned_this_turn = 0;
+    state.player.broker.vip_treatment_used_this_turn = 0;
     if player_power_amount(state, PowerKind::ForbiddenTome) > 0 {
         state.player.broker.forbidden_tome_active = true;
     }

@@ -466,7 +466,12 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::HiddenLedger => apply_self_power(state, PowerKind::HiddenLedger, effect.max(1)),
         CardId::GrandMerchant => apply_self_power(state, PowerKind::GrandMerchant, effect.max(1)),
         CardId::OnARoll => apply_self_power(state, PowerKind::OnARoll, effect.max(1)),
-        CardId::VipTreatment => apply_self_power(state, PowerKind::VipTreatment, effect.max(1)),
+        CardId::VipTreatment => {
+            if sts2_core::broker::player_power_amount(state, PowerKind::VipTreatment) == 0 {
+                state.player.broker.vip_treatment_used_this_turn = u8::MAX;
+            }
+            apply_self_power(state, PowerKind::VipTreatment, effect.max(1));
+        }
         CardId::MarginTrading => apply_self_power(state, PowerKind::MarginTrading, effect.max(1)),
         CardId::HaggleDown => apply_self_power(state, PowerKind::HaggleDown, effect.max(1)),
 
@@ -510,7 +515,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::Extravaganza => {
             let slots = 10usize.saturating_sub(state.player.hand.len());
             if slots > 0 {
-                spawn_shady_goods_to_hand(state, slots, upgraded, 0, true);
+                spawn_shady_goods_to_hand(state, slots, false, 0, false);
             }
         }
         CardId::ChainBomb if kills > 0 => {
@@ -898,7 +903,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::MasterRepair => {
-            let rep = p.repair.max(2);
+            let rep = p.repair.max(2) + i32::from(upgraded);
             // C# `MasterRepair` (`名匠の修理`): player chooses which durability card to repair.
             // Expose all in-combat durability cards as a native MCTS choice (no hardcoded
             // priority) so the AI can choose to let a card break into `BrokerCurse` when desired.

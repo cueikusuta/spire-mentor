@@ -525,7 +525,7 @@ pub const fn master_blade() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 15,
+        base_damage: 18,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -569,7 +569,7 @@ pub const fn replica() -> CardSpec {
     CardSpec {
         id: CardId::Replica,
         name: "REPLICA",
-        cost: 1,
+        cost: 0,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
@@ -653,7 +653,7 @@ pub const fn bulk_purchase() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 6,
+        base_damage: 5,
         base_block: 0,
         keywords: CardKeywords::EXHAUST,
         ..CardSpec::base()
@@ -750,7 +750,7 @@ pub const fn deposit() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
-        base_block: 14,
+        base_block: 16,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -857,7 +857,7 @@ pub const fn master_repair() -> CardSpec {
     CardSpec {
         id: CardId::MasterRepair,
         name: "MASTER_REPAIR",
-        cost: 1,
+        cost: 0,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
@@ -1017,7 +1017,7 @@ pub const fn backyard() -> CardSpec {
     CardSpec {
         id: CardId::Backyard,
         name: "BACKYARD",
-        cost: 2,
+        cost: 1,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1081,7 +1081,7 @@ pub const fn pre_open() -> CardSpec {
     CardSpec {
         id: CardId::PreOpen,
         name: "PRE_OPEN",
-        cost: 0,
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1098,8 +1098,8 @@ pub const fn night_flight() -> CardSpec {
         id: CardId::NightFlight,
         name: "NIGHT_FLIGHT",
         cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
         base_block: 0,
@@ -1321,7 +1321,7 @@ pub const fn special_order() -> CardSpec {
     CardSpec {
         id: CardId::SpecialOrder,
         name: "SPECIAL_ORDER",
-        cost: 1,
+        cost: 2,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1879,6 +1879,8 @@ pub const fn kaleidoscope() -> CardSpec {
 #[must_use]
 pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
     match id {
+        CardId::SpecialOrder => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),
+        CardId::Extravaganza => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
         CardId::StrikeBroker => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),
         CardId::DefendBroker => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(8), keywords: None }),
         CardId::JunkDagger => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
@@ -1900,13 +1902,13 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::TripleLoan => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
         CardId::Layaway => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(12), keywords: None }),
         CardId::SilkVeil => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(12), keywords: None }),
-        CardId::MasterBlade => Some(CardUpgradeDelta { cost: None, base_damage: Some(20), base_block: None, keywords: None }),
+        CardId::MasterBlade => Some(CardUpgradeDelta { cost: None, base_damage: Some(23), base_block: None, keywords: None }),
         CardId::ClearanceSale => Some(CardUpgradeDelta { cost: None, base_damage: Some(12), base_block: None, keywords: None }),
         CardId::Safety => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(8), keywords: None }),
-        CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(8), base_block: None, keywords: None }),
+        CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(7), base_block: None, keywords: None }),
         CardId::WriteOff => Some(CardUpgradeDelta { cost: None, base_damage: Some(20), base_block: None, keywords: None }),
         CardId::GuardSlash => Some(CardUpgradeDelta { cost: None, base_damage: Some(8), base_block: None, keywords: None }),
-        CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(19), keywords: None }),
+        CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(20), keywords: None }),
         CardId::PawnRedemption => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(11), keywords: None }),
         CardId::CurseReturn => Some(CardUpgradeDelta { cost: None, base_damage: Some(8), base_block: None, keywords: None }),
         CardId::Overflow => Some(CardUpgradeDelta { cost: None, base_damage: Some(19), base_block: None, keywords: None }),
@@ -1935,7 +1937,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::RustyFlurry => Some(CardUpgradeDelta { cost: None, base_damage: Some(4), base_block: None, keywords: None }),
         CardId::CompoundInterest => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
         CardId::HiddenLedger => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::MasterRepair => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
+        CardId::MasterRepair => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: None }),
         CardId::CashIn => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
         CardId::DoubleContract => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
         CardId::MoneyLaundering => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
