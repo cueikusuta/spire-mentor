@@ -86,7 +86,7 @@ jobs:
       - name: Generate shard matrix list
         id: gen-shards
         run: |
-          python3 -c "import json; n=max(1,min(20,int('${{ inputs.shards }}'))); print('shard_list='+json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
+          python3 -c "import json; n=max(1,min(100,int('${{ inputs.shards }}'))); print('shard_list='+json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
 
       - name: Upload binary and trained weights
         uses: actions/upload-artifact@v4
@@ -102,7 +102,7 @@ jobs:
     name: Eval Shard ${{ matrix.shard }}
     needs: build-and-train
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:

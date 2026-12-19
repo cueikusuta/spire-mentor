@@ -17,9 +17,52 @@ def main() -> None:
 
     card_files = sorted(glob.glob(os.path.join(shards_dir, "**", "card_balance.csv"), recursive=True))
     syn_files = sorted(glob.glob(os.path.join(shards_dir, "**", "synergy_pairs.csv"), recursive=True))
+    sum_files = sorted(glob.glob(os.path.join(shards_dir, "**", "run_summary.csv"), recursive=True))
+    arch_files = sorted(glob.glob(os.path.join(shards_dir, "**", "archetype_summary.csv"), recursive=True))
     if not card_files:
         print(f"No card_balance.csv found under {shards_dir}", file=sys.stderr)
         sys.exit(1)
+
+    tot_n = tot_ok = tot_a1 = tot_a2 = tot_w = tot_deck = tot_rel = 0
+    tot_sc = 0.0
+    for path in sum_files:
+        with open(path, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                tot_n += int(row["n"])
+                tot_ok += int(row["ok"])
+                tot_a1 += int(row["act1"])
+                tot_a2 += int(row["act2"])
+                tot_w += int(row["wins"])
+                tot_sc += float(row["score_sum"])
+                tot_deck += int(row["deck_sum"])
+                tot_rel += int(row["relic_sum"])
+    if tot_n > 0:
+        with open(os.path.join(out_dir, "run_summary_merged.csv"), "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["n", "ok", "act1_pct", "act2_pct", "win_pct", "avg_score", "avg_deck", "avg_relics"])
+            w.writerow([tot_n, tot_ok, f"{100*tot_a1/tot_n:.3f}", f"{100*tot_a2/tot_n:.3f}", f"{100*tot_w/tot_n:.3f}", f"{tot_sc/tot_n:.4f}", f"{tot_deck/tot_n:.2f}", f"{tot_rel/tot_n:.2f}"])
+        print(f"=== OVERALL ({tot_n:,} runs, ok={tot_ok:,}) ===")
+        print(f"Act1={100*tot_a1/tot_n:.2f}% | Act2={100*tot_a2/tot_n:.2f}% | Win={100*tot_w/tot_n:.2f}% | Score={tot_sc/tot_n:.2f} | Deck={tot_deck/tot_n:.1f} | Relics={tot_rel/tot_n:.1f}")
+
+    arch = defaultdict(lambda: [0, 0, 0, 0, 0.0])
+    for path in arch_files:
+        with open(path, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                a = arch[row["archetype"]]
+                a[0] += int(row["n"])
+                a[1] += int(row["act1"])
+                a[2] += int(row["act2"])
+                a[3] += int(row["wins"])
+                a[4] += float(row["score_sum"])
+    if arch and tot_n > 0:
+        with open(os.path.join(out_dir, "archetype_summary_merged.csv"), "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["archetype", "n", "adoption_pct", "act1_pct", "act2_pct", "win_pct", "avg_score"])
+            for k in sorted(arch.keys()):
+                n, a1, a2, wn, sc = arch[k]
+                if n > 0:
+                    w.writerow([k, n, f"{100*n/tot_n:.2f}", f"{100*a1/n:.2f}", f"{100*a2/n:.2f}", f"{100*wn/n:.2f}", f"{sc/n:.2f}"])
+                    print(f"  {k:<22} n={n:7,} ({100*n/tot_n:5.1f}%) | Act1={100*a1/n:5.1f}% Act2={100*a2/n:5.1f}% Win={100*wn/n:5.2f}% score={sc/n:5.2f}")
 
     cards = defaultdict(
         lambda: {

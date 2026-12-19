@@ -1925,6 +1925,68 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             let _ = writeln!(f, "{a:?},{b:?},{cnt},{ex:.3}");
         }
     }
+    if let Ok(mut f) = fs::File::create(out_dir.join("run_summary.csv")) {
+        let n = eval_runs.len();
+        let ok = eval_runs.iter().filter(|r| r.outcome_ok).count();
+        let act1 = eval_runs.iter().filter(|r| r.won || r.act_index >= 2).count();
+        let act2 = eval_runs.iter().filter(|r| r.won || r.act_index >= 3).count();
+        let wins = eval_runs.iter().filter(|r| r.won).count();
+        let score_sum: f64 = eval_runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum();
+        let deck_sum: usize = eval_runs.iter().map(|r| r.final_deck.len()).sum();
+        let relic_sum: usize = eval_runs.iter().map(|r| r.final_relics).sum();
+        let _ = writeln!(f, "n,ok,act1,act2,wins,score_sum,deck_sum,relic_sum");
+        let _ = writeln!(f, "{n},{ok},{act1},{act2},{wins},{score_sum:.4},{deck_sum},{relic_sum}");
+    }
+    if let Ok(mut f) = fs::File::create(out_dir.join("archetype_summary.csv")) {
+        let mut arch_acc: HashMap<&str, (usize, usize, usize, usize, f64)> = HashMap::new();
+        let mut bump = |k: &'static str, r: &RunTelemetry| {
+            let e = arch_acc.entry(k).or_insert((0, 0, 0, 0, 0.0));
+            e.0 += 1;
+            if r.won || r.act_index >= 2 { e.1 += 1; }
+            if r.won || r.act_index >= 3 { e.2 += 1; }
+            if r.won { e.3 += 1; }
+            e.4 += progress_score(r.won, r.act_index, r.floor);
+        };
+        for r in &eval_runs {
+            let sg = r.ever_owned.keys().filter(|&&c| is_shady_gen(c)).count();
+            let sp = r.ever_owned.keys().any(|&c| is_shady_payoff(c));
+            let has_shady = sg >= 2 && sp;
+            let dg = r.ever_owned.keys().filter(|&&c| is_debt_gen(c)).count();
+            let dp = r.ever_owned.keys().any(|&c| is_debt_payoff(c));
+            let has_debt = dg >= 2 && dp;
+            let dur_n = r.ever_owned.keys().filter(|&&c| sts2_core::broker::max_durability(c) > 0).count();
+            let cp = r.ever_owned.keys().any(|&c| is_curse_or_exhaust_payoff(c));
+            let has_curse = cp && (r.ever_owned.contains_key(&CardId::BrokerCurse) || dur_n >= 3);
+            let durp = r.ever_owned.keys().any(|&c| is_durability_payoff(c));
+            let has_dur = durp && dur_n >= 3;
+            if has_shady { bump("Tag_ShadyGoods", r); }
+            if has_debt { bump("Tag_Debt", r); }
+            if has_curse { bump("Tag_CurseExhaust", r); }
+            if has_dur { bump("Tag_Durability", r); }
+            let active = (has_shady as u8) + (has_debt as u8) + (has_curse as u8) + (has_dur as u8);
+            let primary = if active >= 2 {
+                "Primary_Hybrid"
+            } else if has_shady {
+                "Primary_ShadyGoods"
+            } else if has_debt {
+                "Primary_Debt"
+            } else if has_curse {
+                "Primary_CurseExhaust"
+            } else if has_dur {
+                "Primary_Durability"
+            } else {
+                "Primary_Goodstuff"
+            };
+            bump(primary, r);
+        }
+        let _ = writeln!(f, "archetype,n,act1,act2,wins,score_sum");
+        let mut keys: Vec<&str> = arch_acc.keys().copied().collect();
+        keys.sort();
+        for k in keys {
+            let (n, a1, a2, w, sc) = arch_acc[k];
+            let _ = writeln!(f, "{k},{n},{a1},{a2},{w},{sc:.4}");
+        }
+    }
     println!("\n--- DURABILITY CARDS (acquisition-time tracked) ---");
     let mut dur_rows: Vec<_> = card_rows
         .iter()
