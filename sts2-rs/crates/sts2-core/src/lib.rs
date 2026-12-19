@@ -17237,8 +17237,13 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     if backyard > 0 && !state.player.hand.is_empty() {
         let h = state.player.hand.len().min(10) as f32;
         let low_blk_boost = if state.player.block < 10 { 1.25 } else { 1.0 };
+        let low_hp_boost = if state.player.current_hp * 2 <= state.player.max_hp.max(1) {
+            1.15
+        } else {
+            1.0
+        };
         let full_hand_bonus = if state.player.hand.len() >= 7 { 0.012 } else { 0.0 };
-        score += ((0.0055 * low_blk_boost * h * (backyard.min(2) as f32)).min(0.075)
+        score += ((0.0055 * low_blk_boost * low_hp_boost * h * (backyard.min(2) as f32)).min(0.082)
             + full_hand_bonus)
             * combat_remaining;
     }
