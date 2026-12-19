@@ -381,6 +381,19 @@ impl BrokerMetaPolicy {
             s += 0.08;
         }
 
+        // Energy-curve guard: discourage clunky non-Debt 2+ cost bloat when deck already has many heavy cards
+        if st.eff_cost >= 2.0 && !is_debt_gen(cid) {
+            let heavy_cnt = deck
+                .iter()
+                .filter(|(id, upg)| {
+                    !is_debt_gen(*id) && sts2_runai::eval::card_stats::card_stats(*id, *upg).eff_cost >= 2.0
+                })
+                .count();
+            if heavy_cnt >= 5 {
+                s -= 0.07 * ((heavy_cnt - 4).min(4) as f64);
+            }
+        }
+
         // Exact Broker mechanic synergy counters (replaces brittle string matching)
         let shady_cnt = deck.iter().filter(|(id, _)| is_shady_gen(*id)).count();
         if is_shady_payoff(cid) && shady_cnt > 0 {
@@ -494,7 +507,24 @@ impl RunPolicy for BrokerMetaPolicy {
                         let base_anchor = if ai == base_idx { 0.05 } else { 0.0 };
                         let val = match act {
                             RunAction::PickCardReward { idx: Some(oi) } => {
-                                offers.get(*oi).map(|c| base_anchor + self.card_score(c.card_id, &deck_pairs, view.act_index)).unwrap_or(-9.0)
+                                offers
+                                    .get(*oi)
+                                    .map(|c| {
+                                        let upg_add = if c.upgraded {
+                                            0.14 + self
+                                                .weights
+                                                .upg_bonus
+                                                .get(&c.card_id)
+                                                .copied()
+                                                .unwrap_or(0.0)
+                                                .max(0.0)
+                                                * 0.55
+                                        } else {
+                                            0.0
+                                        };
+                                        base_anchor + self.card_score(c.card_id, &deck_pairs, view.act_index) + upg_add
+                                    })
+                                    .unwrap_or(-9.0)
                             }
                             RunAction::PickCardReward { idx: None } => {
                                 let excess = (deck_pairs.len() as f64 - 16.0).max(0.0);
@@ -738,7 +768,19 @@ impl RunPolicy for BrokerMetaPolicy {
                         }
                         RunAction::ShopBuyCard { idx } => {
                             if let Some(Some(offer)) = shop.cards.get(*idx) {
-                                let sc = self.card_score(offer.card.card_id, &deck_pairs, view.act_index);
+                                let upg_add = if offer.card.upgraded {
+                                    0.14 + self
+                                        .weights
+                                        .upg_bonus
+                                        .get(&offer.card.card_id)
+                                        .copied()
+                                        .unwrap_or(0.0)
+                                        .max(0.0)
+                                        * 0.55
+                                } else {
+                                    0.0
+                                };
+                                let sc = self.card_score(offer.card.card_id, &deck_pairs, view.act_index) + upg_add;
                                 let excess = (deck_pairs.len() as f64 - 16.0).max(0.0);
                                 let deck_pressure = excess * (self.weights.deck_size_penalty * 1.4)
                                     + 0.004 * excess * excess;
