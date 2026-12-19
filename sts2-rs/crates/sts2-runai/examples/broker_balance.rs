@@ -392,13 +392,13 @@ impl BrokerMetaPolicy {
             if st.damage_per_play >= 10.0 {
                 s += 0.08 * (st.frontload() / 8.0).min(1.5);
                 if frontload_atks < 2 {
-                    s += 0.10;
+                    s += 0.03;
                 }
             }
             if st.block_per_play >= 8.0 {
                 s += 0.05;
                 if strong_blks < 2 {
-                    s += 0.08;
+                    s += 0.02;
                 }
             }
         } else {
