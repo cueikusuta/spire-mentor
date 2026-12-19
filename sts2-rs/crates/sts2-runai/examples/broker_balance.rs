@@ -1115,7 +1115,7 @@ fn summarize_runs(label: &str, runs: &[RunTelemetry], elapsed: f64) -> f64 {
 
 fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], lr: f64) {
     // Mild L2 weight decay before epoch update to prevent early noisy exploration spikes from sticking
-    let decay = 0.94;
+    let decay = 0.96;
     for v in weights.card_bonus.values_mut() {
         *v *= decay;
     }
@@ -1424,7 +1424,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let mut prev_tr: Vec<RunTelemetry> = Vec::new();
         for epoch in 1..=num_epochs {
             let t = (epoch - 1) as f64 / (num_epochs - 1) as f64;
-            let eps = 0.04 + 0.5 * (0.42 - 0.04) * (1.0 + (std::f64::consts::PI * t).cos());
+            let eps = 0.02 + 0.5 * (0.42 - 0.02) * (1.0 + (std::f64::consts::PI * t).cos());
             let epoch_lr = 0.65 - 0.22 * t;
             let train_seeds: Vec<i32> = ((epoch - 1) * n_train + 1..=epoch * n_train).collect();
             let te = Instant::now();
