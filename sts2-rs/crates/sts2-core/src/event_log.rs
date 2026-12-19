@@ -158,6 +158,7 @@ pub const fn character_entry(character: Option<CharacterId>) -> &'static str {
         Some(CharacterId::Regent) => "REGENT",
         Some(CharacterId::Necrobinder) => "NECROBINDER",
         Some(CharacterId::Fool) => "FOOL",
+        Some(CharacterId::Broker) => "BROKER",
         None => "PLAYER",
     }
 }

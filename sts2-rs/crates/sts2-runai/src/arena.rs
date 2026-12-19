@@ -182,6 +182,7 @@ pub fn parse_character(s: &str) -> Result<CharacterId, String> {
         "defect" => Ok(CharacterId::Defect),
         "regent" => Ok(CharacterId::Regent),
         "necrobinder" => Ok(CharacterId::Necrobinder),
+        "broker" => Ok(CharacterId::Broker),
         other => Err(format!("unknown character '{other}'")),
     }
 }
@@ -196,6 +197,7 @@ pub fn character_token(c: CharacterId) -> &'static str {
         CharacterId::Regent => "regent",
         CharacterId::Necrobinder => "necrobinder",
         CharacterId::Fool => "fool",
+        CharacterId::Broker => "broker",
     }
 }
 
@@ -1111,7 +1113,7 @@ pub(crate) fn new_arena_run_manager(
 /// The mode is chained right after the build and seed, before Neow start
 /// and run setup roll anything, as the workbench does
 /// (`sts2-workbench/src/game.rs`). A standard mode is a no-op.
-pub(crate) fn new_arena_run_manager_in_mode(
+pub fn new_arena_run_manager_in_mode(
     seed: i32,
     character: CharacterId,
     ascension: u8,

@@ -466,6 +466,14 @@ fn install_listeners() {
         RelicId::DarkstonePeriapt,
         listener_darkstone_periapt as OnCardAddedToDeckRunFn,
     );
+    register_on_card_added_to_deck_run(
+        RelicId::DuVuDoll,
+        listener_du_vu_doll as OnCardAddedToDeckRunFn,
+    );
+    register_on_card_added_to_deck_run(
+        RelicId::RoyalDuVu,
+        listener_du_vu_doll as OnCardAddedToDeckRunFn,
+    );
 
     // Bead `sts2-rs-hyv0p` — BingBong: clone-and-re-add the card just
     // appended to the master deck (combat-side firing site live via
@@ -1745,6 +1753,20 @@ fn listener_darkstone_periapt(rs: &mut RunState, ctx: &CardAddedRunCtx) -> Effec
         return EffectResult::NotImplemented;
     }
     rs.gain_max_hp(6);
+    EffectResult::Resolved
+}
+
+/// Broker Mod `DuVuDoll` (`BrokerRelics.cs`): whenever a Curse is added to the
+/// master deck, gain +3 Max HP and +3 current HP (`RunState::gain_max_hp(3)`).
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn listener_du_vu_doll(rs: &mut RunState, ctx: &CardAddedRunCtx) -> EffectResult {
+    if !run_owns(rs, RelicId::DuVuDoll) && !run_owns(rs, RelicId::RoyalDuVu) {
+        return EffectResult::NotImplemented;
+    }
+    if ctx.card_type != CardType::Curse {
+        return EffectResult::NotImplemented;
+    }
+    rs.gain_max_hp(3);
     EffectResult::Resolved
 }
 

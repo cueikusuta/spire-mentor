@@ -1,0 +1,1615 @@
+SCALAR	skip_bias	0.041950
+SCALAR	deck_size_penalty	0.047600
+SCALAR	shady_synergy	0.200000
+SCALAR	debt_synergy	0.150000
+SCALAR	curse_synergy	0.150000
+SCALAR	durability_synergy	0.150000
+CARD	AllIn	0.666514
+CARD	Backyard	1.500000
+CARD	BargainBlitz	1.500000
+CARD	BlackDeal	1.500000
+CARD	BreakageInsurance	0.094013
+CARD	BulkPurchase	1.500000
+CARD	CashAdvance	1.500000
+CARD	CashIn	-0.147554
+CARD	CashOut	1.500000
+CARD	ChainOfCurses	1.416383
+CARD	ClearanceSale	-0.172805
+CARD	ClosedToday	-0.288335
+CARD	CompoundInterest	1.500000
+CARD	Connoisseur	1.309948
+CARD	CurseBurst	1.500000
+CARD	CurseReturn	1.500000
+CARD	Deposit	0.434054
+CARD	DoubleContract	1.179240
+CARD	DoubleDown	-0.096086
+CARD	EarlyRepayment	1.500000
+CARD	ExtraTab	1.500000
+CARD	Extravaganza	1.500000
+CARD	FireSale	1.500000
+CARD	FlipOver	0.847774
+CARD	Futures	0.424959
+CARD	GlassKnife	0.979218
+CARD	GrandMerchant	-0.350932
+CARD	GuardSlash	0.685211
+CARD	HaggleDown	0.215951
+CARD	HiddenLedger	1.500000
+CARD	HushMoney	1.500000
+CARD	Imitation	1.500000
+CARD	Installment	1.500000
+CARD	JointLiability	1.500000
+CARD	JunkStorm	1.347039
+CARD	KeepStrike	1.229460
+CARD	LastShot	0.813375
+CARD	Layaway	0.234445
+CARD	LoanStrike	0.205003
+CARD	MarginTrading	0.055748
+CARD	MassCollection	1.500000
+CARD	MassSeizure	1.500000
+CARD	MasterBlade	0.712798
+CARD	MasterRepair	0.467442
+CARD	MoneyLaundering	1.500000
+CARD	NightFlight	1.500000
+CARD	NightParade	1.500000
+CARD	OnARoll	1.138322
+CARD	Overflow	1.271870
+CARD	Patchwork	0.180671
+CARD	PawnRedemption	0.767622
+CARD	PolishUp	0.794424
+CARD	PreOpen	1.500000
+CARD	QuickRush	1.500000
+CARD	Replica	-0.097992
+CARD	Restock	0.307964
+CARD	ReturnStock	-0.040822
+CARD	ReturnToSender	1.500000
+CARD	RipOff	0.374816
+CARD	RoughHandling	0.107797
+CARD	RustyFlurry	1.500000
+CARD	Safety	1.500000
+CARD	SawBlade	1.500000
+CARD	ScatterShot	0.305952
+CARD	Shakedown	1.500000
+CARD	SilkVeil	-0.004887
+CARD	Sorting	1.500000
+CARD	SpecialOrder	1.500000
+CARD	StockSort	1.500000
+CARD	Stocktaking	1.500000
+CARD	StopLoss	1.500000
+CARD	SupplyRoute	1.500000
+CARD	SwingBell	1.500000
+CARD	TrickBox	0.213386
+CARD	TripleLoan	1.500000
+CARD	Tsukumogami	0.495732
+CARD	UnlimitedTab	0.859103
+CARD	VipTreatment	1.123610
+CARD	WardOff	1.500000
+CARD	WriteOff	1.500000
+UPG	Backyard	-0.186093
+UPG	BargainBlitz	1.200000
+UPG	BlackDeal	1.200000
+UPG	BulkPurchase	1.200000
+UPG	CashAdvance	-0.078460
+UPG	CashOut	1.133804
+UPG	ChainOfCurses	0.499566
+UPG	CompoundInterest	-0.004705
+UPG	CurseReturn	0.315120
+UPG	EarlyRepayment	1.200000
+UPG	ExtraTab	0.081206
+UPG	Extravaganza	0.321898
+UPG	FireSale	0.012513
+UPG	GlassKnife	1.200000
+UPG	GuardSlash	0.562370
+UPG	HiddenLedger	1.200000
+UPG	HushMoney	0.357845
+UPG	Installment	1.198600
+UPG	JointLiability	0.835899
+UPG	KeepStrike	1.079554
+UPG	Layaway	0.586655
+UPG	LoanStrike	0.584179
+UPG	MassCollection	1.186521
+UPG	MassSeizure	1.005104
+UPG	MasterRepair	0.053685
+UPG	MoneyLaundering	0.038189
+UPG	NightFlight	0.012091
+UPG	Overflow	0.307269
+UPG	PolishUp	0.186068
+UPG	PreOpen	0.315195
+UPG	QuickRush	1.200000
+UPG	Restock	0.963414
+UPG	ReturnToSender	-0.415015
+UPG	RoughHandling	0.056952
+UPG	RustyFlurry	-0.030186
+UPG	Safety	1.200000
+UPG	SawBlade	0.099400
+UPG	Shakedown	0.370915
+UPG	Sorting	1.200000
+UPG	SpecialOrder	0.195480
+UPG	StockSort	1.200000
+UPG	Stocktaking	0.875257
+UPG	StopLoss	1.200000
+UPG	SupplyRoute	1.066487
+UPG	SwingBell	1.200000
+UPG	TripleLoan	-0.052685
+UPG	WardOff	1.200000
+UPG	WriteOff	0.449816
+PAIR	Backyard	CashAdvance	0.044523
+PAIR	Backyard	Extravaganza	-0.037591
+PAIR	Backyard	FireSale	-0.013769
+PAIR	Backyard	NightParade	-0.016897
+PAIR	Backyard	PreOpen	0.009679
+PAIR	Backyard	ReturnToSender	0.072967
+PAIR	BargainBlitz	Backyard	0.092677
+PAIR	BargainBlitz	BulkPurchase	0.038529
+PAIR	BargainBlitz	CashAdvance	-0.025606
+PAIR	BargainBlitz	ChainOfCurses	-0.033438
+PAIR	BargainBlitz	CompoundInterest	-0.219207
+PAIR	BargainBlitz	Connoisseur	0.028677
+PAIR	BargainBlitz	CurseBurst	-0.034869
+PAIR	BargainBlitz	CurseReturn	0.037346
+PAIR	BargainBlitz	Deposit	0.045374
+PAIR	BargainBlitz	EarlyRepayment	-0.009285
+PAIR	BargainBlitz	ExtraTab	-0.090143
+PAIR	BargainBlitz	Extravaganza	0.082748
+PAIR	BargainBlitz	FireSale	0.117216
+PAIR	BargainBlitz	GuardSlash	-0.026069
+PAIR	BargainBlitz	HiddenLedger	0.098275
+PAIR	BargainBlitz	Imitation	0.075997
+PAIR	BargainBlitz	JointLiability	0.125259
+PAIR	BargainBlitz	JunkStorm	0.051263
+PAIR	BargainBlitz	MassCollection	0.090528
+PAIR	BargainBlitz	MoneyLaundering	0.097719
+PAIR	BargainBlitz	NightFlight	-0.117814
+PAIR	BargainBlitz	NightParade	-0.017365
+PAIR	BargainBlitz	Overflow	-0.049651
+PAIR	BargainBlitz	PreOpen	0.049880
+PAIR	BargainBlitz	ReturnToSender	-0.098942
+PAIR	BargainBlitz	Safety	0.175609
+PAIR	BargainBlitz	Sorting	0.100723
+PAIR	BargainBlitz	SpecialOrder	0.039776
+PAIR	BargainBlitz	WriteOff	0.128664
+PAIR	BlackDeal	Backyard	0.050947
+PAIR	BlackDeal	BargainBlitz	-0.028366
+PAIR	BlackDeal	BulkPurchase	-0.041969
+PAIR	BlackDeal	CashAdvance	-0.084338
+PAIR	BlackDeal	ChainOfCurses	0.136209
+PAIR	BlackDeal	CompoundInterest	0.075665
+PAIR	BlackDeal	Connoisseur	0.041157
+PAIR	BlackDeal	CurseBurst	0.008539
+PAIR	BlackDeal	CurseReturn	-0.039677
+PAIR	BlackDeal	Deposit	-0.020355
+PAIR	BlackDeal	DoubleContract	0.089389
+PAIR	BlackDeal	EarlyRepayment	0.032048
+PAIR	BlackDeal	ExtraTab	0.064978
+PAIR	BlackDeal	Extravaganza	0.069215
+PAIR	BlackDeal	FireSale	0.000762
+PAIR	BlackDeal	FlipOver	0.014222
+PAIR	BlackDeal	Futures	0.027785
+PAIR	BlackDeal	GuardSlash	0.037802
+PAIR	BlackDeal	HiddenLedger	0.003207
+PAIR	BlackDeal	HushMoney	-0.017864
+PAIR	BlackDeal	Imitation	0.176845
+PAIR	BlackDeal	Installment	-0.047767
+PAIR	BlackDeal	JointLiability	-0.092760
+PAIR	BlackDeal	JunkStorm	-0.003433
+PAIR	BlackDeal	LastShot	0.001119
+PAIR	BlackDeal	Layaway	-0.008517
+PAIR	BlackDeal	LoanStrike	-0.037756
+PAIR	BlackDeal	MassCollection	-0.152688
+PAIR	BlackDeal	MasterBlade	0.015123
+PAIR	BlackDeal	MasterRepair	0.119433
+PAIR	BlackDeal	MoneyLaundering	-0.049787
+PAIR	BlackDeal	NightFlight	0.128597
+PAIR	BlackDeal	NightParade	-0.003572
+PAIR	BlackDeal	OnARoll	0.070470
+PAIR	BlackDeal	Overflow	-0.056193
+PAIR	BlackDeal	Patchwork	0.019354
+PAIR	BlackDeal	PawnRedemption	0.005857
+PAIR	BlackDeal	PolishUp	-0.052668
+PAIR	BlackDeal	PreOpen	0.157430
+PAIR	BlackDeal	QuickRush	-0.012997
+PAIR	BlackDeal	ReturnToSender	0.153832
+PAIR	BlackDeal	RoughHandling	-0.020848
+PAIR	BlackDeal	RustyFlurry	-0.021489
+PAIR	BlackDeal	Safety	0.058156
+PAIR	BlackDeal	SilkVeil	-0.069518
+PAIR	BlackDeal	Sorting	-0.019113
+PAIR	BlackDeal	SpecialOrder	0.024181
+PAIR	BlackDeal	Stocktaking	-0.002351
+PAIR	BlackDeal	StopLoss	-0.015370
+PAIR	BlackDeal	SupplyRoute	0.007164
+PAIR	BlackDeal	TripleLoan	-0.085002
+PAIR	BlackDeal	UnlimitedTab	0.029177
+PAIR	BlackDeal	VipTreatment	-0.006003
+PAIR	BlackDeal	WardOff	0.064178
+PAIR	BlackDeal	WriteOff	-0.080242
+PAIR	BreakageInsurance	EarlyRepayment	0.029592
+PAIR	BreakageInsurance	Safety	-0.006754
+PAIR	BulkPurchase	Backyard	0.100687
+PAIR	BulkPurchase	CashAdvance	-0.057110
+PAIR	BulkPurchase	ChainOfCurses	0.147802
+PAIR	BulkPurchase	CompoundInterest	-0.091966
+PAIR	BulkPurchase	CurseBurst	0.025310
+PAIR	BulkPurchase	CurseReturn	-0.139481
+PAIR	BulkPurchase	EarlyRepayment	0.172400
+PAIR	BulkPurchase	ExtraTab	0.037756
+PAIR	BulkPurchase	Extravaganza	-0.004527
+PAIR	BulkPurchase	FireSale	0.113688
+PAIR	BulkPurchase	GuardSlash	-0.025376
+PAIR	BulkPurchase	HiddenLedger	0.163610
+PAIR	BulkPurchase	Imitation	0.022111
+PAIR	BulkPurchase	JointLiability	-0.080973
+PAIR	BulkPurchase	JunkStorm	0.050428
+PAIR	BulkPurchase	LastShot	-0.091082
+PAIR	BulkPurchase	MassCollection	-0.046258
+PAIR	BulkPurchase	MasterRepair	0.081917
+PAIR	BulkPurchase	MoneyLaundering	0.074717
+PAIR	BulkPurchase	NightFlight	-0.092171
+PAIR	BulkPurchase	NightParade	-0.092392
+PAIR	BulkPurchase	OnARoll	0.004839
+PAIR	BulkPurchase	Overflow	-0.029145
+PAIR	BulkPurchase	PreOpen	0.098732
+PAIR	BulkPurchase	ReturnToSender	0.000799
+PAIR	BulkPurchase	SpecialOrder	0.065075
+PAIR	BulkPurchase	WriteOff	0.171328
+PAIR	CashOut	Backyard	0.038027
+PAIR	CashOut	BargainBlitz	0.225836
+PAIR	CashOut	BlackDeal	0.171741
+PAIR	CashOut	BulkPurchase	0.057490
+PAIR	CashOut	CashAdvance	0.051969
+PAIR	CashOut	CashIn	0.097571
+PAIR	CashOut	ChainOfCurses	0.173415
+PAIR	CashOut	CompoundInterest	0.134536
+PAIR	CashOut	Connoisseur	0.004456
+PAIR	CashOut	CurseBurst	0.001430
+PAIR	CashOut	CurseReturn	0.014412
+PAIR	CashOut	EarlyRepayment	0.162122
+PAIR	CashOut	ExtraTab	0.023099
+PAIR	CashOut	Extravaganza	0.133992
+PAIR	CashOut	FireSale	0.036952
+PAIR	CashOut	GuardSlash	0.025621
+PAIR	CashOut	HiddenLedger	0.060899
+PAIR	CashOut	HushMoney	0.041870
+PAIR	CashOut	Imitation	0.006738
+PAIR	CashOut	Installment	0.144570
+PAIR	CashOut	JointLiability	0.031438
+PAIR	CashOut	JunkStorm	0.055419
+PAIR	CashOut	Layaway	0.066508
+PAIR	CashOut	LoanStrike	-0.070615
+PAIR	CashOut	MassCollection	0.108145
+PAIR	CashOut	MasterRepair	-0.001363
+PAIR	CashOut	MoneyLaundering	-0.059853
+PAIR	CashOut	NightFlight	0.118260
+PAIR	CashOut	NightParade	0.112629
+PAIR	CashOut	OnARoll	-0.002857
+PAIR	CashOut	Overflow	-0.060852
+PAIR	CashOut	PolishUp	0.040422
+PAIR	CashOut	PreOpen	0.093623
+PAIR	CashOut	QuickRush	-0.037403
+PAIR	CashOut	ReturnToSender	0.121373
+PAIR	CashOut	RoughHandling	-0.116920
+PAIR	CashOut	RustyFlurry	-0.014345
+PAIR	CashOut	Safety	0.019915
+PAIR	CashOut	Sorting	0.147126
+PAIR	CashOut	SpecialOrder	-0.025002
+PAIR	CashOut	Stocktaking	0.029632
+PAIR	CashOut	StopLoss	0.223351
+PAIR	CashOut	SupplyRoute	0.183305
+PAIR	CashOut	TripleLoan	0.029152
+PAIR	CashOut	WardOff	0.114542
+PAIR	CashOut	WriteOff	-0.063209
+PAIR	ChainOfCurses	Backyard	-0.000285
+PAIR	ChainOfCurses	CashAdvance	0.094658
+PAIR	ChainOfCurses	CurseBurst	-0.004676
+PAIR	ChainOfCurses	CurseReturn	0.009743
+PAIR	ChainOfCurses	DoubleContract	0.045110
+PAIR	ChainOfCurses	EarlyRepayment	-0.064301
+PAIR	ChainOfCurses	Extravaganza	0.095880
+PAIR	ChainOfCurses	HiddenLedger	0.026361
+PAIR	ChainOfCurses	Imitation	0.033234
+PAIR	ChainOfCurses	JointLiability	0.142889
+PAIR	ChainOfCurses	JunkStorm	0.034424
+PAIR	ChainOfCurses	MarginTrading	-0.049435
+PAIR	ChainOfCurses	MassCollection	0.057048
+PAIR	ChainOfCurses	MoneyLaundering	0.106540
+PAIR	ChainOfCurses	NightFlight	0.091769
+PAIR	ChainOfCurses	NightParade	0.100464
+PAIR	ChainOfCurses	OnARoll	0.033269
+PAIR	ChainOfCurses	PreOpen	-0.014304
+PAIR	ChainOfCurses	ReturnToSender	0.079677
+PAIR	ChainOfCurses	SpecialOrder	0.063320
+PAIR	CompoundInterest	Backyard	-0.046610
+PAIR	CompoundInterest	CashAdvance	-0.131864
+PAIR	CompoundInterest	ChainOfCurses	0.005896
+PAIR	CompoundInterest	CurseBurst	-0.030204
+PAIR	CompoundInterest	CurseReturn	-0.145930
+PAIR	CompoundInterest	EarlyRepayment	0.054142
+PAIR	CompoundInterest	Extravaganza	-0.129934
+PAIR	CompoundInterest	FireSale	0.011084
+PAIR	CompoundInterest	FlipOver	-0.010366
+PAIR	CompoundInterest	GuardSlash	-0.164162
+PAIR	CompoundInterest	HiddenLedger	-0.054803
+PAIR	CompoundInterest	Imitation	-0.128498
+PAIR	CompoundInterest	JointLiability	0.057543
+PAIR	CompoundInterest	JunkStorm	0.037442
+PAIR	CompoundInterest	MassCollection	-0.053758
+PAIR	CompoundInterest	MasterRepair	0.015212
+PAIR	CompoundInterest	MoneyLaundering	0.027197
+PAIR	CompoundInterest	NightFlight	-0.115097
+PAIR	CompoundInterest	NightParade	-0.327589
+PAIR	CompoundInterest	OnARoll	-0.045204
+PAIR	CompoundInterest	Overflow	0.031147
+PAIR	CompoundInterest	PreOpen	-0.001474
+PAIR	CompoundInterest	ReturnToSender	0.067346
+PAIR	CompoundInterest	RipOff	0.005805
+PAIR	CompoundInterest	SpecialOrder	-0.190885
+PAIR	CompoundInterest	UnlimitedTab	0.026136
+PAIR	CompoundInterest	WriteOff	0.030237
+PAIR	Connoisseur	Backyard	-0.007447
+PAIR	Connoisseur	BulkPurchase	0.043285
+PAIR	Connoisseur	ChainOfCurses	-0.016025
+PAIR	Connoisseur	CompoundInterest	-0.012491
+PAIR	Connoisseur	EarlyRepayment	0.041123
+PAIR	Connoisseur	Extravaganza	0.026138
+PAIR	Connoisseur	HiddenLedger	0.001133
+PAIR	Connoisseur	JointLiability	0.007460
+PAIR	Connoisseur	MassCollection	0.047938
+PAIR	Connoisseur	PreOpen	-0.004471
+PAIR	CurseBurst	ReturnToSender	0.064548
+PAIR	CurseReturn	Backyard	0.076554
+PAIR	CurseReturn	CashAdvance	-0.082373
+PAIR	CurseReturn	CurseBurst	0.022383
+PAIR	CurseReturn	DoubleContract	0.033477
+PAIR	CurseReturn	EarlyRepayment	0.104177
+PAIR	CurseReturn	Extravaganza	0.080707
+PAIR	CurseReturn	FireSale	-0.018635
+PAIR	CurseReturn	Imitation	-0.064720
+PAIR	CurseReturn	JointLiability	-0.102017
+PAIR	CurseReturn	JunkStorm	-0.035586
+PAIR	CurseReturn	MassCollection	0.101846
+PAIR	CurseReturn	MasterRepair	0.059659
+PAIR	CurseReturn	MoneyLaundering	0.112552
+PAIR	CurseReturn	NightFlight	-0.071676
+PAIR	CurseReturn	NightParade	-0.017132
+PAIR	CurseReturn	PreOpen	-0.019822
+PAIR	CurseReturn	ReturnToSender	-0.022934
+PAIR	CurseReturn	SpecialOrder	-0.019910
+PAIR	Deposit	HiddenLedger	-0.085409
+PAIR	Deposit	MassCollection	-0.002328
+PAIR	EarlyRepayment	Backyard	0.119873
+PAIR	EarlyRepayment	CashAdvance	0.025751
+PAIR	EarlyRepayment	CurseBurst	-0.042251
+PAIR	EarlyRepayment	DoubleContract	0.054308
+PAIR	EarlyRepayment	Extravaganza	0.084754
+PAIR	EarlyRepayment	FireSale	0.147622
+PAIR	EarlyRepayment	FlipOver	0.029920
+PAIR	EarlyRepayment	Imitation	-0.057451
+PAIR	EarlyRepayment	JointLiability	-0.014066
+PAIR	EarlyRepayment	JunkStorm	-0.045615
+PAIR	EarlyRepayment	MarginTrading	0.002439
+PAIR	EarlyRepayment	MoneyLaundering	0.205344
+PAIR	EarlyRepayment	NightFlight	-0.038074
+PAIR	EarlyRepayment	NightParade	-0.089155
+PAIR	EarlyRepayment	OnARoll	0.061748
+PAIR	EarlyRepayment	PreOpen	0.077321
+PAIR	EarlyRepayment	ReturnToSender	0.157400
+PAIR	EarlyRepayment	SpecialOrder	0.096511
+PAIR	EarlyRepayment	UnlimitedTab	0.013232
+PAIR	EarlyRepayment	VipTreatment	-0.006514
+PAIR	ExtraTab	Backyard	0.008651
+PAIR	ExtraTab	ChainOfCurses	-0.079983
+PAIR	ExtraTab	CompoundInterest	0.053705
+PAIR	ExtraTab	CurseBurst	0.016484
+PAIR	ExtraTab	CurseReturn	0.060377
+PAIR	ExtraTab	EarlyRepayment	0.026684
+PAIR	ExtraTab	Extravaganza	-0.069286
+PAIR	ExtraTab	FireSale	0.017333
+PAIR	ExtraTab	GuardSlash	-0.024828
+PAIR	ExtraTab	HiddenLedger	0.044178
+PAIR	ExtraTab	JointLiability	0.034177
+PAIR	ExtraTab	MassCollection	0.044104
+PAIR	ExtraTab	MoneyLaundering	0.006746
+PAIR	ExtraTab	PreOpen	-0.019779
+PAIR	ExtraTab	ReturnToSender	-0.046000
+PAIR	ExtraTab	WriteOff	0.111863
+PAIR	Extravaganza	CashAdvance	-0.018840
+PAIR	Extravaganza	FireSale	0.005729
+PAIR	Extravaganza	Imitation	-0.105690
+PAIR	Extravaganza	NightParade	-0.024434
+PAIR	Extravaganza	ReturnToSender	0.059771
+PAIR	Extravaganza	SpecialOrder	0.007285
+PAIR	GlassKnife	Backyard	0.057938
+PAIR	GlassKnife	BargainBlitz	0.239281
+PAIR	GlassKnife	BlackDeal	0.096932
+PAIR	GlassKnife	BreakageInsurance	-0.064648
+PAIR	GlassKnife	BulkPurchase	0.204907
+PAIR	GlassKnife	CashAdvance	-0.099852
+PAIR	GlassKnife	CashOut	-0.066722
+PAIR	GlassKnife	ChainOfCurses	-0.056926
+PAIR	GlassKnife	CompoundInterest	0.050163
+PAIR	GlassKnife	Connoisseur	0.095400
+PAIR	GlassKnife	CurseBurst	0.071319
+PAIR	GlassKnife	CurseReturn	0.171898
+PAIR	GlassKnife	DoubleContract	-0.054149
+PAIR	GlassKnife	EarlyRepayment	0.100920
+PAIR	GlassKnife	ExtraTab	0.098876
+PAIR	GlassKnife	Extravaganza	0.228104
+PAIR	GlassKnife	FireSale	0.141698
+PAIR	GlassKnife	GuardSlash	-0.046367
+PAIR	GlassKnife	HiddenLedger	0.164176
+PAIR	GlassKnife	HushMoney	0.016090
+PAIR	GlassKnife	Imitation	0.161200
+PAIR	GlassKnife	Installment	0.111832
+PAIR	GlassKnife	JointLiability	0.077120
+PAIR	GlassKnife	JunkStorm	0.019964
+PAIR	GlassKnife	Layaway	0.029561
+PAIR	GlassKnife	LoanStrike	-0.051746
+PAIR	GlassKnife	MarginTrading	0.023693
+PAIR	GlassKnife	MassCollection	0.066698
+PAIR	GlassKnife	MassSeizure	-0.095031
+PAIR	GlassKnife	MasterBlade	-0.047849
+PAIR	GlassKnife	MasterRepair	-0.022867
+PAIR	GlassKnife	MoneyLaundering	0.036333
+PAIR	GlassKnife	NightFlight	0.145645
+PAIR	GlassKnife	NightParade	0.038328
+PAIR	GlassKnife	Overflow	0.051235
+PAIR	GlassKnife	Patchwork	-0.021904
+PAIR	GlassKnife	PolishUp	0.105058
+PAIR	GlassKnife	PreOpen	0.083689
+PAIR	GlassKnife	QuickRush	0.021839
+PAIR	GlassKnife	Restock	0.060832
+PAIR	GlassKnife	ReturnToSender	0.179589
+PAIR	GlassKnife	RoughHandling	0.133882
+PAIR	GlassKnife	RustyFlurry	0.173949
+PAIR	GlassKnife	Safety	0.022233
+PAIR	GlassKnife	Shakedown	0.097075
+PAIR	GlassKnife	SilkVeil	0.015385
+PAIR	GlassKnife	Sorting	0.059463
+PAIR	GlassKnife	SpecialOrder	0.077644
+PAIR	GlassKnife	StockSort	-0.066903
+PAIR	GlassKnife	Stocktaking	-0.021583
+PAIR	GlassKnife	StopLoss	0.074376
+PAIR	GlassKnife	SupplyRoute	0.103343
+PAIR	GlassKnife	TripleLoan	0.195582
+PAIR	GlassKnife	UnlimitedTab	0.002877
+PAIR	GlassKnife	WardOff	0.032925
+PAIR	GlassKnife	WriteOff	0.044134
+PAIR	GuardSlash	CurseReturn	-0.036460
+PAIR	GuardSlash	EarlyRepayment	-0.123121
+PAIR	GuardSlash	HiddenLedger	-0.102280
+PAIR	GuardSlash	JointLiability	-0.014897
+PAIR	GuardSlash	MassCollection	-0.035510
+PAIR	GuardSlash	MoneyLaundering	0.015753
+PAIR	GuardSlash	NightFlight	-0.040090
+PAIR	HiddenLedger	Backyard	0.053166
+PAIR	HiddenLedger	CashAdvance	-0.098685
+PAIR	HiddenLedger	CurseBurst	0.008066
+PAIR	HiddenLedger	CurseReturn	-0.059010
+PAIR	HiddenLedger	DoubleContract	-0.006307
+PAIR	HiddenLedger	EarlyRepayment	0.198102
+PAIR	HiddenLedger	Extravaganza	0.086697
+PAIR	HiddenLedger	FireSale	0.068966
+PAIR	HiddenLedger	FlipOver	-0.020285
+PAIR	HiddenLedger	Imitation	-0.109376
+PAIR	HiddenLedger	JointLiability	-0.054179
+PAIR	HiddenLedger	JunkStorm	-0.031932
+PAIR	HiddenLedger	MassCollection	0.141909
+PAIR	HiddenLedger	MasterRepair	-0.009455
+PAIR	HiddenLedger	MoneyLaundering	0.114939
+PAIR	HiddenLedger	NightFlight	0.013715
+PAIR	HiddenLedger	NightParade	0.151628
+PAIR	HiddenLedger	OnARoll	-0.073433
+PAIR	HiddenLedger	Overflow	-0.032549
+PAIR	HiddenLedger	PreOpen	-0.014250
+PAIR	HiddenLedger	ReturnToSender	0.113954
+PAIR	HiddenLedger	SpecialOrder	0.032006
+PAIR	HiddenLedger	UnlimitedTab	0.002964
+PAIR	HushMoney	BargainBlitz	0.138565
+PAIR	HushMoney	BulkPurchase	0.048944
+PAIR	HushMoney	CashAdvance	0.051042
+PAIR	HushMoney	ChainOfCurses	-0.011678
+PAIR	HushMoney	CompoundInterest	0.095989
+PAIR	HushMoney	Connoisseur	-0.028456
+PAIR	HushMoney	CurseReturn	-0.067672
+PAIR	HushMoney	EarlyRepayment	0.034468
+PAIR	HushMoney	ExtraTab	-0.041777
+PAIR	HushMoney	HiddenLedger	0.116261
+PAIR	HushMoney	JointLiability	0.017070
+PAIR	HushMoney	Layaway	0.026864
+PAIR	HushMoney	MassCollection	0.178543
+PAIR	HushMoney	MoneyLaundering	-0.037608
+PAIR	HushMoney	NightFlight	0.089103
+PAIR	HushMoney	NightParade	0.083796
+PAIR	HushMoney	PolishUp	-0.038921
+PAIR	HushMoney	PreOpen	0.085106
+PAIR	HushMoney	QuickRush	0.107508
+PAIR	HushMoney	ReturnToSender	0.047997
+PAIR	HushMoney	RustyFlurry	0.010012
+PAIR	HushMoney	Safety	0.054581
+PAIR	HushMoney	SilkVeil	0.063810
+PAIR	HushMoney	Sorting	0.086903
+PAIR	HushMoney	Stocktaking	-0.060125
+PAIR	HushMoney	StopLoss	0.150562
+PAIR	HushMoney	SupplyRoute	-0.050967
+PAIR	HushMoney	TripleLoan	0.015784
+PAIR	HushMoney	WardOff	0.100460
+PAIR	HushMoney	WriteOff	0.007736
+PAIR	Imitation	CashAdvance	-0.015421
+PAIR	Imitation	FireSale	0.058005
+PAIR	Imitation	NightParade	0.034975
+PAIR	Imitation	ReturnToSender	-0.046220
+PAIR	Installment	Backyard	-0.079609
+PAIR	Installment	BargainBlitz	0.135628
+PAIR	Installment	BreakageInsurance	-0.013721
+PAIR	Installment	BulkPurchase	0.068846
+PAIR	Installment	CashAdvance	-0.037772
+PAIR	Installment	ChainOfCurses	-0.003595
+PAIR	Installment	CompoundInterest	-0.075257
+PAIR	Installment	Connoisseur	0.060561
+PAIR	Installment	CurseBurst	0.079153
+PAIR	Installment	CurseReturn	0.050233
+PAIR	Installment	Deposit	0.041464
+PAIR	Installment	DoubleContract	-0.018446
+PAIR	Installment	EarlyRepayment	-0.106743
+PAIR	Installment	ExtraTab	0.122585
+PAIR	Installment	Extravaganza	0.071015
+PAIR	Installment	FireSale	0.062772
+PAIR	Installment	FlipOver	-0.008480
+PAIR	Installment	GuardSlash	0.102667
+PAIR	Installment	HiddenLedger	0.183937
+PAIR	Installment	HushMoney	0.175671
+PAIR	Installment	Imitation	0.074959
+PAIR	Installment	JointLiability	-0.082848
+PAIR	Installment	JunkStorm	-0.002525
+PAIR	Installment	LastShot	-0.043243
+PAIR	Installment	Layaway	0.016679
+PAIR	Installment	MarginTrading	-0.074036
+PAIR	Installment	MassCollection	0.003479
+PAIR	Installment	MasterRepair	-0.050819
+PAIR	Installment	MoneyLaundering	0.122974
+PAIR	Installment	NightFlight	0.069819
+PAIR	Installment	NightParade	0.069501
+PAIR	Installment	OnARoll	0.024199
+PAIR	Installment	Overflow	0.072991
+PAIR	Installment	Patchwork	-0.006696
+PAIR	Installment	PolishUp	0.009919
+PAIR	Installment	PreOpen	0.107212
+PAIR	Installment	QuickRush	-0.072883
+PAIR	Installment	ReturnStock	-0.073219
+PAIR	Installment	ReturnToSender	0.301216
+PAIR	Installment	RipOff	0.052116
+PAIR	Installment	RoughHandling	0.048197
+PAIR	Installment	RustyFlurry	0.057156
+PAIR	Installment	Safety	0.163510
+PAIR	Installment	SilkVeil	0.010682
+PAIR	Installment	Sorting	-0.017450
+PAIR	Installment	SpecialOrder	0.097085
+PAIR	Installment	Stocktaking	-0.113018
+PAIR	Installment	StopLoss	0.138874
+PAIR	Installment	SupplyRoute	0.103600
+PAIR	Installment	TrickBox	-0.021778
+PAIR	Installment	TripleLoan	0.103555
+PAIR	Installment	UnlimitedTab	0.071004
+PAIR	Installment	VipTreatment	0.020009
+PAIR	Installment	WardOff	0.055872
+PAIR	Installment	WriteOff	0.096098
+PAIR	JointLiability	Backyard	-0.046794
+PAIR	JointLiability	CashAdvance	-0.316010
+PAIR	JointLiability	CurseBurst	-0.059392
+PAIR	JointLiability	DoubleContract	-0.018696
+PAIR	JointLiability	Extravaganza	-0.049316
+PAIR	JointLiability	FireSale	-0.025490
+PAIR	JointLiability	Imitation	-0.010917
+PAIR	JointLiability	JunkStorm	0.099249
+PAIR	JointLiability	MarginTrading	0.064123
+PAIR	JointLiability	MoneyLaundering	0.004804
+PAIR	JointLiability	NightFlight	-0.037099
+PAIR	JointLiability	NightParade	0.138494
+PAIR	JointLiability	PreOpen	-0.075094
+PAIR	JointLiability	ReturnToSender	-0.162000
+PAIR	JointLiability	SpecialOrder	0.037667
+PAIR	JunkStorm	Extravaganza	-0.055972
+PAIR	JunkStorm	NightFlight	0.016270
+PAIR	JunkStorm	PreOpen	0.022850
+PAIR	KeepStrike	Backyard	0.039200
+PAIR	KeepStrike	BargainBlitz	0.140163
+PAIR	KeepStrike	BlackDeal	0.085051
+PAIR	KeepStrike	BulkPurchase	-0.010098
+PAIR	KeepStrike	CashAdvance	-0.145997
+PAIR	KeepStrike	CashOut	0.071645
+PAIR	KeepStrike	ChainOfCurses	0.039504
+PAIR	KeepStrike	CompoundInterest	0.111132
+PAIR	KeepStrike	Connoisseur	0.105439
+PAIR	KeepStrike	CurseBurst	0.026716
+PAIR	KeepStrike	CurseReturn	0.101483
+PAIR	KeepStrike	EarlyRepayment	0.108282
+PAIR	KeepStrike	ExtraTab	-0.195689
+PAIR	KeepStrike	Extravaganza	0.121877
+PAIR	KeepStrike	FireSale	0.081560
+PAIR	KeepStrike	GlassKnife	0.298650
+PAIR	KeepStrike	GuardSlash	-0.031063
+PAIR	KeepStrike	HiddenLedger	0.072415
+PAIR	KeepStrike	HushMoney	-0.041078
+PAIR	KeepStrike	Imitation	0.148611
+PAIR	KeepStrike	Installment	-0.041347
+PAIR	KeepStrike	JointLiability	-0.054713
+PAIR	KeepStrike	JunkStorm	0.004283
+PAIR	KeepStrike	Layaway	0.120577
+PAIR	KeepStrike	LoanStrike	-0.022843
+PAIR	KeepStrike	MassCollection	0.192442
+PAIR	KeepStrike	MassSeizure	0.257094
+PAIR	KeepStrike	MasterRepair	0.105455
+PAIR	KeepStrike	MoneyLaundering	0.105968
+PAIR	KeepStrike	NightFlight	0.161415
+PAIR	KeepStrike	NightParade	-0.076711
+PAIR	KeepStrike	Overflow	-0.044087
+PAIR	KeepStrike	PolishUp	-0.089719
+PAIR	KeepStrike	PreOpen	0.098006
+PAIR	KeepStrike	QuickRush	0.169089
+PAIR	KeepStrike	Restock	0.113448
+PAIR	KeepStrike	ReturnToSender	0.099342
+PAIR	KeepStrike	RoughHandling	0.055646
+PAIR	KeepStrike	RustyFlurry	0.134403
+PAIR	KeepStrike	Safety	0.160200
+PAIR	KeepStrike	SawBlade	0.092369
+PAIR	KeepStrike	Shakedown	-0.048651
+PAIR	KeepStrike	Sorting	-0.031341
+PAIR	KeepStrike	SpecialOrder	-0.016656
+PAIR	KeepStrike	StockSort	0.108669
+PAIR	KeepStrike	Stocktaking	0.148895
+PAIR	KeepStrike	StopLoss	-0.080776
+PAIR	KeepStrike	SupplyRoute	-0.006112
+PAIR	KeepStrike	SwingBell	0.249166
+PAIR	KeepStrike	TripleLoan	-0.034625
+PAIR	KeepStrike	WardOff	0.196030
+PAIR	KeepStrike	WriteOff	0.213458
+PAIR	Layaway	BulkPurchase	-0.034975
+PAIR	Layaway	CashAdvance	0.060144
+PAIR	Layaway	ChainOfCurses	0.118909
+PAIR	Layaway	ClearanceSale	-0.033534
+PAIR	Layaway	CompoundInterest	-0.076954
+PAIR	Layaway	Connoisseur	-0.007253
+PAIR	Layaway	CurseReturn	0.002721
+PAIR	Layaway	EarlyRepayment	0.019434
+PAIR	Layaway	Extravaganza	-0.025659
+PAIR	Layaway	HiddenLedger	-0.013343
+PAIR	Layaway	JointLiability	-0.005416
+PAIR	Layaway	MarginTrading	0.010765
+PAIR	Layaway	MassCollection	0.158903
+PAIR	Layaway	MasterBlade	0.000076
+PAIR	Layaway	ReturnToSender	-0.093809
+PAIR	Layaway	Safety	-0.101049
+PAIR	Layaway	SilkVeil	0.032561
+PAIR	Layaway	Sorting	0.036927
+PAIR	Layaway	WriteOff	-0.039112
+PAIR	LoanStrike	BulkPurchase	0.154888
+PAIR	LoanStrike	CashIn	0.041146
+PAIR	LoanStrike	ChainOfCurses	-0.006975
+PAIR	LoanStrike	Connoisseur	-0.032112
+PAIR	LoanStrike	CurseReturn	0.076704
+PAIR	LoanStrike	EarlyRepayment	-0.151439
+PAIR	LoanStrike	ExtraTab	-0.051187
+PAIR	LoanStrike	HiddenLedger	0.045413
+PAIR	LoanStrike	HushMoney	-0.045577
+PAIR	LoanStrike	Installment	0.061969
+PAIR	LoanStrike	JointLiability	-0.096166
+PAIR	LoanStrike	Layaway	-0.031654
+PAIR	LoanStrike	MassCollection	-0.002579
+PAIR	LoanStrike	MasterBlade	0.022850
+PAIR	LoanStrike	MoneyLaundering	0.085020
+PAIR	LoanStrike	NightFlight	0.015827
+PAIR	LoanStrike	Overflow	0.026030
+PAIR	LoanStrike	PawnRedemption	-0.006611
+PAIR	LoanStrike	QuickRush	0.024011
+PAIR	LoanStrike	RoughHandling	-0.179446
+PAIR	LoanStrike	Safety	0.003263
+PAIR	LoanStrike	Sorting	0.066118
+PAIR	LoanStrike	StopLoss	0.100272
+PAIR	LoanStrike	SupplyRoute	0.038299
+PAIR	LoanStrike	WardOff	-0.031772
+PAIR	LoanStrike	WriteOff	-0.017289
+PAIR	MassCollection	Backyard	0.234053
+PAIR	MassCollection	CashAdvance	0.006243
+PAIR	MassCollection	CurseBurst	-0.058093
+PAIR	MassCollection	EarlyRepayment	0.334024
+PAIR	MassCollection	Extravaganza	0.111416
+PAIR	MassCollection	FireSale	-0.054816
+PAIR	MassCollection	Imitation	0.037136
+PAIR	MassCollection	JointLiability	-0.018627
+PAIR	MassCollection	JunkStorm	0.049192
+PAIR	MassCollection	MoneyLaundering	-0.176291
+PAIR	MassCollection	NightFlight	-0.025215
+PAIR	MassCollection	NightParade	0.011619
+PAIR	MassCollection	PreOpen	-0.038843
+PAIR	MassCollection	ReturnToSender	0.001264
+PAIR	MassCollection	SpecialOrder	-0.097888
+PAIR	MassCollection	VipTreatment	-0.046679
+PAIR	MassSeizure	Backyard	-0.064819
+PAIR	MassSeizure	BargainBlitz	0.027162
+PAIR	MassSeizure	BlackDeal	0.090291
+PAIR	MassSeizure	BreakageInsurance	0.005551
+PAIR	MassSeizure	BulkPurchase	-0.048620
+PAIR	MassSeizure	CashAdvance	0.107037
+PAIR	MassSeizure	CashOut	0.140140
+PAIR	MassSeizure	ChainOfCurses	0.147098
+PAIR	MassSeizure	CompoundInterest	0.046968
+PAIR	MassSeizure	Connoisseur	-0.049294
+PAIR	MassSeizure	CurseBurst	0.006827
+PAIR	MassSeizure	CurseReturn	-0.040870
+PAIR	MassSeizure	EarlyRepayment	0.127924
+PAIR	MassSeizure	ExtraTab	0.022526
+PAIR	MassSeizure	Extravaganza	0.078735
+PAIR	MassSeizure	FireSale	-0.043017
+PAIR	MassSeizure	GuardSlash	0.057636
+PAIR	MassSeizure	HiddenLedger	0.054913
+PAIR	MassSeizure	HushMoney	0.059874
+PAIR	MassSeizure	Imitation	0.040517
+PAIR	MassSeizure	Installment	-0.075522
+PAIR	MassSeizure	JointLiability	0.017250
+PAIR	MassSeizure	JunkStorm	-0.100373
+PAIR	MassSeizure	Layaway	0.193200
+PAIR	MassSeizure	LoanStrike	0.068160
+PAIR	MassSeizure	MarginTrading	-0.033097
+PAIR	MassSeizure	MassCollection	0.050016
+PAIR	MassSeizure	MasterRepair	0.027059
+PAIR	MassSeizure	MoneyLaundering	0.036889
+PAIR	MassSeizure	NightFlight	0.271242
+PAIR	MassSeizure	NightParade	-0.248096
+PAIR	MassSeizure	OnARoll	0.050855
+PAIR	MassSeizure	Overflow	-0.026802
+PAIR	MassSeizure	PawnRedemption	0.010757
+PAIR	MassSeizure	PolishUp	0.089444
+PAIR	MassSeizure	PreOpen	0.049863
+PAIR	MassSeizure	QuickRush	0.097620
+PAIR	MassSeizure	Replica	-0.009230
+PAIR	MassSeizure	Restock	0.052120
+PAIR	MassSeizure	ReturnStock	-0.064180
+PAIR	MassSeizure	ReturnToSender	0.118550
+PAIR	MassSeizure	RoughHandling	-0.023434
+PAIR	MassSeizure	RustyFlurry	0.060998
+PAIR	MassSeizure	Safety	0.141776
+PAIR	MassSeizure	Shakedown	-0.007871
+PAIR	MassSeizure	Sorting	0.236976
+PAIR	MassSeizure	SpecialOrder	0.022941
+PAIR	MassSeizure	StockSort	-0.098654
+PAIR	MassSeizure	Stocktaking	-0.065686
+PAIR	MassSeizure	StopLoss	-0.021384
+PAIR	MassSeizure	SupplyRoute	-0.063333
+PAIR	MassSeizure	TripleLoan	-0.011549
+PAIR	MassSeizure	WardOff	0.020984
+PAIR	MassSeizure	WriteOff	-0.196273
+PAIR	MasterBlade	EarlyRepayment	0.028538
+PAIR	MasterBlade	HiddenLedger	0.000321
+PAIR	MasterBlade	JointLiability	0.004669
+PAIR	MasterBlade	MassCollection	0.003361
+PAIR	MasterRepair	EarlyRepayment	-0.048279
+PAIR	MasterRepair	JointLiability	-0.003048
+PAIR	MasterRepair	MassCollection	0.012079
+PAIR	MoneyLaundering	Extravaganza	0.024820
+PAIR	MoneyLaundering	FireSale	-0.009918
+PAIR	MoneyLaundering	Imitation	0.019812
+PAIR	NightFlight	CashAdvance	-0.164519
+PAIR	NightFlight	Extravaganza	0.044923
+PAIR	NightFlight	FireSale	0.026640
+PAIR	NightFlight	Imitation	0.019539
+PAIR	NightFlight	MoneyLaundering	-0.027134
+PAIR	NightFlight	NightParade	0.088923
+PAIR	NightFlight	ReturnToSender	0.084681
+PAIR	NightFlight	SpecialOrder	-0.000782
+PAIR	NightParade	CashAdvance	0.044407
+PAIR	NightParade	FireSale	0.097506
+PAIR	NightParade	SpecialOrder	0.025490
+PAIR	Overflow	Backyard	-0.050305
+PAIR	Overflow	EarlyRepayment	0.043472
+PAIR	Overflow	Imitation	-0.045336
+PAIR	Overflow	JointLiability	-0.086170
+PAIR	Overflow	MassCollection	-0.009456
+PAIR	Overflow	NightParade	0.017212
+PAIR	Overflow	PreOpen	-0.021413
+PAIR	Patchwork	BulkPurchase	-0.014578
+PAIR	Patchwork	ChainOfCurses	-0.009130
+PAIR	Patchwork	EarlyRepayment	-0.028388
+PAIR	Patchwork	HiddenLedger	0.016576
+PAIR	Patchwork	MassCollection	0.060273
+PAIR	Patchwork	Safety	-0.056746
+PAIR	PolishUp	BargainBlitz	0.083032
+PAIR	PolishUp	BulkPurchase	0.074562
+PAIR	PolishUp	CashAdvance	0.007550
+PAIR	PolishUp	ChainOfCurses	0.198659
+PAIR	PolishUp	CompoundInterest	0.005274
+PAIR	PolishUp	Connoisseur	0.044705
+PAIR	PolishUp	CurseBurst	0.130410
+PAIR	PolishUp	CurseReturn	0.011861
+PAIR	PolishUp	EarlyRepayment	-0.142751
+PAIR	PolishUp	ExtraTab	-0.051889
+PAIR	PolishUp	Extravaganza	0.011812
+PAIR	PolishUp	FireSale	-0.070413
+PAIR	PolishUp	HiddenLedger	-0.044374
+PAIR	PolishUp	Imitation	-0.026808
+PAIR	PolishUp	JointLiability	0.115853
+PAIR	PolishUp	MassCollection	0.089787
+PAIR	PolishUp	MoneyLaundering	0.201125
+PAIR	PolishUp	NightFlight	0.121415
+PAIR	PolishUp	NightParade	0.036217
+PAIR	PolishUp	ReturnToSender	0.058834
+PAIR	PolishUp	RoughHandling	0.006020
+PAIR	PolishUp	RustyFlurry	0.079019
+PAIR	PolishUp	Safety	-0.033841
+PAIR	PolishUp	Sorting	0.225741
+PAIR	PolishUp	SupplyRoute	0.050583
+PAIR	PolishUp	TripleLoan	-0.001364
+PAIR	PolishUp	WriteOff	-0.097005
+PAIR	PreOpen	CashAdvance	-0.035560
+PAIR	PreOpen	Extravaganza	-0.070613
+PAIR	PreOpen	FireSale	-0.058150
+PAIR	PreOpen	MoneyLaundering	0.075083
+PAIR	PreOpen	NightFlight	-0.052414
+PAIR	PreOpen	NightParade	0.049223
+PAIR	PreOpen	ReturnToSender	0.085114
+PAIR	PreOpen	SpecialOrder	-0.004730
+PAIR	QuickRush	Backyard	0.040257
+PAIR	QuickRush	BargainBlitz	0.007092
+PAIR	QuickRush	BulkPurchase	-0.015504
+PAIR	QuickRush	CashAdvance	0.015863
+PAIR	QuickRush	ChainOfCurses	0.141326
+PAIR	QuickRush	CompoundInterest	0.054390
+PAIR	QuickRush	Connoisseur	0.035996
+PAIR	QuickRush	CurseBurst	0.001053
+PAIR	QuickRush	CurseReturn	-0.124656
+PAIR	QuickRush	Deposit	-0.007648
+PAIR	QuickRush	EarlyRepayment	0.053306
+PAIR	QuickRush	ExtraTab	0.000543
+PAIR	QuickRush	Extravaganza	0.004515
+PAIR	QuickRush	FireSale	0.112119
+PAIR	QuickRush	GuardSlash	-0.057980
+PAIR	QuickRush	HiddenLedger	0.134911
+PAIR	QuickRush	Imitation	0.060086
+PAIR	QuickRush	JointLiability	0.088741
+PAIR	QuickRush	JunkStorm	0.093674
+PAIR	QuickRush	LastShot	-0.011742
+PAIR	QuickRush	Layaway	0.034136
+PAIR	QuickRush	MarginTrading	0.015816
+PAIR	QuickRush	MassCollection	-0.104568
+PAIR	QuickRush	MasterRepair	0.022205
+PAIR	QuickRush	MoneyLaundering	-0.003711
+PAIR	QuickRush	NightFlight	-0.055887
+PAIR	QuickRush	NightParade	0.117269
+PAIR	QuickRush	OnARoll	0.061099
+PAIR	QuickRush	Overflow	0.099452
+PAIR	QuickRush	PolishUp	0.157833
+PAIR	QuickRush	PreOpen	0.029076
+PAIR	QuickRush	ReturnToSender	0.232587
+PAIR	QuickRush	RoughHandling	0.029360
+PAIR	QuickRush	RustyFlurry	-0.018180
+PAIR	QuickRush	Safety	-0.013907
+PAIR	QuickRush	Sorting	0.155292
+PAIR	QuickRush	SpecialOrder	0.110667
+PAIR	QuickRush	Stocktaking	0.049650
+PAIR	QuickRush	StopLoss	-0.003058
+PAIR	QuickRush	SupplyRoute	0.033889
+PAIR	QuickRush	TripleLoan	-0.007922
+PAIR	QuickRush	WardOff	0.188721
+PAIR	QuickRush	WriteOff	0.081815
+PAIR	Restock	Backyard	0.020025
+PAIR	Restock	BargainBlitz	0.187456
+PAIR	Restock	BlackDeal	0.121165
+PAIR	Restock	BulkPurchase	0.146773
+PAIR	Restock	CashAdvance	0.052688
+PAIR	Restock	CashOut	-0.145338
+PAIR	Restock	ChainOfCurses	0.012106
+PAIR	Restock	CompoundInterest	0.038047
+PAIR	Restock	Connoisseur	-0.012232
+PAIR	Restock	CurseBurst	0.016067
+PAIR	Restock	CurseReturn	-0.007479
+PAIR	Restock	EarlyRepayment	0.059580
+PAIR	Restock	Extravaganza	0.034216
+PAIR	Restock	HiddenLedger	0.179091
+PAIR	Restock	HushMoney	-0.001412
+PAIR	Restock	Installment	0.086114
+PAIR	Restock	JointLiability	-0.033525
+PAIR	Restock	Layaway	0.039849
+PAIR	Restock	LoanStrike	-0.066245
+PAIR	Restock	MassCollection	-0.106051
+PAIR	Restock	MoneyLaundering	0.073982
+PAIR	Restock	NightFlight	-0.081536
+PAIR	Restock	NightParade	0.031020
+PAIR	Restock	PolishUp	-0.097222
+PAIR	Restock	PreOpen	-0.029352
+PAIR	Restock	QuickRush	-0.006296
+PAIR	Restock	ReturnToSender	0.106784
+PAIR	Restock	RoughHandling	-0.007058
+PAIR	Restock	RustyFlurry	0.065612
+PAIR	Restock	Safety	0.030424
+PAIR	Restock	Shakedown	0.039662
+PAIR	Restock	Sorting	0.104730
+PAIR	Restock	Stocktaking	0.096953
+PAIR	Restock	StopLoss	-0.013662
+PAIR	Restock	TripleLoan	0.119344
+PAIR	Restock	WardOff	-0.068963
+PAIR	Restock	WriteOff	0.133484
+PAIR	ReturnToSender	CashAdvance	0.051173
+PAIR	ReturnToSender	FireSale	0.005814
+PAIR	ReturnToSender	SpecialOrder	0.022237
+PAIR	RoughHandling	BargainBlitz	-0.055328
+PAIR	RoughHandling	BulkPurchase	0.028349
+PAIR	RoughHandling	ChainOfCurses	0.020869
+PAIR	RoughHandling	CompoundInterest	0.039310
+PAIR	RoughHandling	CurseReturn	0.021642
+PAIR	RoughHandling	EarlyRepayment	0.051875
+PAIR	RoughHandling	ExtraTab	0.109504
+PAIR	RoughHandling	Extravaganza	0.038743
+PAIR	RoughHandling	HiddenLedger	-0.090734
+PAIR	RoughHandling	Imitation	0.016197
+PAIR	RoughHandling	JointLiability	0.073872
+PAIR	RoughHandling	JunkStorm	-0.054555
+PAIR	RoughHandling	MassCollection	-0.001608
+PAIR	RoughHandling	MoneyLaundering	0.008553
+PAIR	RoughHandling	Safety	-0.018908
+PAIR	RoughHandling	Sorting	-0.055901
+PAIR	RoughHandling	WriteOff	0.022205
+PAIR	RustyFlurry	Backyard	0.060438
+PAIR	RustyFlurry	BargainBlitz	0.150843
+PAIR	RustyFlurry	BulkPurchase	0.039408
+PAIR	RustyFlurry	CashAdvance	-0.033775
+PAIR	RustyFlurry	ChainOfCurses	-0.075136
+PAIR	RustyFlurry	CompoundInterest	0.045480
+PAIR	RustyFlurry	CurseReturn	0.103969
+PAIR	RustyFlurry	EarlyRepayment	0.111948
+PAIR	RustyFlurry	ExtraTab	0.080773
+PAIR	RustyFlurry	Extravaganza	0.018910
+PAIR	RustyFlurry	FireSale	0.018665
+PAIR	RustyFlurry	HiddenLedger	-0.041474
+PAIR	RustyFlurry	Imitation	-0.018479
+PAIR	RustyFlurry	JointLiability	-0.027239
+PAIR	RustyFlurry	MassCollection	0.087810
+PAIR	RustyFlurry	MoneyLaundering	0.094723
+PAIR	RustyFlurry	NightFlight	0.125253
+PAIR	RustyFlurry	NightParade	-0.069761
+PAIR	RustyFlurry	PreOpen	-0.024682
+PAIR	RustyFlurry	ReturnToSender	0.069542
+PAIR	RustyFlurry	Safety	0.123006
+PAIR	RustyFlurry	Sorting	-0.084602
+PAIR	RustyFlurry	WriteOff	0.067442
+PAIR	Safety	Backyard	0.031142
+PAIR	Safety	BulkPurchase	-0.083129
+PAIR	Safety	CashAdvance	0.054888
+PAIR	Safety	ChainOfCurses	0.355093
+PAIR	Safety	CompoundInterest	0.056964
+PAIR	Safety	Connoisseur	-0.024633
+PAIR	Safety	CurseBurst	0.015492
+PAIR	Safety	CurseReturn	0.004039
+PAIR	Safety	DoubleContract	0.059378
+PAIR	Safety	EarlyRepayment	-0.210722
+PAIR	Safety	ExtraTab	0.089864
+PAIR	Safety	Extravaganza	0.043724
+PAIR	Safety	FireSale	-0.071872
+PAIR	Safety	FlipOver	0.005430
+PAIR	Safety	Futures	-0.014742
+PAIR	Safety	GuardSlash	0.092300
+PAIR	Safety	HiddenLedger	0.172109
+PAIR	Safety	Imitation	0.043961
+PAIR	Safety	JointLiability	0.034717
+PAIR	Safety	JunkStorm	0.009133
+PAIR	Safety	LastShot	0.007329
+PAIR	Safety	MarginTrading	0.021719
+PAIR	Safety	MassCollection	-0.009509
+PAIR	Safety	MasterRepair	-0.029692
+PAIR	Safety	MoneyLaundering	0.038123
+PAIR	Safety	NightFlight	0.159579
+PAIR	Safety	NightParade	0.171695
+PAIR	Safety	Overflow	-0.021412
+PAIR	Safety	PreOpen	0.256649
+PAIR	Safety	ReturnToSender	-0.020411
+PAIR	Safety	RipOff	0.034165
+PAIR	Safety	SpecialOrder	0.041468
+PAIR	Safety	WriteOff	0.100832
+PAIR	SawBlade	Backyard	0.028726
+PAIR	SawBlade	BargainBlitz	0.018884
+PAIR	SawBlade	BlackDeal	-0.171248
+PAIR	SawBlade	BulkPurchase	0.027998
+PAIR	SawBlade	CashAdvance	0.008511
+PAIR	SawBlade	CashOut	0.123260
+PAIR	SawBlade	ChainOfCurses	-0.021648
+PAIR	SawBlade	CompoundInterest	0.084757
+PAIR	SawBlade	Connoisseur	0.041364
+PAIR	SawBlade	CurseBurst	0.066238
+PAIR	SawBlade	CurseReturn	-0.088118
+PAIR	SawBlade	EarlyRepayment	0.008251
+PAIR	SawBlade	ExtraTab	0.009660
+PAIR	SawBlade	Extravaganza	-0.094489
+PAIR	SawBlade	FireSale	-0.031722
+PAIR	SawBlade	GlassKnife	0.070384
+PAIR	SawBlade	GuardSlash	0.059177
+PAIR	SawBlade	HiddenLedger	0.201892
+PAIR	SawBlade	HushMoney	0.022329
+PAIR	SawBlade	Imitation	-0.112824
+PAIR	SawBlade	Installment	0.038507
+PAIR	SawBlade	JointLiability	0.103474
+PAIR	SawBlade	JunkStorm	0.053514
+PAIR	SawBlade	Layaway	0.004819
+PAIR	SawBlade	LoanStrike	0.002060
+PAIR	SawBlade	MassCollection	-0.251780
+PAIR	SawBlade	MassSeizure	-0.117054
+PAIR	SawBlade	MoneyLaundering	-0.029850
+PAIR	SawBlade	NightFlight	0.141489
+PAIR	SawBlade	NightParade	-0.075726
+PAIR	SawBlade	OnARoll	-0.012285
+PAIR	SawBlade	PawnRedemption	-0.027089
+PAIR	SawBlade	PolishUp	0.100823
+PAIR	SawBlade	PreOpen	0.031143
+PAIR	SawBlade	QuickRush	-0.103897
+PAIR	SawBlade	Restock	-0.067266
+PAIR	SawBlade	ReturnToSender	0.067694
+PAIR	SawBlade	RoughHandling	-0.031770
+PAIR	SawBlade	RustyFlurry	-0.017361
+PAIR	SawBlade	Safety	0.000031
+PAIR	SawBlade	Shakedown	-0.059165
+PAIR	SawBlade	SilkVeil	0.065972
+PAIR	SawBlade	Sorting	0.043267
+PAIR	SawBlade	SpecialOrder	-0.040933
+PAIR	SawBlade	StockSort	0.194343
+PAIR	SawBlade	Stocktaking	0.138341
+PAIR	SawBlade	StopLoss	0.019181
+PAIR	SawBlade	SupplyRoute	0.050154
+PAIR	SawBlade	SwingBell	0.041456
+PAIR	SawBlade	TripleLoan	-0.084393
+PAIR	SawBlade	WardOff	0.024976
+PAIR	SawBlade	WriteOff	0.092634
+PAIR	Shakedown	Backyard	-0.012637
+PAIR	Shakedown	BargainBlitz	0.068207
+PAIR	Shakedown	BlackDeal	0.024043
+PAIR	Shakedown	BulkPurchase	0.032761
+PAIR	Shakedown	CashAdvance	-0.031371
+PAIR	Shakedown	CashOut	0.032535
+PAIR	Shakedown	ChainOfCurses	-0.013479
+PAIR	Shakedown	CompoundInterest	0.033142
+PAIR	Shakedown	Connoisseur	0.046319
+PAIR	Shakedown	CurseBurst	0.023920
+PAIR	Shakedown	CurseReturn	0.041707
+PAIR	Shakedown	EarlyRepayment	0.195183
+PAIR	Shakedown	ExtraTab	0.011236
+PAIR	Shakedown	Extravaganza	0.039354
+PAIR	Shakedown	FireSale	0.022579
+PAIR	Shakedown	HiddenLedger	0.080495
+PAIR	Shakedown	HushMoney	-0.030713
+PAIR	Shakedown	Imitation	-0.019544
+PAIR	Shakedown	Installment	0.002457
+PAIR	Shakedown	JointLiability	-0.023330
+PAIR	Shakedown	JunkStorm	0.064985
+PAIR	Shakedown	MassCollection	0.083262
+PAIR	Shakedown	MoneyLaundering	-0.010101
+PAIR	Shakedown	NightFlight	0.075378
+PAIR	Shakedown	NightParade	-0.022506
+PAIR	Shakedown	PolishUp	-0.029095
+PAIR	Shakedown	PreOpen	-0.021161
+PAIR	Shakedown	QuickRush	-0.126104
+PAIR	Shakedown	ReturnToSender	0.141267
+PAIR	Shakedown	RoughHandling	0.011328
+PAIR	Shakedown	RustyFlurry	-0.011307
+PAIR	Shakedown	Safety	-0.014159
+PAIR	Shakedown	Sorting	0.084257
+PAIR	Shakedown	SpecialOrder	-0.044445
+PAIR	Shakedown	Stocktaking	0.073491
+PAIR	Shakedown	StopLoss	-0.016072
+PAIR	Shakedown	SupplyRoute	0.067277
+PAIR	Shakedown	TripleLoan	0.024186
+PAIR	Shakedown	WardOff	-0.121730
+PAIR	Shakedown	WriteOff	-0.078482
+PAIR	SilkVeil	ChainOfCurses	-0.046302
+PAIR	SilkVeil	EarlyRepayment	-0.097994
+PAIR	Sorting	Backyard	0.018915
+PAIR	Sorting	BulkPurchase	0.023581
+PAIR	Sorting	CashAdvance	0.103225
+PAIR	Sorting	ChainOfCurses	-0.024436
+PAIR	Sorting	CompoundInterest	0.186061
+PAIR	Sorting	Connoisseur	0.087975
+PAIR	Sorting	CurseBurst	0.037282
+PAIR	Sorting	CurseReturn	-0.064851
+PAIR	Sorting	Deposit	-0.002844
+PAIR	Sorting	EarlyRepayment	0.098578
+PAIR	Sorting	ExtraTab	0.017894
+PAIR	Sorting	Extravaganza	0.015042
+PAIR	Sorting	FireSale	-0.016736
+PAIR	Sorting	GuardSlash	0.032447
+PAIR	Sorting	HiddenLedger	0.080402
+PAIR	Sorting	Imitation	0.100100
+PAIR	Sorting	JointLiability	0.005317
+PAIR	Sorting	JunkStorm	-0.013500
+PAIR	Sorting	MarginTrading	0.020526
+PAIR	Sorting	MassCollection	0.142867
+PAIR	Sorting	MoneyLaundering	-0.123485
+PAIR	Sorting	NightFlight	0.201358
+PAIR	Sorting	NightParade	0.135435
+PAIR	Sorting	OnARoll	0.078039
+PAIR	Sorting	Overflow	-0.014707
+PAIR	Sorting	PreOpen	0.122577
+PAIR	Sorting	ReturnToSender	-0.066363
+PAIR	Sorting	Safety	0.087536
+PAIR	Sorting	SpecialOrder	0.068294
+PAIR	Sorting	VipTreatment	0.058383
+PAIR	Sorting	WriteOff	-0.074053
+PAIR	StockSort	Backyard	0.051800
+PAIR	StockSort	BargainBlitz	0.140002
+PAIR	StockSort	BlackDeal	0.075224
+PAIR	StockSort	BreakageInsurance	0.047224
+PAIR	StockSort	BulkPurchase	-0.034499
+PAIR	StockSort	CashAdvance	-0.026185
+PAIR	StockSort	CashOut	-0.016420
+PAIR	StockSort	ChainOfCurses	0.100861
+PAIR	StockSort	CompoundInterest	0.119152
+PAIR	StockSort	Connoisseur	0.027293
+PAIR	StockSort	CurseBurst	0.008222
+PAIR	StockSort	CurseReturn	-0.014614
+PAIR	StockSort	Deposit	-0.033908
+PAIR	StockSort	EarlyRepayment	0.064880
+PAIR	StockSort	ExtraTab	0.037472
+PAIR	StockSort	Extravaganza	0.176505
+PAIR	StockSort	FireSale	0.115325
+PAIR	StockSort	GuardSlash	0.062404
+PAIR	StockSort	HiddenLedger	0.271383
+PAIR	StockSort	HushMoney	0.104411
+PAIR	StockSort	Imitation	0.189935
+PAIR	StockSort	Installment	0.014991
+PAIR	StockSort	JointLiability	0.074450
+PAIR	StockSort	JunkStorm	-0.015593
+PAIR	StockSort	Layaway	0.027296
+PAIR	StockSort	LoanStrike	-0.105280
+PAIR	StockSort	MarginTrading	-0.002722
+PAIR	StockSort	MassCollection	0.021316
+PAIR	StockSort	MasterBlade	0.017959
+PAIR	StockSort	MasterRepair	0.125037
+PAIR	StockSort	MoneyLaundering	0.141282
+PAIR	StockSort	NightFlight	0.101670
+PAIR	StockSort	NightParade	0.105670
+PAIR	StockSort	OnARoll	-0.020349
+PAIR	StockSort	Overflow	0.071640
+PAIR	StockSort	PolishUp	0.222135
+PAIR	StockSort	PreOpen	-0.143492
+PAIR	StockSort	QuickRush	0.153515
+PAIR	StockSort	Restock	-0.172083
+PAIR	StockSort	ReturnToSender	0.125254
+PAIR	StockSort	RoughHandling	-0.025260
+PAIR	StockSort	RustyFlurry	0.038001
+PAIR	StockSort	Safety	0.124619
+PAIR	StockSort	Shakedown	0.012486
+PAIR	StockSort	Sorting	-0.011704
+PAIR	StockSort	SpecialOrder	0.093214
+PAIR	StockSort	Stocktaking	0.085343
+PAIR	StockSort	StopLoss	0.142676
+PAIR	StockSort	SupplyRoute	0.187240
+PAIR	StockSort	TripleLoan	0.097746
+PAIR	StockSort	WardOff	0.152879
+PAIR	StockSort	WriteOff	0.227892
+PAIR	Stocktaking	Backyard	0.076696
+PAIR	Stocktaking	BargainBlitz	0.007938
+PAIR	Stocktaking	BulkPurchase	0.023651
+PAIR	Stocktaking	CashAdvance	-0.022469
+PAIR	Stocktaking	ChainOfCurses	0.107891
+PAIR	Stocktaking	CompoundInterest	-0.094077
+PAIR	Stocktaking	Connoisseur	0.009189
+PAIR	Stocktaking	CurseBurst	0.055666
+PAIR	Stocktaking	CurseReturn	-0.016550
+PAIR	Stocktaking	EarlyRepayment	0.220848
+PAIR	Stocktaking	Extravaganza	0.050605
+PAIR	Stocktaking	FireSale	0.034030
+PAIR	Stocktaking	GuardSlash	0.119982
+PAIR	Stocktaking	HiddenLedger	0.057573
+PAIR	Stocktaking	Imitation	-0.060388
+PAIR	Stocktaking	JointLiability	-0.024217
+PAIR	Stocktaking	JunkStorm	-0.082820
+PAIR	Stocktaking	LastShot	-0.049215
+PAIR	Stocktaking	Layaway	0.025494
+PAIR	Stocktaking	MassCollection	0.077570
+PAIR	Stocktaking	MasterRepair	0.016589
+PAIR	Stocktaking	MoneyLaundering	0.025971
+PAIR	Stocktaking	NightFlight	0.081725
+PAIR	Stocktaking	NightParade	-0.024883
+PAIR	Stocktaking	OnARoll	0.026629
+PAIR	Stocktaking	PolishUp	-0.199668
+PAIR	Stocktaking	PreOpen	0.044691
+PAIR	Stocktaking	ReturnToSender	0.051563
+PAIR	Stocktaking	RustyFlurry	0.027566
+PAIR	Stocktaking	Safety	0.073742
+PAIR	Stocktaking	Sorting	-0.087490
+PAIR	Stocktaking	SpecialOrder	-0.034190
+PAIR	Stocktaking	SupplyRoute	-0.044998
+PAIR	Stocktaking	TripleLoan	0.004171
+PAIR	Stocktaking	WriteOff	0.029129
+PAIR	StopLoss	Backyard	0.096616
+PAIR	StopLoss	BargainBlitz	-0.061227
+PAIR	StopLoss	BreakageInsurance	-0.017731
+PAIR	StopLoss	BulkPurchase	0.146891
+PAIR	StopLoss	CashAdvance	-0.038329
+PAIR	StopLoss	CashIn	-0.085569
+PAIR	StopLoss	ChainOfCurses	0.114110
+PAIR	StopLoss	CompoundInterest	-0.015607
+PAIR	StopLoss	Connoisseur	0.111520
+PAIR	StopLoss	CurseBurst	-0.039957
+PAIR	StopLoss	CurseReturn	0.055644
+PAIR	StopLoss	Deposit	-0.040965
+PAIR	StopLoss	DoubleContract	0.072663
+PAIR	StopLoss	EarlyRepayment	0.106461
+PAIR	StopLoss	ExtraTab	-0.031686
+PAIR	StopLoss	Extravaganza	0.162671
+PAIR	StopLoss	FireSale	0.069184
+PAIR	StopLoss	Futures	-0.030180
+PAIR	StopLoss	GuardSlash	0.118370
+PAIR	StopLoss	HiddenLedger	0.126814
+PAIR	StopLoss	Imitation	0.127213
+PAIR	StopLoss	JointLiability	-0.035285
+PAIR	StopLoss	JunkStorm	0.064708
+PAIR	StopLoss	Layaway	-0.027100
+PAIR	StopLoss	MarginTrading	-0.004712
+PAIR	StopLoss	MassCollection	0.075092
+PAIR	StopLoss	MasterRepair	0.086704
+PAIR	StopLoss	MoneyLaundering	0.026663
+PAIR	StopLoss	NightFlight	0.142545
+PAIR	StopLoss	NightParade	0.088922
+PAIR	StopLoss	OnARoll	0.120378
+PAIR	StopLoss	Overflow	0.043444
+PAIR	StopLoss	Patchwork	0.002666
+PAIR	StopLoss	PawnRedemption	-0.032479
+PAIR	StopLoss	PolishUp	0.090991
+PAIR	StopLoss	PreOpen	0.154284
+PAIR	StopLoss	ReturnStock	-0.102549
+PAIR	StopLoss	ReturnToSender	-0.009042
+PAIR	StopLoss	RoughHandling	-0.053001
+PAIR	StopLoss	RustyFlurry	0.119220
+PAIR	StopLoss	Safety	0.041982
+PAIR	StopLoss	SilkVeil	-0.045949
+PAIR	StopLoss	Sorting	0.087151
+PAIR	StopLoss	SpecialOrder	0.087462
+PAIR	StopLoss	Stocktaking	0.085169
+PAIR	StopLoss	SupplyRoute	0.229691
+PAIR	StopLoss	TripleLoan	-0.043142
+PAIR	StopLoss	UnlimitedTab	0.003714
+PAIR	StopLoss	VipTreatment	0.004331
+PAIR	StopLoss	WardOff	0.040387
+PAIR	StopLoss	WriteOff	0.046514
+PAIR	SupplyRoute	Backyard	0.010933
+PAIR	SupplyRoute	BargainBlitz	0.065236
+PAIR	SupplyRoute	BulkPurchase	0.177924
+PAIR	SupplyRoute	CashAdvance	-0.030014
+PAIR	SupplyRoute	ChainOfCurses	0.114540
+PAIR	SupplyRoute	CompoundInterest	-0.193486
+PAIR	SupplyRoute	CurseBurst	0.033873
+PAIR	SupplyRoute	CurseReturn	-0.055971
+PAIR	SupplyRoute	DoubleContract	-0.030600
+PAIR	SupplyRoute	EarlyRepayment	0.064312
+PAIR	SupplyRoute	ExtraTab	0.017051
+PAIR	SupplyRoute	Extravaganza	0.074511
+PAIR	SupplyRoute	FireSale	-0.020898
+PAIR	SupplyRoute	GuardSlash	-0.148870
+PAIR	SupplyRoute	HiddenLedger	0.089955
+PAIR	SupplyRoute	Imitation	0.027442
+PAIR	SupplyRoute	JointLiability	0.056036
+PAIR	SupplyRoute	JunkStorm	0.046262
+PAIR	SupplyRoute	MassCollection	-0.145671
+PAIR	SupplyRoute	MoneyLaundering	0.059916
+PAIR	SupplyRoute	NightFlight	0.023786
+PAIR	SupplyRoute	NightParade	0.036111
+PAIR	SupplyRoute	OnARoll	0.037265
+PAIR	SupplyRoute	Overflow	-0.011245
+PAIR	SupplyRoute	PreOpen	0.014099
+PAIR	SupplyRoute	ReturnToSender	0.061747
+PAIR	SupplyRoute	RoughHandling	0.030443
+PAIR	SupplyRoute	RustyFlurry	-0.050608
+PAIR	SupplyRoute	Safety	0.053127
+PAIR	SupplyRoute	Sorting	-0.030812
+PAIR	SupplyRoute	SpecialOrder	-0.043970
+PAIR	SupplyRoute	WriteOff	0.107071
+PAIR	SwingBell	Backyard	0.026618
+PAIR	SwingBell	BargainBlitz	0.124996
+PAIR	SwingBell	BlackDeal	0.097481
+PAIR	SwingBell	BreakageInsurance	-0.020510
+PAIR	SwingBell	BulkPurchase	-0.019324
+PAIR	SwingBell	CashAdvance	-0.131922
+PAIR	SwingBell	CashOut	0.185076
+PAIR	SwingBell	ChainOfCurses	-0.127790
+PAIR	SwingBell	CompoundInterest	0.047252
+PAIR	SwingBell	Connoisseur	0.054897
+PAIR	SwingBell	CurseBurst	-0.066724
+PAIR	SwingBell	CurseReturn	0.103717
+PAIR	SwingBell	DoubleContract	0.020515
+PAIR	SwingBell	EarlyRepayment	0.269040
+PAIR	SwingBell	ExtraTab	0.124054
+PAIR	SwingBell	Extravaganza	0.119056
+PAIR	SwingBell	FireSale	-0.088190
+PAIR	SwingBell	FlipOver	0.024569
+PAIR	SwingBell	GlassKnife	0.068751
+PAIR	SwingBell	GuardSlash	0.022573
+PAIR	SwingBell	HiddenLedger	0.152298
+PAIR	SwingBell	HushMoney	0.016023
+PAIR	SwingBell	Imitation	0.054797
+PAIR	SwingBell	Installment	0.029848
+PAIR	SwingBell	JointLiability	0.171430
+PAIR	SwingBell	JunkStorm	0.035254
+PAIR	SwingBell	Layaway	-0.122796
+PAIR	SwingBell	LoanStrike	-0.046984
+PAIR	SwingBell	MarginTrading	0.026101
+PAIR	SwingBell	MassCollection	0.164287
+PAIR	SwingBell	MassSeizure	0.089730
+PAIR	SwingBell	MasterBlade	0.042961
+PAIR	SwingBell	MoneyLaundering	0.104351
+PAIR	SwingBell	NightFlight	0.095689
+PAIR	SwingBell	NightParade	-0.021580
+PAIR	SwingBell	OnARoll	0.051034
+PAIR	SwingBell	Overflow	-0.069491
+PAIR	SwingBell	PawnRedemption	-0.027387
+PAIR	SwingBell	PolishUp	0.001185
+PAIR	SwingBell	PreOpen	-0.022291
+PAIR	SwingBell	QuickRush	-0.007739
+PAIR	SwingBell	Restock	-0.008233
+PAIR	SwingBell	ReturnStock	0.006967
+PAIR	SwingBell	ReturnToSender	0.112331
+PAIR	SwingBell	RipOff	0.013079
+PAIR	SwingBell	RustyFlurry	0.028851
+PAIR	SwingBell	Safety	0.092550
+PAIR	SwingBell	Shakedown	0.057360
+PAIR	SwingBell	SilkVeil	0.017767
+PAIR	SwingBell	Sorting	0.229792
+PAIR	SwingBell	SpecialOrder	0.082151
+PAIR	SwingBell	StockSort	-0.033675
+PAIR	SwingBell	Stocktaking	0.062505
+PAIR	SwingBell	StopLoss	0.019058
+PAIR	SwingBell	SupplyRoute	0.086483
+PAIR	SwingBell	TripleLoan	-0.105783
+PAIR	SwingBell	WardOff	0.056676
+PAIR	SwingBell	WriteOff	0.132585
+PAIR	TrickBox	BulkPurchase	-0.085171
+PAIR	TripleLoan	Backyard	-0.133992
+PAIR	TripleLoan	BargainBlitz	-0.093107
+PAIR	TripleLoan	BulkPurchase	0.005553
+PAIR	TripleLoan	CashAdvance	-0.059911
+PAIR	TripleLoan	ChainOfCurses	0.009704
+PAIR	TripleLoan	CompoundInterest	0.032563
+PAIR	TripleLoan	Connoisseur	-0.039318
+PAIR	TripleLoan	CurseBurst	-0.048760
+PAIR	TripleLoan	CurseReturn	0.062595
+PAIR	TripleLoan	EarlyRepayment	0.144170
+PAIR	TripleLoan	ExtraTab	0.005708
+PAIR	TripleLoan	Extravaganza	0.088541
+PAIR	TripleLoan	FireSale	-0.048878
+PAIR	TripleLoan	GuardSlash	-0.028938
+PAIR	TripleLoan	HiddenLedger	-0.119016
+PAIR	TripleLoan	Imitation	0.023077
+PAIR	TripleLoan	JointLiability	-0.147244
+PAIR	TripleLoan	JunkStorm	-0.078626
+PAIR	TripleLoan	MassCollection	-0.073781
+PAIR	TripleLoan	MoneyLaundering	-0.031794
+PAIR	TripleLoan	NightFlight	-0.034077
+PAIR	TripleLoan	NightParade	-0.026074
+PAIR	TripleLoan	Overflow	-0.053024
+PAIR	TripleLoan	PreOpen	0.070179
+PAIR	TripleLoan	ReturnToSender	-0.088304
+PAIR	TripleLoan	RoughHandling	0.067503
+PAIR	TripleLoan	RustyFlurry	0.078893
+PAIR	TripleLoan	Safety	-0.093544
+PAIR	TripleLoan	Sorting	-0.081887
+PAIR	TripleLoan	SpecialOrder	0.032230
+PAIR	TripleLoan	SupplyRoute	-0.109562
+PAIR	TripleLoan	WriteOff	-0.112668
+PAIR	WardOff	Backyard	0.063227
+PAIR	WardOff	BargainBlitz	0.048507
+PAIR	WardOff	BulkPurchase	0.220932
+PAIR	WardOff	CashAdvance	0.129152
+PAIR	WardOff	ChainOfCurses	0.053448
+PAIR	WardOff	CompoundInterest	0.017895
+PAIR	WardOff	Connoisseur	0.105748
+PAIR	WardOff	CurseBurst	0.066463
+PAIR	WardOff	CurseReturn	-0.016538
+PAIR	WardOff	DoubleContract	0.056661
+PAIR	WardOff	EarlyRepayment	0.044851
+PAIR	WardOff	ExtraTab	-0.096265
+PAIR	WardOff	Extravaganza	0.137089
+PAIR	WardOff	FireSale	0.109827
+PAIR	WardOff	Futures	0.010031
+PAIR	WardOff	GuardSlash	0.006706
+PAIR	WardOff	HiddenLedger	0.125638
+PAIR	WardOff	Imitation	-0.034275
+PAIR	WardOff	JointLiability	-0.000661
+PAIR	WardOff	JunkStorm	0.198902
+PAIR	WardOff	LastShot	0.055914
+PAIR	WardOff	Layaway	-0.041966
+PAIR	WardOff	MassCollection	0.147767
+PAIR	WardOff	MasterBlade	-0.038918
+PAIR	WardOff	MasterRepair	0.133198
+PAIR	WardOff	MoneyLaundering	0.060183
+PAIR	WardOff	NightFlight	0.155594
+PAIR	WardOff	NightParade	-0.018114
+PAIR	WardOff	OnARoll	0.002288
+PAIR	WardOff	Overflow	-0.005804
+PAIR	WardOff	Patchwork	0.059558
+PAIR	WardOff	PawnRedemption	-0.031232
+PAIR	WardOff	PolishUp	0.109499
+PAIR	WardOff	PreOpen	0.119850
+PAIR	WardOff	ReturnStock	-0.006202
+PAIR	WardOff	ReturnToSender	0.114781
+PAIR	WardOff	RoughHandling	-0.053090
+PAIR	WardOff	RustyFlurry	0.190959
+PAIR	WardOff	Safety	0.068637
+PAIR	WardOff	Sorting	0.130619
+PAIR	WardOff	SpecialOrder	0.045970
+PAIR	WardOff	Stocktaking	0.267391
+PAIR	WardOff	SupplyRoute	0.102953
+PAIR	WardOff	TripleLoan	-0.185855
+PAIR	WardOff	WriteOff	0.040966
+PAIR	WriteOff	Backyard	-0.097418
+PAIR	WriteOff	CashAdvance	-0.124770
+PAIR	WriteOff	ChainOfCurses	-0.119004
+PAIR	WriteOff	CurseBurst	-0.024974
+PAIR	WriteOff	CurseReturn	-0.033794
+PAIR	WriteOff	EarlyRepayment	0.085021
+PAIR	WriteOff	Extravaganza	0.031058
+PAIR	WriteOff	FireSale	0.202674
+PAIR	WriteOff	HiddenLedger	0.043596
+PAIR	WriteOff	Imitation	0.065876
+PAIR	WriteOff	JointLiability	0.014283
+PAIR	WriteOff	JunkStorm	-0.009702
+PAIR	WriteOff	MassCollection	0.026864
+PAIR	WriteOff	MoneyLaundering	0.204653
+PAIR	WriteOff	NightFlight	0.115315
+PAIR	WriteOff	NightParade	0.133050
+PAIR	WriteOff	Overflow	0.088801
+PAIR	WriteOff	PreOpen	0.018665
+PAIR	WriteOff	ReturnToSender	-0.026102
+PAIR	WriteOff	SpecialOrder	0.032732
+PAIR	WriteOff	VipTreatment	0.052707
+RELIC	Akabeko	0.523932
+RELIC	AmethystAubergine	0.615856
+RELIC	Anchor	0.942371
+RELIC	ArcaneScroll	0.152980
+RELIC	ArtOfWar	0.304178
+RELIC	BagOfMarbles	1.000000
+RELIC	BagOfPreparation	1.000000
+RELIC	BeautifulBracelet	0.209601
+RELIC	Bellows	0.519497
+RELIC	BeltBuckle	0.273525
+RELIC	BigMushroom	1.000000
+RELIC	BingBong	0.251717
+RELIC	BlackBrazier	0.129430
+RELIC	BlackStar	0.058710
+RELIC	BlankNote	1.000000
+RELIC	BloodSoakedRose	1.000000
+RELIC	BloodVial	1.000000
+RELIC	BoneTea	0.657128
+RELIC	BookOfFiveRings	0.896589
+RELIC	BoomingConch	-0.131637
+RELIC	BowlerHat	0.106183
+RELIC	BronzeScales	1.000000
+RELIC	Candelabra	0.770727
+RELIC	CaptainsWheel	0.266316
+RELIC	CentennialPuzzle	1.000000
+RELIC	Chandelier	0.111619
+RELIC	ChemicalX	0.984295
+RELIC	CloakClasp	0.612376
+RELIC	Crossbow	1.000000
+RELIC	DaughterOfTheWind	0.445706
+RELIC	DiamondDiadem	0.620879
+RELIC	DreamCatcher	0.079085
+RELIC	DuVuDoll	0.000000
+RELIC	ElectricShrymp	0.480150
+RELIC	EternalFeather	0.402984
+RELIC	FakeAnchor	1.000000
+RELIC	FakeBloodVial	1.000000
+RELIC	FakeHappyFlower	1.000000
+RELIC	FakeLeesWaffle	1.000000
+RELIC	FakeMango	1.000000
+RELIC	FakeOrichalcum	1.000000
+RELIC	FakeSneckoEye	0.481449
+RELIC	FakeStrikeDummy	1.000000
+RELIC	FakeVenerableTeaSet	0.731319
+RELIC	FestivePopper	1.000000
+RELIC	Fiddle	0.825160
+RELIC	FishingRod	-0.219953
+RELIC	FrozenEgg	0.125480
+RELIC	GamblingChip	0.454353
+RELIC	GamePiece	0.309296
+RELIC	GlassEye	0.784999
+RELIC	Glitter	0.256754
+RELIC	GoldenPearl	-0.136807
+RELIC	Gorget	1.000000
+RELIC	GremlinHorn	0.669635
+RELIC	HandDrill	-0.027945
+RELIC	HappyFlower	1.000000
+RELIC	HornCleat	1.000000
+RELIC	IceCream	0.160239
+RELIC	IntimidatingHelmet	0.302968
+RELIC	IronClub	0.164957
+RELIC	JossPaper	1.000000
+RELIC	JuzuBracelet	0.865451
+RELIC	Kaleidoscope	-0.045531
+RELIC	Kunai	0.445908
+RELIC	Kusarigama	0.435722
+RELIC	Lantern	1.000000
+RELIC	LastingCandy	0.971965
+RELIC	LavaRock	-0.288185
+RELIC	LeadPaperweight	0.653400
+RELIC	LetterOpener	0.998474
+RELIC	LizardTail	0.609087
+RELIC	LostCoffer	-0.268771
+RELIC	LuckyFysh	0.965778
+RELIC	Mango	0.114621
+RELIC	MawBank	-0.019852
+RELIC	MealTicket	1.000000
+RELIC	MeatOnTheBone	0.242907
+RELIC	MercuryHourglass	1.000000
+RELIC	MiniatureCannon	1.000000
+RELIC	MoltenEgg	0.020983
+RELIC	MrStruggles	0.071141
+RELIC	MummifiedHand	0.046044
+RELIC	NeowsTalisman	0.272507
+RELIC	NeowsTorment	-0.127509
+RELIC	NewLeaf	0.311176
+RELIC	Nunchaku	0.952263
+RELIC	NutritiousOyster	-0.247291
+RELIC	OddlySmoothStone	1.000000
+RELIC	OldCoin	0.603362
+RELIC	Orichalcum	0.894786
+RELIC	OrnamentalFan	1.000000
+RELIC	PaelsFlesh	0.987778
+RELIC	PaelsHorn	1.000000
+RELIC	PaelsTears	0.819868
+RELIC	PaelsWing	0.125954
+RELIC	PandorasBox	0.256563
+RELIC	Pantograph	0.332118
+RELIC	ParryingShield	1.000000
+RELIC	PawnTicket	1.000000
+RELIC	Pear	1.000000
+RELIC	PenNib	1.000000
+RELIC	Pendulum	1.000000
+RELIC	Permafrost	0.857095
+RELIC	PetrifiedToad	1.000000
+RELIC	PhialHolster	-0.320191
+RELIC	Planisphere	1.000000
+RELIC	Pocketwatch	0.907723
+RELIC	Pomander	-0.023475
+RELIC	PotionBelt	1.000000
+RELIC	PrayerWheel	0.230085
+RELIC	PreciseScissors	-0.626501
+RELIC	PrismaticGem	0.503592
+RELIC	RainbowRing	0.210686
+RELIC	RazorTooth	0.207128
+RELIC	RedMask	1.000000
+RELIC	RegalPillow	1.000000
+RELIC	RepairKit	0.674200
+RELIC	ReptileTrinket	1.000000
+RELIC	RingingTriangle	0.097045
+RELIC	RippleBasin	1.000000
+RELIC	RoyalPoison	1.000000
+RELIC	RunicPyramid	0.735432
+RELIC	SandCastle	0.758127
+RELIC	ScrollBoxes	0.443497
+RELIC	SeaGlass	0.963478
+RELIC	Shovel	0.375249
+RELIC	Shuriken	0.755467
+RELIC	SignetRing	0.886672
+RELIC	SmallCapsule	0.022150
+RELIC	SneckoEye	0.265141
+RELIC	SparklingRouge	1.000000
+RELIC	StoneCalendar	0.592010
+RELIC	StoneCracker	1.000000
+RELIC	StoneHumidifier	0.138566
+RELIC	Strawberry	1.000000
+RELIC	StrikeDummy	0.990448
+RELIC	SturdyClamp	0.476257
+RELIC	SwordOfStone	-0.186859
+RELIC	TheBoot	-0.018306
+RELIC	TheCourier	0.658894
+RELIC	TinyMailbox	1.000000
+RELIC	TungstenRod	0.250259
+RELIC	TuningFork	1.000000
+RELIC	UnceasingTop	0.134362
+RELIC	UnsettlingLamp	0.164683
+RELIC	Vajra	1.000000
+RELIC	Vambrace	1.000000
+RELIC	VenerableTeaSet	0.835354
+RELIC	VeryHotCocoa	1.000000
+RELIC	VexingPuzzlebox	0.484544
+RELIC	WarHammer	0.467140
+RELIC	WarPaint	1.000000
+RELIC	Whetstone	1.000000
+RELIC	WhisperingEarring	0.996316
+RELIC	WhiteBeastStatue	0.132058
+RELIC	WhiteStar	0.093281
+RELIC	WingedBoots	0.043879
+RELIC	YummyCookie	1.000000

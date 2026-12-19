@@ -483,6 +483,7 @@ fn champion_entry(character: CharacterId) -> (&'static str, &'static str) {
         // NO_FOOL_NET`). The name resolves to no file, so
         // `onnx_model_path_for` returns `None`.
         CharacterId::Fool => ("no_fool_champion.onnx", ""),
+        CharacterId::Broker => ("no_broker_champion.onnx", ""),
     }
 }
 

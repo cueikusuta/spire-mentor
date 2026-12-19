@@ -1,0 +1,91 @@
+﻿name: Broker Balance A/B Comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      eval_runs:
+        description: "Evaluation runs per preset (eps=0.20, sims=30)"
+        required: true
+        default: "2048"
+        type: string
+      bench_runs:
+        description: "Pure AI benchmark runs per preset (eps=0.0, sims=100)"
+        required: true
+        default: "64"
+        type: string
+
+jobs:
+  ab-matrix:
+    name: Preset ${{ matrix.preset }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset:
+          - baseline
+          - nerf_top
+          - nerf_top_mild
+          - buff_bottom
+          - combined
+          - bulk_upg_fix
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "broker-ab-v1"
+
+      - name: Apply balance preset
+        run: python3 scripts/apply_balance_preset.py "${{ matrix.preset }}"
+
+      - name: Build broker_balance (release)
+        run: cargo build --release -p sts2-runai --example broker_balance
+
+      - name: Run evaluation (n_train=0, reuse broker_weights.tsv)
+        env:
+          BROKER_WEIGHTS_PATH: ${{ github.workspace }}/broker_weights.tsv
+          BROKER_OUT_DIR: ${{ github.workspace }}/ab_out
+          BROKER_SEED_OFFSET: "0"
+        run: |
+          mkdir -p "$BROKER_OUT_DIR"
+          ./target/release/examples/broker_balance ml 0 "${{ inputs.eval_runs }}" 30 0.20 skip_vanilla | tee "$BROKER_OUT_DIR/eval.log"
+
+      - name: Run pure AI benchmark
+        run: |
+          ./target/release/examples/broker_balance bench "${{ inputs.bench_runs }}" 100 | tee ab_out/bench.log
+
+      - name: Upload preset results
+        uses: actions/upload-artifact@v4
+        with:
+          name: broker-ab-${{ matrix.preset }}
+          path: |
+            ab_out/*.csv
+            ab_out/*.log
+          retention-days: 30
+
+  summarize:
+    name: Summarize A/B Results
+    needs: ab-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all preset artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: broker-ab-*
+          path: all_ab
+
+      - name: Generate comparison summary
+        run: |
+          python3 scripts/summarize_ab_results.py all_ab ab_summary | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload merged A/B summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: broker-ab-summary
+          path: ab_summary/ab_summary.md
+          retention-days: 30

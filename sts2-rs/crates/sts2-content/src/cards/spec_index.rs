@@ -870,6 +870,7 @@ pub fn specs_for_character(character: CharacterId) -> &'static [fn() -> super::t
         CharacterId::Regent => REGENT_SPECS,
         CharacterId::Necrobinder => NECROBINDER_SPECS,
         CharacterId::Fool => super::fool_pool::FOOL_SPECS,
+        CharacterId::Broker => super::broker_pool::BROKER_SPECS,
     };
     if crate::unlocks::any_locked() {
         return unlocked_specs(character as u8, all);
@@ -1052,6 +1053,7 @@ pub fn basic_strike_defend_cards(character: CharacterId) -> Option<[CardId; 2]> 
         CharacterId::Regent => Some([CardId::StrikeRegent, CardId::DefendRegent]),
         CharacterId::Necrobinder => Some([CardId::StrikeNecrobinder, CardId::DefendNecrobinder]),
         CharacterId::Fool => super::fool_pool::basic_strike_defend(),
+        CharacterId::Broker => super::broker_pool::basic_strike_defend(),
     }
 }
 
@@ -1432,6 +1434,7 @@ const fn character_pool_entry(character: CharacterId) -> &'static str {
         CharacterId::Necrobinder => "NECROBINDER_CARD_POOL",
         CharacterId::Defect => "DEFECT_CARD_POOL",
         CharacterId::Fool => "FOOL_CARD_POOL",
+        CharacterId::Broker => "BROKER_CARD_POOL",
     }
 }
 
@@ -2349,7 +2352,7 @@ pub fn card_pod_from_id(card_id: CardId, upgraded: bool) -> Option<sts2_core::ca
     use std::sync::OnceLock;
     static BASE_POD_INDEX: OnceLock<BTreeMap<CardId, sts2_core::cards::Card>> = OnceLock::new();
     let index = BASE_POD_INDEX.get_or_init(|| {
-        let all_slices: [&[fn() -> super::types::CardSpec]; 8] = [
+        let all_slices: [&[fn() -> super::types::CardSpec]; 9] = [
             IRONCLAD_SPECS,
             SILENT_SPECS,
             DEFECT_SPECS,
@@ -2358,6 +2361,7 @@ pub fn card_pod_from_id(card_id: CardId, upgraded: bool) -> Option<sts2_core::ca
             COLORLESS_SPECS,
             STATUS_SPECS,
             V0111_ONLY_SPECS,
+            super::broker_pool::BROKER_SPECS,
         ];
         let mut map = BTreeMap::new();
         for slice in all_slices {
@@ -2401,7 +2405,7 @@ pub fn card_rarity_rank_csharp(card_id: CardId) -> u8 {
 #[must_use]
 pub fn card_rarity_rank_csharp_in(card_id: CardId, version: sts2_core::GameVersion) -> u8 {
     use super::types::CardRarity as CR;
-    let all_slices: [&[fn() -> super::types::CardSpec]; 8] = [
+    let all_slices: [&[fn() -> super::types::CardSpec]; 9] = [
         IRONCLAD_SPECS,
         SILENT_SPECS,
         DEFECT_SPECS,
@@ -2410,6 +2414,7 @@ pub fn card_rarity_rank_csharp_in(card_id: CardId, version: sts2_core::GameVersi
         COLORLESS_SPECS,
         STATUS_SPECS,
         V0111_ONLY_SPECS,
+        super::broker_pool::BROKER_SPECS,
     ];
     for slice in all_slices {
         for factory in slice {
@@ -2439,7 +2444,7 @@ pub fn card_rarity_rank_csharp_in(card_id: CardId, version: sts2_core::GameVersi
 /// do NOT call it per-card in a combat inner loop.
 #[must_use]
 pub fn spec_for_card_id(card_id: CardId) -> Option<super::types::CardSpec> {
-    let all_slices: [&[fn() -> super::types::CardSpec]; 8] = [
+    let all_slices: [&[fn() -> super::types::CardSpec]; 9] = [
         IRONCLAD_SPECS,
         SILENT_SPECS,
         DEFECT_SPECS,
@@ -2448,6 +2453,7 @@ pub fn spec_for_card_id(card_id: CardId) -> Option<super::types::CardSpec> {
         COLORLESS_SPECS,
         STATUS_SPECS,
         V0111_ONLY_SPECS,
+        super::broker_pool::BROKER_SPECS,
     ];
     for slice in all_slices {
         for factory in slice {
@@ -2609,7 +2615,7 @@ pub fn rarity_for_card_id_in(
 /// [`rarity_for_card_id_in`] for a game build's rarity (GH #793).
 #[must_use]
 pub fn rarity_for_card_id(card_id: CardId) -> Option<CardRarity> {
-    let all_slices: [&[fn() -> super::types::CardSpec]; 8] = [
+    let all_slices: [&[fn() -> super::types::CardSpec]; 9] = [
         IRONCLAD_SPECS,
         SILENT_SPECS,
         DEFECT_SPECS,
@@ -2618,6 +2624,7 @@ pub fn rarity_for_card_id(card_id: CardId) -> Option<CardRarity> {
         COLORLESS_SPECS,
         STATUS_SPECS,
         V0111_ONLY_SPECS,
+        super::broker_pool::BROKER_SPECS,
     ];
     for slice in all_slices {
         for factory in slice {

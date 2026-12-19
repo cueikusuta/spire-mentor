@@ -884,6 +884,44 @@ pub fn exit_combat(rs: &mut RunState, combat: &CombatState) {
     // cards by index: removing first would shift those indices.
     remove_swiped_cards_from_master_deck(rs, combat);
 
+    // Broker Mod: flush permanent card durability back to `master_deck` and
+    // transform any broken permanent card (`BrokerDurability == -1`) into
+    // `BrokerCurse`, firing `on_card_added_to_deck` for `DuVuDoll` / `RoyalDuVu`.
+    if let Some(link) = combat.deck_link {
+        let mut broke_indices: Vec<(usize, bool)> = Vec::new();
+        for c in &combat.cards {
+            let Some(deck_idx) = link.deck_index_of(c.uid) else {
+                continue;
+            };
+            if deck_idx >= rs.master_deck.len() {
+                continue;
+            }
+            let d = c.combat_var(sts2_core::cards::VarKey::BrokerDurability);
+            if d == -1 {
+                broke_indices.push((deck_idx, c.upgraded));
+            } else if d > 0 {
+                rs.master_deck[deck_idx]
+                    .set_combat_var(sts2_core::cards::VarKey::BrokerDurability, d);
+            }
+        }
+        for (deck_idx, upgraded) in broke_indices {
+            let mut curse = sts2_core::cards::Card::pod_defaults();
+            curse.uid = rs.master_deck[deck_idx].uid;
+            curse.card_id = sts2_core::cards::CardId::BrokerCurse;
+            curse.card_type = sts2_core::cards::CardType::Curse;
+            curse.target_type = sts2_core::cards::TargetType::None;
+            curse.cost = sts2_core::energy_cost::CardEnergyCost::new(-1);
+            curse.upgraded = upgraded;
+            rs.master_deck[deck_idx] = curse;
+            let ctx = sts2_core::run_effects::CardAddedRunCtx {
+                card_id: sts2_core::cards::CardId::BrokerCurse,
+                card_type: sts2_core::cards::CardType::Curse,
+                source: sts2_core::relic_effects::AddSource::Reward,
+            };
+            let _ = sts2_core::run_effects::dispatch_on_card_added_to_deck(rs, &ctx);
+        }
+    }
+
     // Flush the combat's RNG streams back to the run. C# uses ONE
     // `RunState.Rng` for the whole run, so a combat's advances to
     // `MonsterAi` / `Shuffle` / `Niche` (intents, draws, mid-combat summon

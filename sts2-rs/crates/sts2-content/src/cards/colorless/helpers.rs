@@ -495,7 +495,8 @@ pub(crate) fn combat_generatable_pool(
     // (~1.1% of instructions on the 2026-07-03 realistic-deck callgrind).
     // Memoize per character; the borrow is `'static`, so callers filter /
     // copy from the cached slice without reconstruction.
-    static POOLS: [OnceLock<SmallVec<[CardSpec; 96]>>; 6] = [
+    static POOLS: [OnceLock<SmallVec<[CardSpec; 96]>>; 7] = [
+        OnceLock::new(),
         OnceLock::new(),
         OnceLock::new(),
         OnceLock::new(),
@@ -510,6 +511,7 @@ pub(crate) fn combat_generatable_pool(
         CharacterId::Necrobinder => &POOLS[3],
         CharacterId::Regent => &POOLS[4],
         CharacterId::Fool => &POOLS[5],
+        CharacterId::Broker => &POOLS[6],
     };
     slot.get_or_init(|| build_combat_generatable_pool(character))
 }
@@ -650,8 +652,8 @@ pub(crate) fn combat_generatable_pool_in(
         return leaked;
     }
     // One slot per (build, character): the builds' pools differ.
-    static POOLS: [[OnceLock<Vec<CardSpec>>; 6]; sts2_core::GameVersion::ALL.len()] =
-        [const { [const { OnceLock::new() }; 6] }; sts2_core::GameVersion::ALL.len()];
+    static POOLS: [[OnceLock<Vec<CardSpec>>; 7]; sts2_core::GameVersion::ALL.len()] =
+        [const { [const { OnceLock::new() }; 7] }; sts2_core::GameVersion::ALL.len()];
     let pools = &POOLS[version as usize];
     let slot = match character {
         CharacterId::Ironclad => &pools[0],
@@ -660,6 +662,7 @@ pub(crate) fn combat_generatable_pool_in(
         CharacterId::Necrobinder => &pools[3],
         CharacterId::Regent => &pools[4],
         CharacterId::Fool => &pools[5],
+        CharacterId::Broker => &pools[6],
     };
     slot.get_or_init(|| build(character, version))
 }
@@ -810,6 +813,17 @@ fn build_combat_generatable_pool(
                     s.rarity,
                     CardRarity::Basic | CardRarity::Ancient | CardRarity::Event
                 ) && card_can_be_generated_in_combat(s.id)
+            })
+            .collect(),
+        CharacterId::Broker => crate::cards::broker_pool::BROKER_SPECS
+            .iter()
+            .map(|f| f())
+            .filter(|s| {
+                use crate::cards::types::CardRarity;
+                !matches!(
+                    s.rarity,
+                    CardRarity::Basic | CardRarity::Ancient | CardRarity::Event | CardRarity::Curse
+                )
             })
             .collect(),
     };

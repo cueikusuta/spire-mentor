@@ -1,0 +1,1298 @@
+//! Phase 3: Broker Mod Diagnostic, Fair Vanilla Benchmark, ML Policy Optimization & Card Balance Analysis.
+//!
+//! Modes (CLI arg 1):
+//!   diag              - Turn-by-turn sanity trace of Broker seed 1 + 8-seed deck/death audit.
+//!   bench [N] [sims]  - Fair head-to-head on identical seeds: Ironclad, Silent, Defect, Broker.
+//!   ml [N_train] [N_eval] [sims] - Iterative Broker policy optimization + held-out test + full card/synergy/UG balance report.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::env;
+use std::fs;
+use std::io::Write;
+use std::path::Path;
+use std::time::Instant;
+
+use rayon::prelude::*;
+use sts2_content::cards::broker_pool::BROKER_POOL_IDS;
+use sts2_core::broker::current_debt;
+use sts2_core::cards::CardId;
+use sts2_core::full_run::{drive_full_run, FullRunConfig, RunPolicy};
+use sts2_core::potions::CharacterId;
+use sts2_core::run_manager::{Phase, RunAction, RunManager};
+use sts2_core::{GameMode, GameVersion, RelicId};
+use sts2_runai::arena::{
+    new_arena_run_manager_in_mode, run_panel, Act1Choice, CellSpec, CombatBudgetKind, PolicyKind,
+};
+use sts2_runai::policy::{HeuristicPolicy, MctsCombatPolicy};
+use sts2_runai::view::VisibleRunView;
+
+fn progress_score(won: bool, act_index: u8, floor: u32) -> f64 {
+    if won {
+        100.0
+    } else {
+        // act_index is 1-based (1=Act1, 2=Act2, 3=Act3); floor is 0..~17 per act
+        let act_base = (act_index.saturating_sub(1) as f64) * 30.0;
+        act_base + (floor.min(20) as f64) * 1.4
+    }
+}
+
+#[derive(Clone, Default)]
+struct BrokerWeights {
+    card_bonus: HashMap<CardId, f64>,
+    upg_bonus: HashMap<CardId, f64>,
+    /// Learned pairwise excess-synergy bonus for canonical ordered pairs `(min, max)`.
+    pair_bonus: HashMap<(CardId, CardId), f64>,
+    /// Learned relic value bonus (Boss Relics & Shop Relics).
+    relic_bonus: HashMap<RelicId, f64>,
+    skip_bias: f64,
+    /// Per-card skip-threshold scaling above 18 cards to prevent deck bloat.
+    deck_size_penalty: f64,
+    shady_synergy: f64,
+    debt_synergy: f64,
+    curse_synergy: f64,
+    durability_synergy: f64,
+}
+
+impl BrokerWeights {
+    fn save_to_file(&self, path: &Path) -> std::io::Result<()> {
+        let mut out = String::new();
+        out.push_str(&format!("SCALAR\tskip_bias\t{:.6}\n", self.skip_bias));
+        out.push_str(&format!("SCALAR\tdeck_size_penalty\t{:.6}\n", self.deck_size_penalty));
+        out.push_str(&format!("SCALAR\tshady_synergy\t{:.6}\n", self.shady_synergy));
+        out.push_str(&format!("SCALAR\tdebt_synergy\t{:.6}\n", self.debt_synergy));
+        out.push_str(&format!("SCALAR\tcurse_synergy\t{:.6}\n", self.curse_synergy));
+        out.push_str(&format!("SCALAR\tdurability_synergy\t{:.6}\n", self.durability_synergy));
+        let mut cards: Vec<(String, f64)> = self
+            .card_bonus
+            .iter()
+            .map(|(k, v)| (format!("{k:?}"), *v))
+            .collect();
+        cards.sort_by(|a, b| a.0.cmp(&b.0));
+        for (k, v) in cards {
+            out.push_str(&format!("CARD\t{k}\t{v:.6}\n"));
+        }
+        let mut upgs: Vec<(String, f64)> = self
+            .upg_bonus
+            .iter()
+            .map(|(k, v)| (format!("{k:?}"), *v))
+            .collect();
+        upgs.sort_by(|a, b| a.0.cmp(&b.0));
+        for (k, v) in upgs {
+            out.push_str(&format!("UPG\t{k}\t{v:.6}\n"));
+        }
+        let mut pairs: Vec<(String, String, f64)> = self
+            .pair_bonus
+            .iter()
+            .map(|((a, b), v)| (format!("{a:?}"), format!("{b:?}"), *v))
+            .collect();
+        pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (a, b, v) in pairs {
+            out.push_str(&format!("PAIR\t{a}\t{b}\t{v:.6}\n"));
+        }
+        let mut relics: Vec<(String, f64)> = self
+            .relic_bonus
+            .iter()
+            .map(|(k, v)| (format!("{k:?}"), *v))
+            .collect();
+        relics.sort_by(|a, b| a.0.cmp(&b.0));
+        for (k, v) in relics {
+            out.push_str(&format!("RELIC\t{k}\t{v:.6}\n"));
+        }
+        fs::write(path, out)
+    }
+
+    fn load_from_file(path: &Path) -> Option<Self> {
+        let content = fs::read_to_string(path).ok()?;
+        let card_map: HashMap<String, CardId> = BROKER_POOL_IDS
+            .iter()
+            .copied()
+            .chain([
+                CardId::StrikeBroker,
+                CardId::DefendBroker,
+                CardId::BrokerCurse,
+            ])
+            .map(|id| (format!("{id:?}"), id))
+            .collect();
+        let relic_map: HashMap<String, RelicId> = RelicId::all()
+            .iter()
+            .copied()
+            .map(|r| (format!("{r:?}"), r))
+            .collect();
+        let mut w = Self::default();
+        for line in content.lines() {
+            let cols: Vec<&str> = line.split('\t').collect();
+            match cols.as_slice() {
+                ["SCALAR", "skip_bias", v] => {
+                    if let Ok(x) = v.parse() { w.skip_bias = x; }
+                }
+                ["SCALAR", "deck_size_penalty", v] => {
+                    if let Ok(x) = v.parse() { w.deck_size_penalty = x; }
+                }
+                ["SCALAR", "shady_synergy", v] => {
+                    if let Ok(x) = v.parse() { w.shady_synergy = x; }
+                }
+                ["SCALAR", "debt_synergy", v] => {
+                    if let Ok(x) = v.parse() { w.debt_synergy = x; }
+                }
+                ["SCALAR", "curse_synergy", v] => {
+                    if let Ok(x) = v.parse() { w.curse_synergy = x; }
+                }
+                ["SCALAR", "durability_synergy", v] => {
+                    if let Ok(x) = v.parse() { w.durability_synergy = x; }
+                }
+                ["CARD", name, v] => {
+                    if let (Some(&cid), Ok(x)) = (card_map.get(*name), v.parse()) {
+                        w.card_bonus.insert(cid, x);
+                    }
+                }
+                ["UPG", name, v] => {
+                    if let (Some(&cid), Ok(x)) = (card_map.get(*name), v.parse()) {
+                        w.upg_bonus.insert(cid, x);
+                    }
+                }
+                ["PAIR", a, b, v] => {
+                    if let (Some(&ca), Some(&cb), Ok(x)) = (card_map.get(*a), card_map.get(*b), v.parse()) {
+                        w.pair_bonus.insert(pair_key(ca, cb), x);
+                    }
+                }
+                ["RELIC", name, v] => {
+                    if let (Some(&rid), Ok(x)) = (relic_map.get(*name), v.parse()) {
+                        w.relic_bonus.insert(rid, x);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(w)
+    }
+}
+
+#[inline]
+fn pair_key(a: CardId, b: CardId) -> (CardId, CardId) {
+    if a <= b { (a, b) } else { (b, a) }
+}
+
+fn is_shady_gen(id: CardId) -> bool {
+    matches!(
+        id,
+        CardId::SupplyRoute
+            | CardId::TrickBox
+            | CardId::ClearanceSale
+            | CardId::BulkPurchase
+            | CardId::Backyard
+            | CardId::Extravaganza
+            | CardId::SpecialOrder
+            | CardId::PreOpen
+            | CardId::OnARoll
+    )
+}
+
+fn is_shady_payoff(id: CardId) -> bool {
+    matches!(
+        id,
+        CardId::Connoisseur
+            | CardId::MoneyLaundering
+            | CardId::BargainBlitz
+            | CardId::Replica
+            | CardId::Tsukumogami
+            | CardId::FireSale
+            | CardId::GrandMerchant
+    )
+}
+
+fn is_debt_gen(id: CardId) -> bool {
+    matches!(
+        id,
+        CardId::LoanStrike
+            | CardId::Installment
+            | CardId::HushMoney
+            | CardId::TripleLoan
+            | CardId::ExtraTab
+            | CardId::CashAdvance
+            | CardId::UnlimitedTab
+            | CardId::JointLiability
+            | CardId::DoubleContract
+            | CardId::BlackDeal
+    )
+}
+
+fn is_debt_payoff(id: CardId) -> bool {
+    matches!(
+        id,
+        CardId::CompoundInterest
+            | CardId::MarginTrading
+            | CardId::HiddenLedger
+            | CardId::NightFlight
+            | CardId::MassCollection
+            | CardId::EarlyRepayment
+            | CardId::WriteOff
+            | CardId::CashOut
+    )
+}
+
+fn is_curse_or_exhaust_payoff(id: CardId) -> bool {
+    matches!(
+        id,
+        CardId::CurseBurst
+            | CardId::ChainOfCurses
+            | CardId::CurseReturn
+            | CardId::Patchwork
+            | CardId::ReturnStock
+            | CardId::PawnRedemption
+            | CardId::ReturnToSender
+            | CardId::RipOff
+            | CardId::Sorting
+            | CardId::WardOff
+            | CardId::Stocktaking
+            | CardId::StockSort
+            | CardId::StopLoss
+            | CardId::FlipOver
+    )
+}
+
+fn is_durability_payoff(id: CardId) -> bool {
+    matches!(
+        id,
+        CardId::PolishUp
+            | CardId::MasterRepair
+            | CardId::BreakageInsurance
+            | CardId::RoughHandling
+            | CardId::DoubleDown
+            | CardId::MasterBlade
+    )
+}
+
+#[derive(Clone, Default)]
+struct RunTelemetry {
+    seed: i32,
+    won: bool,
+    act_index: u8,
+    floor: u32,
+    final_hp: i32,
+    final_relics: usize,
+    final_relic_ids: Vec<RelicId>,
+    final_deck: Vec<(CardId, bool)>,
+    ever_owned: HashMap<CardId, (bool, bool)>, // (ever_base, ever_upg) across entire run (captures broken durability cards!)
+    offered_cards: Vec<(CardId, bool)>, // (card_id, was_picked)
+    steps: usize,
+    outcome_ok: bool,
+}
+
+struct BrokerMetaPolicy {
+    inner: HeuristicPolicy,
+    weights: BrokerWeights,
+    epsilon: f64,
+    rng_state: u64,
+    ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool)>>>,
+    offered_cards: Vec<(CardId, bool)>,
+    trace_enabled: bool,
+    trace_lines: Vec<String>,
+}
+
+impl BrokerMetaPolicy {
+    fn new(
+        weights: BrokerWeights,
+        epsilon: f64,
+        seed: i32,
+        trace_enabled: bool,
+        ever_owned_shared: std::sync::Arc<std::sync::Mutex<HashMap<CardId, (bool, bool)>>>,
+    ) -> Self {
+        Self {
+            inner: HeuristicPolicy::new(),
+            weights,
+            epsilon,
+            rng_state: (seed as u64).wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407),
+            ever_owned_shared,
+            offered_cards: Vec::new(),
+            trace_enabled,
+            trace_lines: Vec::new(),
+        }
+    }
+
+    fn next_f64(&mut self) -> f64 {
+        self.rng_state = self.rng_state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        ((self.rng_state >> 11) as f64) / ((1u64 << 53) as f64)
+    }
+
+    fn next_usize(&mut self, n: usize) -> usize {
+        if n <= 1 {
+            return 0;
+        }
+        ((self.next_f64() * (n as f64)) as usize).min(n - 1)
+    }
+
+    fn card_score(&self, cid: CardId, deck: &[(CardId, bool)], act_index: u8) -> f64 {
+        let mut s = *self.weights.card_bonus.get(&cid).unwrap_or(&0.0);
+        // Mild duplicate penalty so decks stay balanced (relaxed for 0-cost/key synergies)
+        let copies = deck.iter().filter(|(id, _)| *id == cid).count();
+        if copies >= 2 {
+            s -= 0.14 * (copies as f64 - 1.0);
+        }
+        // Mild deck-size penalty beyond 25 cards
+        if deck.len() > 25 {
+            s -= 0.035 * (deck.len() as f64 - 25.0);
+        }
+
+        // Act-phase curve guidance using real Broker card_stats
+        let st = sts2_runai::eval::card_stats::card_stats(cid, false);
+        if act_index == 0 {
+            // Act 1 values frontloaded damage & efficient block
+            if st.damage_per_play >= 10.0 {
+                s += 0.08 * (st.frontload() / 8.0).min(1.5);
+            }
+            if st.block_per_play >= 8.0 {
+                s += 0.05;
+            }
+        } else if st.scaling || st.draw >= 2.0 {
+            // Act 2/3 values scaling & draw engines
+            s += 0.08;
+        }
+
+        // Exact Broker mechanic synergy counters (replaces brittle string matching)
+        let shady_cnt = deck.iter().filter(|(id, _)| is_shady_gen(*id)).count();
+        if (is_shady_payoff(cid) || is_shady_gen(cid)) && shady_cnt > 0 {
+            s += self.weights.shady_synergy * (shady_cnt.min(4) as f64);
+        }
+        let debt_cnt = deck.iter().filter(|(id, _)| is_debt_gen(*id)).count();
+        if is_debt_payoff(cid) && debt_cnt > 0 {
+            s += self.weights.debt_synergy * (debt_cnt.min(4) as f64);
+        } else if is_debt_gen(cid) && deck.iter().any(|(id, _)| is_debt_payoff(*id)) {
+            s += self.weights.debt_synergy * 0.8;
+        }
+        let dur_cnt = deck
+            .iter()
+            .filter(|(id, _)| sts2_core::broker::max_durability(*id) > 0)
+            .count();
+        let curse_cnt = deck.iter().filter(|(id, _)| *id == CardId::BrokerCurse).count();
+        if is_curse_or_exhaust_payoff(cid) && (curse_cnt > 0 || dur_cnt >= 3) {
+            let eff = (curse_cnt + (dur_cnt / 2)).min(4) as f64;
+            s += self.weights.curse_synergy * eff;
+        }
+        if is_durability_payoff(cid) && dur_cnt >= 2 {
+            s += self.weights.durability_synergy * (dur_cnt.min(5) as f64);
+        }
+        // Combo cloner (Imitation) loves high-impact/scaling cards in deck
+        if cid == CardId::Imitation {
+            let targets = deck
+                .iter()
+                .filter(|(id, upg)| {
+                    let cs = sts2_runai::eval::card_stats::card_stats(*id, *upg);
+                    cs.damage_per_play >= 14.0 || cs.block_per_play >= 12.0 || cs.scaling || cs.energy >= 2.0
+                })
+                .count();
+            s += 0.06 * (targets.min(4) as f64);
+        }
+
+        // Learned empirical-Bayes pair-synergy bonus across unique cards already in deck
+        if !self.weights.pair_bonus.is_empty() {
+            let mut seen = HashSet::new();
+            let mut syn_sum = 0.0;
+            let mut syn_hits = 0usize;
+            for &(other, _) in deck {
+                if other != cid && seen.insert(other) {
+                    if let Some(&pb) = self.weights.pair_bonus.get(&pair_key(cid, other)) {
+                        syn_sum += pb;
+                        syn_hits += 1;
+                    }
+                }
+            }
+            if syn_hits > 0 {
+                // Damped sum so large decks don't drown out single-card quality
+                s += (syn_sum / (syn_hits as f64).sqrt()).clamp(-0.6, 0.8);
+            }
+        }
+        s
+    }
+}
+
+impl RunPolicy for BrokerMetaPolicy {
+    fn prepare(&mut self, rm: &mut RunManager) {
+        self.inner.prepare(rm);
+    }
+
+    fn choose(&mut self, rm: &RunManager, actions: &[RunAction]) -> Option<usize> {
+        let base_idx = self.inner.choose(rm, actions)?;
+        let phase = rm.phase();
+
+        // Record all cards currently in master_deck so durability cards that later break
+        // into BrokerCurse are still accurately tracked for ML & balance analytics.
+        if let Ok(mut map) = self.ever_owned_shared.lock() {
+            for c in &rm.run_state.master_deck {
+                let entry = map.entry(c.card_id).or_insert((false, false));
+                if c.upgraded {
+                    entry.1 = true;
+                } else {
+                    entry.0 = true;
+                }
+            }
+        }
+
+        if self.trace_enabled && self.trace_lines.len() < 60 {
+            if let Some(cs) = rm.combat.as_ref() {
+                let p_hp = cs.player.current_hp;
+                let p_e = cs.player.energy;
+                let debt = current_debt(cs);
+                let act = &actions[base_idx];
+                self.trace_lines.push(format!(
+                    "R{} HP={}/{} E={} Debt={} Hand={} -> {:?}",
+                    cs.round, p_hp, cs.player.max_hp, p_e, debt, cs.player.hand.len(), act
+                ));
+            }
+        }
+
+        // Card reward override with learned weights + optional exploration
+        if phase == Phase::CardReward {
+            let view = VisibleRunView::from_run_manager(rm);
+            let offers = &view.offers.card_rewards;
+            if !offers.is_empty() {
+                let deck_pairs: Vec<(CardId, bool)> = view.deck.iter().map(|d| (d.card_id, d.upgraded)).collect();
+                let chosen_idx = if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
+                    self.next_usize(actions.len())
+                } else if !self.weights.card_bonus.is_empty() || self.weights.skip_bias.abs() > 1e-6 {
+                    // Small tie-breaker anchor (+0.05) to HeuristicPolicy, letting learned card_score drive picks
+                    let mut best_a = base_idx;
+                    let mut best_val = f64::NEG_INFINITY;
+                    for (ai, act) in actions.iter().enumerate() {
+                        let base_anchor = if ai == base_idx { 0.05 } else { 0.0 };
+                        let val = match act {
+                            RunAction::PickCardReward { idx: Some(oi) } => {
+                                offers.get(*oi).map(|c| base_anchor + self.card_score(c.card_id, &deck_pairs, view.act_index)).unwrap_or(-9.0)
+                            }
+                            RunAction::PickCardReward { idx: None } => {
+                                let deck_pressure = ((deck_pairs.len() as f64 - 16.0).max(0.0))
+                                    * self.weights.deck_size_penalty;
+                                self.weights.skip_bias + deck_pressure
+                            }
+                            _ => base_anchor - 5.0,
+                        };
+                        if val > best_val {
+                            best_val = val;
+                            best_a = ai;
+                        }
+                    }
+                    best_a
+                } else {
+                    base_idx
+                };
+
+                let picked_oi = match actions[chosen_idx] {
+                    RunAction::PickCardReward { idx } => idx,
+                    _ => None,
+                };
+                for (oi, c) in offers.iter().enumerate() {
+                    self.offered_cards.push((c.card_id, picked_oi == Some(oi)));
+                }
+                return Some(chosen_idx);
+            }
+        }
+
+        // Campfire SmithCard override with learned upgrade weights + optional exploration
+        if phase == Phase::RestSite && matches!(actions.first(), Some(RunAction::SmithCard { .. })) {
+            if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
+                return Some(self.next_usize(actions.len()));
+            }
+            if !self.weights.upg_bonus.is_empty() {
+                let view = VisibleRunView::from_run_manager(rm);
+                let mut best_a = base_idx;
+                let mut best_val = f64::NEG_INFINITY;
+                for (ai, act) in actions.iter().enumerate() {
+                    if let RunAction::SmithCard { idx } = act {
+                        let base_anchor = if ai == base_idx { 0.35 } else { 0.0 };
+                        let cid = view.deck.get(*idx).map(|c| c.card_id);
+                        let bonus = cid.and_then(|id| self.weights.upg_bonus.get(&id).copied()).unwrap_or(0.0);
+                        let val = base_anchor + bonus;
+                        if val > best_val {
+                            best_val = val;
+                            best_a = ai;
+                        }
+                    }
+                }
+                return Some(best_a);
+            }
+        }
+
+        // Boss Relic selection override with learned relic_bonus
+        if phase == Phase::BossRelic {
+            let view = VisibleRunView::from_run_manager(rm);
+            let offers = &view.offers.boss_relics;
+            if !offers.is_empty() && !self.weights.relic_bonus.is_empty() {
+                if self.epsilon > 0.0 && self.next_f64() < self.epsilon {
+                    return Some(self.next_usize(actions.len()));
+                }
+                let mut best_a = base_idx;
+                let mut best_val = f64::NEG_INFINITY;
+                for (ai, act) in actions.iter().enumerate() {
+                    if let RunAction::PickBossRelic { idx } = act {
+                        let base_anchor = if ai == base_idx { 0.30 } else { 0.0 };
+                        let bonus = offers
+                            .get(*idx)
+                            .and_then(|rid| self.weights.relic_bonus.get(rid).copied())
+                            .unwrap_or(0.0);
+                        let val = base_anchor + bonus;
+                        if val > best_val {
+                            best_val = val;
+                            best_a = ai;
+                        }
+                    }
+                }
+                return Some(best_a);
+            }
+        }
+
+        // Shop override: smart BrokerCurse / starter removal + ML-scored card & relic buys
+        if phase == Phase::Shop && !self.weights.card_bonus.is_empty() {
+            let view = VisibleRunView::from_run_manager(rm);
+            if let Some(shop) = &view.offers.shop {
+                let deck_pairs: Vec<(CardId, bool)> =
+                    view.deck.iter().map(|d| (d.card_id, d.upgraded)).collect();
+                let curse_synergy_deck = deck_pairs.iter().any(|(id, _)| {
+                    matches!(
+                        *id,
+                        CardId::CurseBurst | CardId::ChainOfCurses | CardId::CurseReturn
+                    )
+                });
+                let mut best_a = base_idx;
+                let mut best_val = f64::NEG_INFINITY;
+                for (ai, act) in actions.iter().enumerate() {
+                    let base_anchor = if ai == base_idx { 0.25 } else { 0.0 };
+                    let val = match act {
+                        RunAction::ShopRemoveCard { deck_idx } => {
+                            if let Some((cid, upg)) = deck_pairs.get(*deck_idx) {
+                                let remove_val = if *cid == CardId::BrokerCurse && !curse_synergy_deck {
+                                    1.25
+                                } else if *cid == CardId::StrikeBroker && !*upg && deck_pairs.len() >= 13 {
+                                    0.82
+                                } else if *cid == CardId::DefendBroker && !*upg && deck_pairs.len() >= 15 {
+                                    0.68
+                                } else {
+                                    -0.50
+                                };
+                                base_anchor + remove_val - (shop.removal_cost as f64 / 450.0)
+                            } else {
+                                -9.0
+                            }
+                        }
+                        RunAction::ShopBuyCard { idx } => {
+                            if let Some(Some(offer)) = shop.cards.get(*idx) {
+                                let sc = self.card_score(offer.card.card_id, &deck_pairs, view.act_index);
+                                let deck_pressure = ((deck_pairs.len() as f64 - 16.0).max(0.0))
+                                    * (self.weights.deck_size_penalty * 1.4);
+                                base_anchor + sc - deck_pressure - (offer.price as f64 / 260.0)
+                            } else {
+                                -9.0
+                            }
+                        }
+                        RunAction::ShopBuyRelic { idx } => {
+                            if let Some(Some(offer)) = shop.relics.get(*idx) {
+                                let rb = self
+                                    .weights
+                                    .relic_bonus
+                                    .get(&offer.relic_id)
+                                    .copied()
+                                    .unwrap_or(0.0);
+                                base_anchor + 0.62 + rb - (offer.price as f64 / 480.0)
+                            } else {
+                                -9.0
+                            }
+                        }
+                        RunAction::ShopBuyPotion { .. } => base_anchor + 0.25,
+                        RunAction::LeaveShop => {
+                            if ai == base_idx { 0.58 } else { 0.52 }
+                        }
+                        _ => base_anchor,
+                    };
+                    if val > best_val {
+                        best_val = val;
+                        best_a = ai;
+                    }
+                }
+                return Some(best_a);
+            }
+        }
+
+        Some(base_idx)
+    }
+}
+
+fn run_single_broker(
+    seed: i32,
+    weights: &BrokerWeights,
+    epsilon: f64,
+    sims: u32,
+    boss_sims: u32,
+    trace: bool,
+) -> (RunTelemetry, Vec<String>) {
+    sts2_runai::rollout::ensure_content_installed();
+    let mut rm = new_arena_run_manager_in_mode(
+        seed,
+        CharacterId::Broker,
+        0,
+        Act1Choice::Roll,
+        GameVersion::default(),
+        GameMode::Standard,
+    );
+    let budget = CombatBudgetKind::EvalStrong.budget(Some(sims), Some(boss_sims)).unwrap();
+    let ever_owned_shared =
+        std::sync::Arc::new(std::sync::Mutex::new(HashMap::<CardId, (bool, bool)>::new()));
+    let meta = BrokerMetaPolicy::new(
+        weights.clone(),
+        epsilon,
+        seed,
+        trace,
+        std::sync::Arc::clone(&ever_owned_shared),
+    );
+    let mut pol = MctsCombatPolicy::new(meta, budget, seed);
+    let cfg = FullRunConfig {
+        max_steps: 4000,
+        livelock_stall_limit: 200,
+        invincible: false,
+        record_trace: false,
+    };
+    let report = drive_full_run(&mut rm, &mut pol, &cfg);
+    let view = VisibleRunView::from_run_manager(&rm);
+    let won = matches!(report.outcome, sts2_core::full_run::RunOutcome::Won);
+    let outcome_ok = matches!(
+        report.outcome,
+        sts2_core::full_run::RunOutcome::Won | sts2_core::full_run::RunOutcome::Lost
+    );
+    let final_deck: Vec<(CardId, bool)> = view.deck.iter().map(|c| (c.card_id, c.upgraded)).collect();
+    let mut ever_owned = ever_owned_shared
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    for &(cid, upg) in &final_deck {
+        let entry = ever_owned.entry(cid).or_insert((false, false));
+        if upg {
+            entry.1 = true;
+        } else {
+            entry.0 = true;
+        }
+    }
+    let (offered, trace_lines) = (Vec::new(), Vec::new());
+    let tel = RunTelemetry {
+        seed,
+        won,
+        act_index: view.act_index + 1,
+        floor: view.act_floor.max(0) as u32,
+        final_hp: view.hp,
+        final_relics: view.relics.len(),
+        final_relic_ids: view.relics.clone(),
+        final_deck,
+        ever_owned,
+        offered_cards: offered,
+        steps: report.steps,
+        outcome_ok,
+    };
+    (tel, trace_lines)
+}
+
+fn mode_diag() {
+    sts2_runai::rollout::ensure_content_installed();
+    println!("=== BROKER DIAGNOSTIC (8 seeds A0, sims=100/200) ===");
+    let w = BrokerWeights::default();
+    for seed in 1..=8 {
+        let (t, _) = run_single_broker(seed, &w, 0.0, 100, 200, false);
+        let curses = t.final_deck.iter().filter(|(id, _)| *id == CardId::BrokerCurse).count();
+        let upgs = t.final_deck.iter().filter(|(_, u)| *u).count();
+        println!(
+            "seed={seed:2} ok={} won={:5} Act={} Fl={:2} HP={:3} relics={:2} deck={:2} (upg={:2}, curse={:2}) steps={}",
+            t.outcome_ok, t.won, t.act_index, t.floor, t.final_hp, t.final_relics, t.final_deck.len(), upgs, curses, t.steps
+        );
+    }
+}
+
+fn bench_char(name: &str, ch: CharacterId, n: i32, sims: u32, boss_sims: u32) {
+    let t0 = Instant::now();
+    let cells: Vec<CellSpec> = (1..=n)
+        .map(|seed| CellSpec {
+            seed,
+            character: ch,
+            ascension: 0,
+            policy: PolicyKind::Heuristic,
+            combat: CombatBudgetKind::EvalStrong,
+            sims_override: Some(sims),
+            boss_sims_override: Some(boss_sims),
+            max_steps: 4000,
+            livelock_stall_limit: 200,
+            act1: Act1Choice::Roll,
+            game_version: GameVersion::default(),
+            game_mode: GameMode::Standard,
+            audit: false,
+            ablate: None,
+        })
+        .collect();
+    let results = run_panel(&cells, 0);
+    let rows: Vec<_> = results.into_iter().map(|(r, _)| r).collect();
+    let completed = rows.iter().filter(|r| r.outcome == "won" || r.outcome == "lost").count();
+    let wins = rows.iter().filter(|r| r.won).count();
+    // NOTE: act_index is 1-based (1=Act1, 2=Act2, 3=Act3)
+    let act1_pass = rows.iter().filter(|r| r.won || r.act_index >= 2).count();
+    let act2_pass = rows.iter().filter(|r| r.won || r.act_index >= 3).count();
+    let avg_relics = rows.iter().map(|r| r.final_relics as f64).sum::<f64>() / rows.len().max(1) as f64;
+    let avg_steps = rows.iter().map(|r| r.steps as f64).sum::<f64>() / rows.len().max(1) as f64;
+    println!(
+        "[{name:<9} A0 sims={sims}/{boss_sims}] n={n} ({:5.1}s) | ok={completed}/{n} | Act1={:5.1}% | Act2={:5.1}% | Win={:5.1}% | relics={avg_relics:.1} | steps={avg_steps:.0}",
+        t0.elapsed().as_secs_f64(),
+        100.0 * act1_pass as f64 / n as f64,
+        100.0 * act2_pass as f64 / n as f64,
+        100.0 * wins as f64 / n as f64,
+    );
+}
+
+fn mode_bench(n: i32, sims: u32) {
+    let boss_sims = sims * 2;
+    println!("=== FAIR HEAD-TO-HEAD BENCHMARK (identical seeds 1..={n}, A0, Heuristic+MCTS {sims}/{boss_sims}) ===");
+    bench_char("Ironclad", CharacterId::Ironclad, n, sims, boss_sims);
+    bench_char("Silent", CharacterId::Silent, n, sims, boss_sims);
+    bench_char("Defect", CharacterId::Defect, n, sims, boss_sims);
+    bench_char("Broker", CharacterId::Broker, n, sims, boss_sims);
+}
+
+fn eval_batch(seeds: &[i32], weights: &BrokerWeights, epsilon: f64, sims: u32, boss_sims: u32) -> Vec<RunTelemetry> {
+    seeds
+        .par_iter()
+        .map(|&s| run_single_broker(s, weights, epsilon, sims, boss_sims, false).0)
+        .collect()
+}
+
+fn summarize_runs(label: &str, runs: &[RunTelemetry], elapsed: f64) -> f64 {
+    let n = runs.len().max(1) as f64;
+    let ok = runs.iter().filter(|r| r.outcome_ok).count();
+    let act1 = runs.iter().filter(|r| r.won || r.act_index >= 2).count();
+    let act2 = runs.iter().filter(|r| r.won || r.act_index >= 3).count();
+    let wins = runs.iter().filter(|r| r.won).count();
+    let avg_score = runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum::<f64>() / n;
+    let avg_relics = runs.iter().map(|r| r.final_relics as f64).sum::<f64>() / n;
+    let avg_deck = runs.iter().map(|r| r.final_deck.len() as f64).sum::<f64>() / n;
+    println!(
+        "[{label:<26}] n={} ({elapsed:5.1}s) | ok={ok} | Act1={:5.1}% | Act2={:5.1}% | Win={:5.1}% | score={avg_score:5.2} | relics={avg_relics:.1} | deck={avg_deck:.1}",
+        runs.len(),
+        100.0 * act1 as f64 / n,
+        100.0 * act2 as f64 / n,
+        100.0 * wins as f64 / n,
+    );
+    let _ = std::io::stdout().flush();
+    avg_score
+}
+
+fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], lr: f64) {
+    let n = runs.len().max(1) as f64;
+    let base_score = runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum::<f64>() / n;
+    let mut sum_present: HashMap<CardId, (f64, usize)> = HashMap::new();
+    let mut sum_upg: HashMap<CardId, (f64, usize)> = HashMap::new();
+    let mut sum_base: HashMap<CardId, (f64, usize)> = HashMap::new();
+
+    for r in runs {
+        let sc = progress_score(r.won, r.act_index, r.floor);
+        let mut seen: HashSet<CardId> = HashSet::new();
+        let mut seen_upg: HashSet<CardId> = HashSet::new();
+        let mut seen_base: HashSet<CardId> = HashSet::new();
+        for (&cid, &(hb, hu)) in &r.ever_owned {
+            seen.insert(cid);
+            if hu {
+                seen_upg.insert(cid);
+            }
+            if hb {
+                seen_base.insert(cid);
+            }
+        }
+        for cid in seen {
+            let e = sum_present.entry(cid).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+        for cid in seen_upg {
+            let e = sum_upg.entry(cid).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+        for cid in seen_base {
+            let e = sum_base.entry(cid).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+    }
+
+    // Empirical-Bayes shrunk lift update (prior weight m = 8)
+    let m = 8.0;
+    let mut single_lift: HashMap<CardId, f64> = HashMap::new();
+    for &cid in BROKER_POOL_IDS {
+        if let Some(&(s, c)) = sum_present.get(&cid) {
+            let lift = (s - base_score * c as f64) / (c as f64 + m);
+            single_lift.insert(cid, lift);
+            let cur = weights.card_bonus.entry(cid).or_insert(0.0);
+            *cur = (*cur + lr * (lift / 12.0)).clamp(-1.5, 1.5);
+        }
+        if let (Some(&(su, cu)), Some(&(sb, cb))) = (sum_upg.get(&cid), sum_base.get(&cid)) {
+            if cu >= 3 && cb >= 3 {
+                let u_delta = (su / cu as f64) - (sb / cb as f64);
+                let shrink = (cu.min(cb) as f64) / (cu.min(cb) as f64 + 6.0);
+                let cur = weights.upg_bonus.entry(cid).or_insert(0.0);
+                *cur = (*cur + lr * shrink * (u_delta / 15.0)).clamp(-1.2, 1.2);
+            }
+        }
+    }
+
+    // Empirical-Bayes pair-synergy excess lift learning across Broker reward cards
+    let mut pair_stats: HashMap<(CardId, CardId), (f64, usize)> = HashMap::new();
+    for r in runs {
+        let sc = progress_score(r.won, r.act_index, r.floor);
+        let mut owned: Vec<CardId> = r
+            .ever_owned
+            .keys()
+            .copied()
+            .filter(|cid| BROKER_POOL_IDS.contains(cid))
+            .collect();
+        owned.sort();
+        owned.dedup();
+        for i in 0..owned.len() {
+            for j in (i + 1)..owned.len() {
+                let e = pair_stats.entry((owned[i], owned[j])).or_default();
+                e.0 += sc;
+                e.1 += 1;
+            }
+        }
+    }
+    let m_pair = 12.0;
+    for ((a, b), (sum_sc, cnt)) in pair_stats {
+        if cnt < 4 {
+            continue;
+        }
+        let expected = base_score
+            + single_lift.get(&a).copied().unwrap_or(0.0)
+            + single_lift.get(&b).copied().unwrap_or(0.0);
+        let excess = (sum_sc - expected * cnt as f64) / (cnt as f64 + m_pair);
+        let cur = weights.pair_bonus.entry((a, b)).or_insert(0.0);
+        *cur = (*cur + lr * 0.45 * (excess / 14.0)).clamp(-0.6, 0.6);
+    }
+
+    // Empirical-Bayes relic lift learning (Boss Relics & Shop Relics)
+    let mut relic_stats: HashMap<RelicId, (f64, usize)> = HashMap::new();
+    for r in runs {
+        let sc = progress_score(r.won, r.act_index, r.floor);
+        let mut seen: Vec<RelicId> = r.final_relic_ids.clone();
+        seen.sort();
+        seen.dedup();
+        for rid in seen {
+            let e = relic_stats.entry(rid).or_default();
+            e.0 += sc;
+            e.1 += 1;
+        }
+    }
+    let m_relic = 6.0;
+    for (rid, (sum_sc, cnt)) in relic_stats {
+        if cnt < 3 {
+            continue;
+        }
+        let lift = (sum_sc - base_score * cnt as f64) / (cnt as f64 + m_relic);
+        let cur = weights.relic_bonus.entry(rid).or_insert(0.0);
+        *cur = (*cur + lr * 0.55 * (lift / 14.0)).clamp(-0.8, 1.0);
+    }
+
+    // Dynamic skip_bias & deck_size_penalty learning (stage-controlled on Act 3 runs
+    // to eliminate survivorship bias from early Act 2 deaths having smaller decks).
+    let mut lean_sum = 0.0;
+    let mut lean_n = 0usize;
+    let mut bloat_sum = 0.0;
+    let mut bloat_n = 0usize;
+    for r in runs {
+        if r.act_index >= 3 {
+            let sc = progress_score(r.won, r.act_index, r.floor);
+            if r.final_deck.len() <= 27 {
+                lean_sum += sc;
+                lean_n += 1;
+            } else if r.final_deck.len() >= 31 {
+                bloat_sum += sc;
+                bloat_n += 1;
+            }
+        }
+    }
+    if lean_n >= 3 && bloat_n >= 3 {
+        let lean_avg = lean_sum / lean_n as f64;
+        let bloat_avg = bloat_sum / bloat_n as f64;
+        let delta = ((lean_avg - bloat_avg) / 20.0).clamp(-0.06, 0.08);
+        weights.deck_size_penalty = (weights.deck_size_penalty + lr * 0.20 * delta).clamp(0.030, 0.090);
+        weights.skip_bias = (weights.skip_bias + lr * 0.15 * delta).clamp(-0.08, 0.30);
+    }
+
+    weights.shady_synergy = (weights.shady_synergy + 0.04).clamp(0.0, 0.20);
+    weights.debt_synergy = (weights.debt_synergy + 0.03).clamp(0.0, 0.15);
+    weights.curse_synergy = (weights.curse_synergy + 0.03).clamp(0.0, 0.15);
+    weights.durability_synergy = (weights.durability_synergy + 0.03).clamp(0.0, 0.15);
+}
+
+fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bool) {
+    let boss_sims = sims * 2;
+    let test_seeds: Vec<i32> = (1001..=1064).collect();
+
+    println!("=== PHASE 3: BROKER FULL-GAME ML OPTIMIZATION & CARD BALANCE (sims={sims}/{boss_sims}) ===");
+    let mut weights = BrokerWeights::default();
+
+    // 1. Pre-training baseline on held-out test seeds
+    let t0 = Instant::now();
+    let pre_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
+    let pre_score = summarize_runs("Held-out Test (Pre-ML)", &pre_runs, t0.elapsed().as_secs_f64());
+
+    // 2. 5-epoch iterative policy learning + Stage-2 high-sim refinement epoch
+    weights.skip_bias = 0.04;
+    weights.deck_size_penalty = 0.045;
+    let weights_path_buf = std::env::var("BROKER_WEIGHTS_PATH")
+        .unwrap_or_else(|_| "broker_weights.tsv".to_string());
+    let weights_path = Path::new(&weights_path_buf);
+    if n_train == 0 {
+        if let Some(loaded) = BrokerWeights::load_from_file(weights_path) {
+            weights = loaded;
+            println!(
+                "  [Loaded saved weights from {} (cards={}, pairs={}, relics={}, skip={:.3}, deck_pen={:.3})]",
+                weights_path.display(),
+                weights.card_bonus.len(),
+                weights.pair_bonus.len(),
+                weights.relic_bonus.len(),
+                weights.skip_bias,
+                weights.deck_size_penalty,
+            );
+        }
+    } else {
+        for epoch in 1..=5 {
+            let eps = match epoch {
+                1 => 0.45,
+                2 => 0.30,
+                3 => 0.20,
+                4 => 0.12,
+                _ => 0.06,
+            };
+            let train_seeds: Vec<i32> = ((epoch - 1) * n_train + 1..=epoch * n_train).collect();
+            let te = Instant::now();
+            let tr = eval_batch(&train_seeds, &weights, eps, sims, boss_sims);
+            summarize_runs(&format!("Train Epoch {epoch} (eps={eps:.2})"), &tr, te.elapsed().as_secs_f64());
+            update_weights_from_runs(&mut weights, &tr, 0.65);
+        }
+        // Stage-2 high-sim refinement epoch so final weights align with MCTS tactical strength
+        let ref_n = (n_train / 2).clamp(32, 128);
+        let ref_sims = sims.max(60);
+        let ref_boss_sims = boss_sims.max(120);
+        let ref_seeds: Vec<i32> = (5 * n_train + 1..=5 * n_train + ref_n).collect();
+        let tr_ref_t = Instant::now();
+        let tr_ref = eval_batch(&ref_seeds, &weights, 0.05, ref_sims, ref_boss_sims);
+        summarize_runs(
+            &format!("Refine Epoch 6 ({ref_sims}/{ref_boss_sims})"),
+            &tr_ref,
+            tr_ref_t.elapsed().as_secs_f64(),
+        );
+        update_weights_from_runs(&mut weights, &tr_ref, 0.45);
+        if let Err(e) = weights.save_to_file(weights_path) {
+            eprintln!("  [WARN] failed to save {}: {e}", weights_path.display());
+        } else {
+            println!(
+                "  [Saved weights to {} (cards={}, pairs={}, relics={}, skip={:.3}, deck_pen={:.3})]",
+                weights_path.display(),
+                weights.card_bonus.len(),
+                weights.pair_bonus.len(),
+                weights.relic_bonus.len(),
+                weights.skip_bias,
+                weights.deck_size_penalty,
+            );
+        }
+    }
+
+    // 3. Post-training evaluation on same held-out test seeds (1001..=1064)
+    let t1 = Instant::now();
+    let post_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
+    let post_score = summarize_runs("Held-out Test (Post-ML)", &post_runs, t1.elapsed().as_secs_f64());
+    println!("  => Held-out ML lift: {:+.2} progress score", post_score - pre_score);
+
+    // 3b. Higher-budget MCTS (100/200) comparison on same held-out seeds (1001..=1064):
+    //     Post-ML Broker vs Vanilla Ironclad / Silent / Defect
+    println!("\n=== HELD-OUT HEAD-TO-HEAD (seeds 1001..=1064, n=64, A0, MCTS 100/200) ===");
+    let t_b = Instant::now();
+    let post_runs_100 = eval_batch(&test_seeds, &weights, 0.0, 100, 200);
+    summarize_runs("Broker (Post-ML 100/200)", &post_runs_100, t_b.elapsed().as_secs_f64());
+    if !skip_vanilla {
+        for (vname, vch) in [
+            ("Ironclad", CharacterId::Ironclad),
+            ("Silent", CharacterId::Silent),
+            ("Defect", CharacterId::Defect),
+            ("Regent", CharacterId::Regent),
+            ("Necrobinder", CharacterId::Necrobinder),
+        ] {
+            let tv = Instant::now();
+            let cells: Vec<CellSpec> = test_seeds.iter().map(|&seed| CellSpec {
+                seed,
+                character: vch,
+                ascension: 0,
+                policy: PolicyKind::Heuristic,
+                combat: CombatBudgetKind::EvalStrong,
+                sims_override: Some(100),
+                boss_sims_override: Some(200),
+                max_steps: 4000,
+                livelock_stall_limit: 200,
+                act1: Act1Choice::Roll,
+                game_version: GameVersion::default(),
+                game_mode: GameMode::Standard,
+                audit: false,
+                ablate: None,
+            }).collect();
+            let res = run_panel(&cells, 0);
+            let rows: Vec<_> = res.into_iter().map(|(r, _)| r).collect();
+            let ok = rows.iter().filter(|r| r.outcome == "won" || r.outcome == "lost").count();
+            let a1 = rows.iter().filter(|r| r.won || r.act_index >= 2).count();
+            let a2 = rows.iter().filter(|r| r.won || r.act_index >= 3).count();
+            let wn = rows.iter().filter(|r| r.won).count();
+            let avg_r = rows.iter().map(|r| r.final_relics as f64).sum::<f64>() / rows.len().max(1) as f64;
+            println!(
+                "[{:<26}] n={} ({:5.1}s) | ok={ok} | Act1={:5.1}% | Act2={:5.1}% | Win={:5.1}% | relics={avg_r:.1}",
+                format!("{vname} (Vanilla 100/200)"),
+                rows.len(),
+                tv.elapsed().as_secs_f64(),
+                100.0 * a1 as f64 / rows.len().max(1) as f64,
+                100.0 * a2 as f64 / rows.len().max(1) as f64,
+                100.0 * wn as f64 / rows.len().max(1) as f64,
+            );
+        }
+    }
+
+    // 4. Large card-balance dataset with learned policy + exploration for full 80-card coverage.
+    //    If `n_eval < 0`, treat `-n_eval` as `target_min_n` and run 4096-run chunks until EVERY
+    //    one of the 80 reward cards has been acquired at least `target_min_n` times.
+    let t2 = Instant::now();
+    let eval_runs: Vec<RunTelemetry> = if n_eval < 0 {
+        let target_min_n = (-n_eval) as usize;
+        let eval_sims = sims.min(8).max(1);
+        let eval_boss_sims = eval_sims * 2;
+        let chunk_size: i32 = 4096;
+        let mut all_runs: Vec<RunTelemetry> = Vec::new();
+        let mut counts: HashMap<CardId, usize> = BROKER_POOL_IDS.iter().map(|&c| (c, 0usize)).collect();
+        let mut next_seed: i32 = 2001;
+        let mut chunk_idx = 0usize;
+        loop {
+            chunk_idx += 1;
+            let tc = Instant::now();
+            let seeds: Vec<i32> = (next_seed..next_seed + chunk_size).collect();
+            next_seed += chunk_size;
+            let batch = eval_batch(&seeds, &weights, eval_eps, eval_sims, eval_boss_sims);
+            for r in &batch {
+                for &cid in r.ever_owned.keys() {
+                    if let Some(c) = counts.get_mut(&cid) {
+                        *c += 1;
+                    }
+                }
+            }
+            all_runs.extend(batch);
+            let (&worst_cid, &min_n) = counts.iter().min_by_key(|&(_, v)| *v).unwrap();
+            let max_n = *counts.values().max().unwrap_or(&0);
+            println!(
+                "[Cover Chunk #{chunk_idx:2}] total_runs={} ({:5.1}s, cum {:5.1}s) | min_n={min_n:4}/{target_min_n} ({worst_cid:?}) max_n={max_n}",
+                all_runs.len(),
+                tc.elapsed().as_secs_f64(),
+                t2.elapsed().as_secs_f64(),
+            );
+            let _ = std::io::stdout().flush();
+            if min_n >= target_min_n || all_runs.len() >= 120_000 {
+                break;
+            }
+        }
+        all_runs
+    } else {
+        let seed_offset: i32 = std::env::var("BROKER_SEED_OFFSET")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        let eval_seeds: Vec<i32> = (2001 + seed_offset..=2000 + seed_offset + n_eval).collect();
+        eval_batch(&eval_seeds, &weights, eval_eps, sims, boss_sims)
+    };
+    summarize_runs(&format!("Balance Dataset (eps={eval_eps:.2})"), &eval_runs, t2.elapsed().as_secs_f64());
+
+    // Compute card stats, synergy pairs, and pre-UG vs post-UG stats
+    let n_all = eval_runs.len().max(1) as f64;
+    let base_score = eval_runs.iter().map(|r| progress_score(r.won, r.act_index, r.floor)).sum::<f64>() / n_all;
+    let base_act1 = eval_runs.iter().filter(|r| r.won || r.act_index >= 2).count() as f64 / n_all;
+    let base_act2 = eval_runs.iter().filter(|r| r.won || r.act_index >= 3).count() as f64 / n_all;
+    let base_win = eval_runs.iter().filter(|r| r.won).count() as f64 / n_all;
+
+    #[derive(Default)]
+    struct CardAgg {
+        n: usize,
+        act1: usize,
+        act2: usize,
+        win: usize,
+        score_sum: f64,
+        base_n: usize,
+        base_score_sum: f64,
+        upg_n: usize,
+        upg_score_sum: f64,
+    }
+    let mut agg: BTreeMap<CardId, CardAgg> = BTreeMap::new();
+    let mut pair_agg: HashMap<(CardId, CardId), (usize, f64)> = HashMap::new();
+    let reward_set: HashSet<CardId> = BROKER_POOL_IDS.iter().copied().collect();
+
+    for r in &eval_runs {
+        let sc = progress_score(r.won, r.act_index, r.floor);
+        let a1 = usize::from(r.won || r.act_index >= 2);
+        let a2 = usize::from(r.won || r.act_index >= 3);
+        let wn = usize::from(r.won);
+
+        let mut present: HashMap<CardId, (bool, bool)> = HashMap::new(); // (has_base, has_upg)
+        for (&cid, &(hb, hu)) in &r.ever_owned {
+            if !reward_set.contains(&cid) {
+                continue;
+            }
+            let e = present.entry(cid).or_default();
+            e.0 |= hb;
+            e.1 |= hu;
+        }
+        let mut keys: Vec<CardId> = present.keys().copied().collect();
+        keys.sort();
+        for &cid in &keys {
+            let (hb, hu) = present[&cid];
+            let a = agg.entry(cid).or_default();
+            a.n += 1;
+            a.act1 += a1;
+            a.act2 += a2;
+            a.win += wn;
+            a.score_sum += sc;
+            if hu {
+                a.upg_n += 1;
+                a.upg_score_sum += sc;
+            } else if hb {
+                a.base_n += 1;
+                a.base_score_sum += sc;
+            }
+        }
+        for i in 0..keys.len() {
+            for j in (i + 1)..keys.len() {
+                let p = pair_agg.entry((keys[i], keys[j])).or_default();
+                p.0 += 1;
+                p.1 += sc;
+            }
+        }
+    }
+
+    // Rank cards by Empirical-Bayes shrunk score lift
+    let mut card_rows: Vec<(CardId, usize, f64, f64, f64, f64, f64)> = Vec::new();
+    let mut single_lift: HashMap<CardId, f64> = HashMap::new();
+    for &cid in BROKER_POOL_IDS {
+        let a = agg.get(&cid);
+        let n = a.map(|x| x.n).unwrap_or(0);
+        let mean_sc = a.filter(|x| x.n > 0).map(|x| x.score_sum / x.n as f64).unwrap_or(base_score);
+        let lift = (mean_sc - base_score) * (n as f64 / (n as f64 + 8.0));
+        let act1_r = a.filter(|x| x.n > 0).map(|x| x.act1 as f64 / x.n as f64).unwrap_or(base_act1);
+        let act2_r = a.filter(|x| x.n > 0).map(|x| x.act2 as f64 / x.n as f64).unwrap_or(base_act2);
+        let win_r = a.filter(|x| x.n > 0).map(|x| x.win as f64 / x.n as f64).unwrap_or(base_win);
+        single_lift.insert(cid, lift);
+        card_rows.push((cid, n, lift, mean_sc - base_score, act1_r, act2_r, win_r));
+    }
+    card_rows.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap());
+
+    println!("\n--- TOP 10 STRONGEST CARDS (shrunk progress lift) ---");
+    for (cid, n, lift, raw, a1, a2, wn) in card_rows.iter().take(10) {
+        println!("  {:<22} n={:3} shrunk_lift={:+6.2} raw={:+6.2} Act1={:5.1}% Act2={:5.1}% Win={:5.1}%",
+            format!("{cid:?}"), n, lift, raw, a1*100.0, a2*100.0, wn*100.0);
+    }
+    println!("\n--- BOTTOM 10 WEAKEST CARDS (shrunk progress lift) ---");
+    for (cid, n, lift, raw, a1, a2, wn) in card_rows.iter().rev().take(10) {
+        println!("  {:<22} n={:3} shrunk_lift={:+6.2} raw={:+6.2} Act1={:5.1}% Act2={:5.1}% Win={:5.1}%",
+            format!("{cid:?}"), n, lift, raw, a1*100.0, a2*100.0, wn*100.0);
+    }
+
+    // Synergy pairs
+    let mut syn_rows: Vec<(CardId, CardId, usize, f64)> = Vec::new();
+    for ((a, b), (cnt, sc_sum)) in &pair_agg {
+        if *cnt >= 8 {
+            let pair_lift = (sc_sum / *cnt as f64) - base_score;
+            let expected = single_lift.get(a).copied().unwrap_or(0.0) + single_lift.get(b).copied().unwrap_or(0.0);
+            let excess = (pair_lift - expected) * (*cnt as f64 / (*cnt as f64 + 8.0));
+            syn_rows.push((*a, *b, *cnt, excess));
+        }
+    }
+    syn_rows.sort_by(|a, b| b.3.partial_cmp(&a.3).unwrap());
+    println!("\n--- TOP 8 SYNERGY PAIRS (excess lift above sum of singles) ---");
+    for (a, b, cnt, ex) in syn_rows.iter().take(8) {
+        println!("  {:<20} x {:<20} n={:3} excess={:+6.2}", format!("{a:?}"), format!("{b:?}"), cnt, ex);
+    }
+
+    // Pre-UG vs Post-UG value
+    let mut upg_rows: Vec<(CardId, usize, usize, f64, f64)> = Vec::new();
+    for &cid in BROKER_POOL_IDS {
+        if let Some(a) = agg.get(&cid) {
+            if a.upg_n >= 4 && a.base_n >= 4 {
+                let u_mean = a.upg_score_sum / a.upg_n as f64;
+                let b_mean = a.base_score_sum / a.base_n as f64;
+                let raw = u_mean - b_mean;
+                let shrunk = raw * (a.upg_n.min(a.base_n) as f64 / (a.upg_n.min(a.base_n) as f64 + 6.0));
+                upg_rows.push((cid, a.base_n, a.upg_n, shrunk, raw));
+            }
+        }
+    }
+    upg_rows.sort_by(|a, b| b.3.partial_cmp(&a.3).unwrap());
+    println!("\n--- TOP 8 UPGRADE VALUE (Post-UG vs Pre-UG progress delta) ---");
+    for (cid, bn, un, shrunk, raw) in upg_rows.iter().take(8) {
+        println!("  {:<22} base_n={:3} upg_n={:3} shrunk_ug_delta={:+6.2} raw={:+6.2}", format!("{cid:?}"), bn, un, shrunk, raw);
+    }
+
+    // Write CSV outputs (override via BROKER_OUT_DIR on Linux / GitHub Actions runners)
+    let out_dir_str = std::env::var("BROKER_OUT_DIR").unwrap_or_else(|_| {
+        r"C:\Users\cue\codex_private_project\StS2-miko-mod\broker-sim\out\spire_mentor_balance"
+            .to_string()
+    });
+    let out_dir = Path::new(&out_dir_str);
+    let _ = fs::create_dir_all(out_dir);
+    if let Ok(mut f) = fs::File::create(out_dir.join("card_balance.csv")) {
+        let _ = writeln!(f, "card_id,n,shrunk_lift,raw_lift,act1_pct,act2_pct,win_pct,base_n,upg_n,upg_delta");
+        for (cid, n, lift, raw, a1, a2, wn) in &card_rows {
+            let (bn, un, ud) = agg.get(cid).map(|a| {
+                let d = if a.upg_n > 0 && a.base_n > 0 {
+                    (a.upg_score_sum / a.upg_n as f64) - (a.base_score_sum / a.base_n as f64)
+                } else { 0.0 };
+                (a.base_n, a.upg_n, d)
+            }).unwrap_or((0, 0, 0.0));
+            let _ = writeln!(f, "{cid:?},{n},{lift:.3},{raw:.3},{:.2},{:.2},{:.2},{bn},{un},{ud:.3}", a1*100.0, a2*100.0, wn*100.0);
+        }
+    }
+    if let Ok(mut f) = fs::File::create(out_dir.join("synergy_pairs.csv")) {
+        let _ = writeln!(f, "card_a,card_b,co_count,excess_lift");
+        for (a, b, cnt, ex) in syn_rows.iter().take(50) {
+            let _ = writeln!(f, "{a:?},{b:?},{cnt},{ex:.3}");
+        }
+    }
+    println!("\n--- DURABILITY CARDS (acquisition-time tracked) ---");
+    let mut dur_rows: Vec<_> = card_rows
+        .iter()
+        .filter(|(cid, ..)| sts2_core::broker::max_durability(*cid) > 0)
+        .collect();
+    dur_rows.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap());
+    for (cid, n, sl, _raw, a1, a2, wn) in dur_rows {
+        let final_n = eval_runs
+            .iter()
+            .filter(|r| r.final_deck.iter().any(|(c, _)| c == cid))
+            .count();
+        let max_d = sts2_core::broker::max_durability(*cid);
+        println!(
+            "  {:<22} dur={max_d} ever_n={n:3} final_n={final_n:3} | Act1={:5.1}% Act2={:5.1}% Win={:5.1}% | lift={sl:+6.2}",
+            format!("{cid:?}"), a1 * 100.0, a2 * 100.0, wn * 100.0
+        );
+    }
+
+    println!("\nSaved CSV reports to {}", out_dir.display());
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let mode = args.get(1).map(|s| s.as_str()).unwrap_or("diag");
+    match mode {
+        "diag" => mode_diag(),
+        "bench" => {
+            let n: i32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(32);
+            let sims: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100);
+            mode_bench(n, sims);
+        }
+        "ml" => {
+            let n_train: i32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(128);
+            let n_eval: i32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(384);
+            let sims: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(50);
+            let eval_eps: f64 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(0.20);
+            let skip_vanilla = args.get(6).is_some_and(|s| s == "skip_vanilla");
+            mode_ml(n_train, n_eval, sims, eval_eps, skip_vanilla);
+        }
+        other => eprintln!("unknown mode '{other}' (expected diag | bench | ml)"),
+    }
+}

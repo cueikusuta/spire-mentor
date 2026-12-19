@@ -66,6 +66,8 @@ pub mod card_mechanics;
 // iter_relic_listeners through the per-hook match table.
 /// v0.113.0 The Fool: arrows, Impaled, Aim latch, melody tracking.
 pub mod fool;
+/// Broker Mod: Debt (ツケ) and Durability (耐久) mechanics.
+pub mod broker;
 pub mod hooks;
 
 // Phase 0 (bead sts2-rs-ose): parity-trace serialization. Output shape
@@ -1379,7 +1381,7 @@ impl FromIterator<Power> for PowerStore {
 /// Number of `u64` words backing a [`RelicKindSet`]: 320 bits over the 297
 /// [`RelicKind`] variants today. The const assert below fails the build the
 /// day a variant pushes past the capacity.
-const RELIC_KIND_WORDS: usize = 5;
+const RELIC_KIND_WORDS: usize = 6;
 const _: () = assert!(RelicKind::ALL.len() <= RELIC_KIND_WORDS * 64);
 
 /// Plain (non-atomic) bitset over [`RelicKind`] discriminants. `RelicKind` is
@@ -2157,6 +2159,9 @@ pub struct PlayerCombatState {
     /// earlier builds and Fool-free combats are unchanged.
     pub fool: Option<Box<crate::fool::FoolState>>,
 
+    /// Broker Mod per-combat flags (`LetterOfCredit`, `AntiqueTrunk`, `DoubleContract`, `VipElixir`).
+    pub broker: crate::broker::BrokerCombatState,
+
     /// Per-combat count of cards materialised into the player's hand via
     /// the "generated card" path ([`crate::card_effects::spawn_card_into_hand`]
     /// — colorless-modifier generation, `CollisionCourse` Debris,
@@ -2261,6 +2266,7 @@ impl Clone for PlayerCombatState {
             powered_hits_at_card_play_start,
             vigor_latch_card,
             fool,
+            broker,
             generated_cards_this_combat,
         } = self;
         Self {
@@ -2302,6 +2308,7 @@ impl Clone for PlayerCombatState {
             powered_hits_at_card_play_start: *powered_hits_at_card_play_start,
             vigor_latch_card: *vigor_latch_card,
             fool: fool.clone(),
+            broker: *broker,
             generated_cards_this_combat: *generated_cards_this_combat,
         }
     }
@@ -3001,6 +3008,20 @@ pub enum PostChoiceEffect {
     /// hand transform) for the same frozen-vocabulary reason; its resolver
     /// reads this instead of minting MinionSacrifices. GH #1609.
     TransformToRandom,
+    /// Broker `Imitation`: exhaust the chosen hand card and add `copies` clones
+    /// of it to hand, each granted `KeywordOverride::EXHAUST`. Rides
+    /// [`ChoiceKind::CloneChosenCardNextTurn`] so the frozen choice-kind
+    /// vocabulary stays unchanged.
+    BrokerImitationClone(u8),
+    /// Broker `CashIn`: exhaust the chosen hand card and gain Energy equal to
+    /// its cost (or current Energy if X-cost). Rides
+    /// [`ChoiceKind::ExhaustFromHand`].
+    BrokerCashInEnergy,
+    /// Broker `MasterRepair` (名匠の修理): increase the chosen durability card's
+    /// remaining durability by `amount` instead of upgrading it. Rides
+    /// [`ChoiceKind::UpgradeInHand`] so MCTS freely chooses whether to save an
+    /// imminent-break card or let it break into `BrokerCurse`.
+    BrokerRepairCard(i32),
 }
 
 /// A potion's `Hook.AfterPotionUsed` dispatch deferred because the potion's
@@ -11067,6 +11088,7 @@ impl CombatState {
         // Hand` without a `CombatEnergyCosts` roll (act23 Ironclad:4092).
         if !auto_played {
             crate::enchantment_hooks::dispatch_on_card_drawn(self, uid, from_hand_draw);
+            crate::broker::on_card_drawn(self, uid);
         }
     }
 
@@ -13618,6 +13640,16 @@ fn resolve_add_generated_choice(
 /// `play_card` and will flush to discard once this returns). Mirrors C#
 /// `Armaments.OnPlay` → `CardCmd.Upgrade(cardModel)`. Bead `sts2-rs-8ukqd`.
 fn resolve_upgrade_in_hand(state: &mut CombatState, pc: &PendingChoice, selection: &[u8]) {
+    if let Some(PostChoiceEffect::BrokerRepairCard(rep)) = pc.post_effect {
+        let Some(uid) = selected_card_uid(pc, selection) else {
+            return;
+        };
+        if let Some(c) = state.cards.iter_mut().find(|c| c.uid == uid) {
+            let cur = c.combat_var(crate::cards::VarKey::BrokerDurability);
+            c.set_combat_var(crate::cards::VarKey::BrokerDurability, cur + rep);
+        }
+        return;
+    }
     let Some(uid) = selected_card_uid(pc, selection) else {
         return;
     };
@@ -14179,9 +14211,30 @@ fn resolve_clone_chosen_card_next_turn(
     let Some(uid) = selected_card_uid(pc, selection) else {
         return;
     };
-    // Dual Wield's pick (GH #1609): its clones go straight into the hand.
+    // Dual Wield / Broker Replica: clones go straight into the hand.
     if let Some(PostChoiceEffect::CloneIntoHand(copies)) = pc.post_effect {
         state.clone_into_hand(uid, copies);
+        return;
+    }
+    // Broker Imitation: exhaust the chosen hand card, then add `copies` clones
+    // with EXHAUST into hand (matching C# RareCards.cs Imitation).
+    if let Some(PostChoiceEffect::BrokerImitationClone(copies)) = pc.post_effect {
+        let Some(idx) = (uid.0.get() as usize).checked_sub(1) else {
+            return;
+        };
+        let Some(base_clone) = state.cards.get(idx).map(crate::cards::Card::create_clone) else {
+            return;
+        };
+        let _ = crate::card_effects::exhaust_card_uid(state, uid);
+        for _ in 0..copies {
+            let mut copy = base_clone.create_clone();
+            let base_kw = copy
+                .keyword_override
+                .unwrap_or_else(|| crate::card_effects::registry_keyword_override(copy.card_id));
+            copy.keyword_override = Some(base_kw.with(crate::cards::KeywordOverride::EXHAUST));
+            let new_uid = crate::card_effects::spawn_card_into_hand(state, copy);
+            state.inherit_clone_flags(uid, new_uid);
+        }
         return;
     }
     // C# `Nightmare.cs:44`: Apply trails the select and precedes SetSelectedCard.
@@ -14451,6 +14504,20 @@ fn resolve_exhaust_from_hand(state: &mut CombatState, pc: &PendingChoice, select
                 .and_then(|o| o.card_uid)
         })
         .collect();
+    let cash_in_gain: i32 = if pc.post_effect == Some(PostChoiceEffect::BrokerCashInEnergy) {
+        uids.iter()
+            .filter_map(|&u| state.cards.get((u.0.get() as usize).checked_sub(1)?))
+            .map(|c| {
+                if c.base_cost() < 0 {
+                    state.player.energy.max(0)
+                } else {
+                    c.local_cost().max(0)
+                }
+            })
+            .sum()
+    } else {
+        0
+    };
     let tail = match pc.post_effect {
         None => Some(DrawThen::ExhaustSelected),
         Some(PostChoiceEffect::GainStrength(n)) => u8::try_from(n)
@@ -14459,7 +14526,7 @@ fn resolve_exhaust_from_hand(state: &mut CombatState, pc: &PendingChoice, select
         Some(PostChoiceEffect::ApplyPlayerPower(PowerKind::EnergyNextTurn, n)) => u8::try_from(n)
             .ok()
             .map(DrawThen::ExhaustSelectedThenEnergyNextTurn),
-        // Burning Pact's draw defers itself (`PostChoiceEffect::DrawCards`).
+        // Burning Pact's draw and Broker CashIn resolve synchronously after exhaust.
         Some(_) => None,
     };
     match tail {
@@ -14473,6 +14540,9 @@ fn resolve_exhaust_from_hand(state: &mut CombatState, pc: &PendingChoice, select
                 let _ = crate::card_effects::exhaust_card_uid(state, uid);
             }
         }
+    }
+    if pc.post_effect == Some(PostChoiceEffect::BrokerCashInEnergy) && cash_in_gain > 0 {
+        state.player.energy = state.player.energy.saturating_add(cash_in_gain);
     }
     apply_post_choice_effect(state, pc.post_effect);
 }
@@ -14837,57 +14907,64 @@ fn resolve_make_free_in_hand(state: &mut CombatState, pc: &PendingChoice, select
 }
 
 fn resolve_putback_choice(state: &mut CombatState, pc: &PendingChoice, selection: &[u8]) {
-    let Some(opt) = selected_option(pc, selection) else {
-        return;
-    };
-    let Some(uid) = opt.card_uid else {
-        return;
-    };
-    let source = opt.source_pile.unwrap_or(crate::cards::PileKind::Discard);
-    let removed = match source {
-        crate::cards::PileKind::Discard => {
-            if let Some(pos) = state.player.discard.iter().position(|u| *u == uid) {
-                state.player.discard.remove(pos);
-                true
-            } else {
-                false
-            }
+    let mut seen_uids: Vec<CardUid> = Vec::with_capacity(selection.len());
+    for &sel_idx in selection {
+        let Some(opt) = pc.options.get(sel_idx as usize) else {
+            continue;
+        };
+        let Some(uid) = opt.card_uid else {
+            continue;
+        };
+        if seen_uids.contains(&uid) {
+            continue;
         }
-        crate::cards::PileKind::Draw => {
-            if let Some(pos) = state.player.draw.iter().position(|u| *u == uid) {
-                state.player.draw.remove(pos);
-                true
-            } else {
-                false
+        seen_uids.push(uid);
+        let source = opt.source_pile.unwrap_or(crate::cards::PileKind::Discard);
+        let removed = match source {
+            crate::cards::PileKind::Discard => {
+                if let Some(pos) = state.player.discard.iter().position(|u| *u == uid) {
+                    state.player.discard.remove(pos);
+                    true
+                } else {
+                    false
+                }
             }
-        }
-        crate::cards::PileKind::Hand => {
-            if let Some(pos) = state.player.hand.iter().position(|u| *u == uid) {
-                state.player.hand.remove(pos);
-                true
-            } else {
-                false
+            crate::cards::PileKind::Draw => {
+                if let Some(pos) = state.player.draw.iter().position(|u| *u == uid) {
+                    state.player.draw.remove(pos);
+                    true
+                } else {
+                    false
+                }
             }
-        }
-        crate::cards::PileKind::Exhaust => {
-            if let Some(pos) = state.player.exhaust.iter().position(|u| *u == uid) {
-                state.player.exhaust.remove(pos);
-                true
-            } else {
-                false
+            crate::cards::PileKind::Hand => {
+                if let Some(pos) = state.player.hand.iter().position(|u| *u == uid) {
+                    state.player.hand.remove(pos);
+                    true
+                } else {
+                    false
+                }
             }
+            crate::cards::PileKind::Exhaust => {
+                if let Some(pos) = state.player.exhaust.iter().position(|u| *u == uid) {
+                    state.player.exhaust.remove(pos);
+                    true
+                } else {
+                    false
+                }
+            }
+            crate::cards::PileKind::Play => false,
+        };
+        if removed {
+            state.player.draw.insert(0, uid);
+            // Bead `sts2-rs-o6xw`: Headbutt-style resolvers know the
+            // exact destination position. Pin the inserted card so that
+            // MCTS PIMC determinization re-shuffles preserve the
+            // top-of-draw guarantee. A subsequent Headbutt push pins
+            // the new card at `Top(0)` and demotes the prior pin to
+            // `Top(1)` (handled by `pin_top`'s push-to-front).
+            crate::cards::pin_top(&mut state.player, uid);
         }
-        crate::cards::PileKind::Play => false,
-    };
-    if removed {
-        state.player.draw.insert(0, uid);
-        // Bead `sts2-rs-o6xw`: Headbutt-style resolvers know the
-        // exact destination position. Pin the inserted card so that
-        // MCTS PIMC determinization re-shuffles preserve the
-        // top-of-draw guarantee. A subsequent Headbutt push pins
-        // the new card at `Top(0)` and demotes the prior pin to
-        // `Top(1)` (handled by `pin_top`'s push-to-front).
-        crate::cards::pin_top(&mut state.player, uid);
     }
 }
 
@@ -16923,6 +17000,114 @@ pub fn evaluate_in_progress_raw(state: &CombatState) -> f32 {
         + buff_meh_score
         + buff_dislike_score
         + wasted_block_score
+        + broker_combat_eval_normalized(state) * IN_PROGRESS_DIVISOR
+}
+
+/// Broker-specific normalized in-progress combat evaluation bonus/penalty
+/// (in `tanh`-input space). Strictly returns `0.0` for all non-Broker characters
+/// so vanilla leaf evaluations remain 100% byte-identical.
+#[must_use]
+pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
+    if state.player.character != Some(crate::potions::CharacterId::Broker) {
+        return 0.0;
+    }
+    let (enemy_cur, enemy_max, _) = nonminion_enemy_hp_totals(state);
+    let enemy_hp_ratio = if enemy_max > 0 {
+        enemy_cur as f32 / enemy_max as f32
+    } else {
+        0.0
+    };
+    let combat_remaining = enemy_hp_ratio.clamp(0.15, 1.0);
+
+    let mut score: f32 = 0.0;
+
+    // 1. Debt management: penalize high debt/limit ratio unless UnlimitedTab is active;
+    // mitigate when CompoundInterest / MarginTrading / DoubleContract leverage debt.
+    let debt = crate::broker::current_debt(state).max(0) as f32;
+    let limit = crate::broker::debt_limit(state).max(1) as f32;
+    let unlimited = crate::broker::player_power_amount(state, PowerKind::UnlimitedTab) > 0;
+    if !unlimited && debt > 0.0 {
+        let ratio = (debt / limit).min(1.5);
+        let debt_synergy = crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0
+            || crate::broker::player_power_amount(state, PowerKind::MarginTrading) > 0
+            || crate::broker::player_power_amount(state, PowerKind::DoubleContract) > 0;
+        let coeff = if debt_synergy { 0.04 } else { 0.085 };
+        score -= coeff * ratio * ratio * combat_remaining;
+    }
+
+    // 2. Broker engine & scaling powers (encourage MCTS to establish key Broker
+    // setup powers early when enemies still have significant HP).
+    let high_engines = [
+        PowerKind::CompoundInterest,
+        PowerKind::Connoisseur,
+        PowerKind::FireSale,
+        PowerKind::MoneyLaundering,
+        PowerKind::HiddenLedger,
+        PowerKind::DoubleDown,
+        PowerKind::VipTreatment,
+        PowerKind::CurseBurst,
+        PowerKind::Tsukumogami,
+        PowerKind::GrandMerchant,
+        PowerKind::SupplyRoute,
+        PowerKind::Backyard,
+        PowerKind::BlackCard,
+        PowerKind::UnlimitedTab,
+    ];
+    let med_engines = [
+        PowerKind::MarginTrading,
+        PowerKind::DoubleContract,
+        PowerKind::SilkVeil,
+        PowerKind::RoughHandling,
+        PowerKind::SpecialOrder,
+        PowerKind::ReturnStock,
+        PowerKind::BreakageInsurance,
+        PowerKind::ChainOfCurses,
+        PowerKind::OnARoll,
+        PowerKind::HaggleDown,
+        PowerKind::BargainBlitz,
+        PowerKind::FreeDebt,
+    ];
+    let mut engine_bonus: f32 = 0.0;
+    for pk in high_engines {
+        let amt = crate::broker::player_power_amount(state, pk);
+        if amt > 0 {
+            engine_bonus += 0.055 + 0.015 * ((amt - 1).min(3) as f32);
+        }
+    }
+    for pk in med_engines {
+        let amt = crate::broker::player_power_amount(state, pk);
+        if amt > 0 {
+            engine_bonus += 0.032 + 0.008 * ((amt - 1).min(3) as f32);
+        }
+    }
+    score += engine_bonus.min(0.28) * combat_remaining;
+
+    // 3. BrokerCurse / durability preservation awareness.
+    let curse_burst = crate::broker::player_power_amount(state, PowerKind::CurseBurst) > 0;
+    let chain_curses = crate::broker::player_power_amount(state, PowerKind::ChainOfCurses) > 0;
+    let mut curse_count: i32 = 0;
+    for &uid in state
+        .player
+        .hand
+        .iter()
+        .chain(state.player.draw.iter())
+        .chain(state.player.discard.iter())
+    {
+        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+            if c.card_id == crate::cards::CardId::BrokerCurse {
+                curse_count += 1;
+            }
+        }
+    }
+    if curse_count > 0 {
+        if curse_burst || chain_curses {
+            score += 0.012 * (curse_count.min(4) as f32) * combat_remaining;
+        } else {
+            score -= 0.016 * (curse_count.min(6) as f32) * combat_remaining;
+        }
+    }
+
+    score.clamp(-0.25, 0.30)
 }
 
 /// MCTS reward from the **player's** perspective.
@@ -17445,9 +17630,8 @@ pub(crate) fn push_card_play_actions_with(
             // gate, so Rust lists attacks as playable that C# correctly rejects
             // on energy. `effective_card_cost` folds in FREE_THIS_TURN + the
             // modify_card_cost walk, matching the energy actually spent on play.
-            if state.player.energy
-                < hooks::effective_hand_card_cost(state, card, card_uid, &cost_env)
-            {
+            let eff_cost = hooks::effective_hand_card_cost(state, card, card_uid, &cost_env);
+            if !crate::broker::can_pay_card_energy(state, eff_cost) {
                 continue;
             }
             // Bead `sts2-rs-starcost`: star-cost gate. C#

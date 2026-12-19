@@ -41,6 +41,8 @@ pub enum CharacterId {
     /// Fool-specific path is gated on `GameVersion >= V0_113_0`; earlier
     /// builds never construct this variant.
     Fool,
+    /// Broker Mod (`StS2-miko-mod/Broker`).
+    Broker,
 }
 
 /// Potion rarity bucket. Mirrors
@@ -169,6 +171,13 @@ pub enum PotionKind {
     /// v0.113.0 Fool Rare (`Potions/CrystallineEuphoria.cs`): 3 Joy, then
     /// fill the hand with Sadness.
     CrystallineEuphoria,
+    // ── Broker Mod character potions (`BrokerPotions.cs`, not in `ALL`) ────
+    /// Broker Common: add 2 random Shady Goods to hand (-1 cost this turn).
+    JunkPotion,
+    /// Broker Uncommon: add 1 BrokerCurse to hand, then exhaust all Curses in hand.
+    TaintedAsh,
+    /// Broker Rare: gain 2 VipElixir (next 2 cards this turn cost 0 and don't exhaust/break).
+    BankruptcyBrew,
 }
 
 impl PotionKind {
@@ -245,6 +254,9 @@ impl PotionKind {
             PotionKind::PrecisionPotion => "PRECISION_POTION",
             PotionKind::BottledSong => "BOTTLED_SONG",
             PotionKind::CrystallineEuphoria => "CRYSTALLINE_EUPHORIA",
+            PotionKind::JunkPotion => "JUNK_POTION",
+            PotionKind::TaintedAsh => "TAINTED_ASH",
+            PotionKind::BankruptcyBrew => "BANKRUPTCY_BREW",
         }
     }
 
@@ -281,6 +293,10 @@ impl PotionKind {
             PotionKind::PrecisionPotion
             | PotionKind::BottledSong
             | PotionKind::CrystallineEuphoria => Some(CharacterId::Fool),
+            // Broker Mod (`BrokerPotions.cs`)
+            PotionKind::JunkPotion
+            | PotionKind::TaintedAsh
+            | PotionKind::BankruptcyBrew => Some(CharacterId::Broker),
             _ => None,
         }
     }
@@ -421,6 +437,13 @@ impl PotionKind {
         PotionKind::PrecisionPotion,
         PotionKind::BottledSong,
         PotionKind::CrystallineEuphoria,
+    ];
+
+    /// Broker Mod character-locked potions (`BrokerPotions.cs`).
+    pub const BROKER_ONLY: [PotionKind; 3] = [
+        PotionKind::JunkPotion,
+        PotionKind::TaintedAsh,
+        PotionKind::BankruptcyBrew,
     ];
 }
 

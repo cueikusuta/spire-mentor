@@ -63,6 +63,7 @@ pub mod regent;
 // v0.113.0 The Fool.
 //   installer: fool::install_pool
 pub mod fool;
+pub mod broker;
 
 // Generated POD spec modules — bead sts2-rs-pmf (P6-1b).
 // Compiled to catch CardSpec-shape regressions; not re-exported.
@@ -84,3 +85,4 @@ pub mod pool_order;
 
 /// The Fool's card pool seam (v0.113.0); see the module doc.
 pub mod fool_pool;
+pub mod broker_pool;

@@ -57,6 +57,7 @@ pub fn starter_deck_for(character: CharacterId) -> Vec<CardSpec> {
         CharacterId::Defect => defect::defect_starter_deck(),
         // The Fool (v0.113.0): `Fool.StartingDeck`.
         CharacterId::Fool => crate::cards::fool_pool::starter_deck(),
+        CharacterId::Broker => crate::cards::broker_pool::starter_deck(),
     }
 }
 

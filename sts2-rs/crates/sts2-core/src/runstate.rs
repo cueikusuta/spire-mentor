@@ -4157,6 +4157,9 @@ impl RunState {
             self.current_hp - before
         };
         let _ = crate::run_effects::dispatch_after_rest_site_heal(self, healed);
+        if self.relics.contains(&crate::relics::RelicId::RepairKit) {
+            crate::broker::on_rest_site_heal(&mut self.master_deck);
+        }
         // C# `HealRestSiteOption.ExecuteRestSiteHeal` (`HealRestSiteOption.cs:102-109`)
         // then builds the reward list via `Hook.ModifyRestSiteHealRewards` and
         // offers it (`RewardsCmd.OfferCustom`); the headless oracle auto-collects.

@@ -749,6 +749,68 @@ pub enum PowerKind {
     /// owner stays in the fight and keeps the power. Appended after Dread's
     /// so their indices hold.
     WuppysLoyalty,
+    /// Broker Mod Debt (`BrokerDebtPower`): repaid 1 Energy per stack at start of turn.
+    BrokerDebt,
+    /// Broker Mod power (`FreeDebtPower`).
+    FreeDebt,
+    /// Broker Mod power (`SupplyRoutePower`).
+    SupplyRoute,
+    /// Broker Mod power (`BreakageInsurancePower`).
+    BreakageInsurance,
+    /// Broker Mod power (`RoughHandlingPower`).
+    RoughHandling,
+    /// Broker Mod power (`DoubleDownPower`).
+    DoubleDown,
+    /// Broker Mod power (`SilkVeilPower`).
+    SilkVeil,
+    /// Broker Mod power (`ConnoisseurPower`).
+    Connoisseur,
+    /// Broker Mod power (`CompoundInterestPower`).
+    CompoundInterest,
+    /// Broker Mod power (`ChainOfCursesPower`).
+    ChainOfCurses,
+    /// Broker Mod power (`ReturnStockPower`).
+    ReturnStock,
+    /// Broker Mod power (`HaggleDownPower`).
+    HaggleDown,
+    /// Broker Mod power (`HiddenLedgerPower`).
+    HiddenLedger,
+    /// Broker Mod power (`BackyardPower`).
+    Backyard,
+    /// Broker Mod power (`UnlimitedTabPower`).
+    UnlimitedTab,
+    /// Broker Mod power (`DoubleContractPower`).
+    DoubleContract,
+    /// Broker Mod power (`CurseBurstPower`).
+    CurseBurst,
+    /// Broker Mod power (`GrandMerchantPower`).
+    GrandMerchant,
+    /// Broker Mod power (`BlackCardPower`).
+    BlackCard,
+    /// Broker Mod power (`LuckyMalletPower`).
+    LuckyMallet,
+    /// Broker Mod power (`ForbiddenTomePower`).
+    ForbiddenTome,
+    /// Broker Mod power (`KaleidoscopeFreePower`).
+    KaleidoscopeFree,
+    /// Broker Mod power (`FireSalePower`).
+    FireSale,
+    /// Broker Mod power (`MarginTradingPower`).
+    MarginTrading,
+    /// Broker Mod power (`SpecialOrderPower`).
+    SpecialOrder,
+    /// Broker Mod power (`TsukumogamiPower`).
+    Tsukumogami,
+    /// Broker Mod power (`MoneyLaunderingPower`).
+    MoneyLaundering,
+    /// Broker Mod power (`BargainBlitzPower`).
+    BargainBlitz,
+    /// Broker Mod power (`OnARollPower`).
+    OnARoll,
+    /// Broker Mod power (`VipTreatmentPower`).
+    VipTreatment,
+    /// Broker Mod power (`VipElixirPower`).
+    VipElixir,
 }
 
 impl PowerKind {
@@ -1078,6 +1140,37 @@ impl PowerKind {
             Self::LagavulinMatriarchDominion => "LAGAVULIN_MATRIARCH_DOMINION",
             Self::YouAreMine => "YOU_ARE_MINE",
             Self::WuppysLoyalty => "WUPPYS_LOYALTY",
+            Self::BrokerDebt => "BROKER_DEBT",
+            Self::FreeDebt => "FREE_DEBT",
+            Self::SupplyRoute => "SUPPLY_ROUTE",
+            Self::BreakageInsurance => "BREAKAGE_INSURANCE",
+            Self::RoughHandling => "ROUGH_HANDLING",
+            Self::DoubleDown => "DOUBLE_DOWN",
+            Self::SilkVeil => "SILK_VEIL",
+            Self::Connoisseur => "CONNOISSEUR",
+            Self::CompoundInterest => "COMPOUND_INTEREST",
+            Self::ChainOfCurses => "CHAIN_OF_CURSES",
+            Self::ReturnStock => "RETURN_STOCK",
+            Self::HaggleDown => "HAGGLE_DOWN",
+            Self::HiddenLedger => "HIDDEN_LEDGER",
+            Self::Backyard => "BACKYARD",
+            Self::UnlimitedTab => "UNLIMITED_TAB",
+            Self::DoubleContract => "DOUBLE_CONTRACT",
+            Self::CurseBurst => "CURSE_BURST",
+            Self::GrandMerchant => "GRAND_MERCHANT",
+            Self::BlackCard => "BLACK_CARD",
+            Self::LuckyMallet => "LUCKY_MALLET",
+            Self::ForbiddenTome => "FORBIDDEN_TOME",
+            Self::KaleidoscopeFree => "KALEIDOSCOPE_FREE",
+            Self::FireSale => "FIRE_SALE",
+            Self::MarginTrading => "MARGIN_TRADING",
+            Self::SpecialOrder => "SPECIAL_ORDER",
+            Self::Tsukumogami => "TSUKUMOGAMI",
+            Self::MoneyLaundering => "MONEY_LAUNDERING",
+            Self::BargainBlitz => "BARGAIN_BLITZ",
+            Self::OnARoll => "ON_A_ROLL",
+            Self::VipTreatment => "VIP_TREATMENT",
+            Self::VipElixir => "VIP_ELIXIR",
         }
     }
 
@@ -1358,6 +1451,38 @@ impl PowerKind {
             Self::DevourLifePower,
             Self::Tainted,
             Self::WitheringPresence,
+            // Broker Mod (Phase 1)
+            Self::BrokerDebt,
+            Self::FreeDebt,
+            Self::SupplyRoute,
+            Self::BreakageInsurance,
+            Self::RoughHandling,
+            Self::DoubleDown,
+            Self::SilkVeil,
+            Self::Connoisseur,
+            Self::CompoundInterest,
+            Self::ChainOfCurses,
+            Self::ReturnStock,
+            Self::HaggleDown,
+            Self::HiddenLedger,
+            Self::Backyard,
+            Self::UnlimitedTab,
+            Self::DoubleContract,
+            Self::CurseBurst,
+            Self::GrandMerchant,
+            Self::BlackCard,
+            Self::LuckyMallet,
+            Self::ForbiddenTome,
+            Self::KaleidoscopeFree,
+            Self::FireSale,
+            Self::MarginTrading,
+            Self::SpecialOrder,
+            Self::Tsukumogami,
+            Self::MoneyLaundering,
+            Self::BargainBlitz,
+            Self::OnARoll,
+            Self::VipTreatment,
+            Self::VipElixir,
         ]
     }
 

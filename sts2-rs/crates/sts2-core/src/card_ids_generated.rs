@@ -1498,6 +1498,241 @@ pub enum CardId {
     /// arrow shot. Takes RapidShot's `FoolCardPool` slot (the save migration
     /// `SerializableRunV21ToV22` renames `CARD.RAPID_SHOT` to it).
     TwinShot,
+    // ── Broker Mod Phase 1 starter & curse cards ─────────────────────────
+    /// Broker Basic Attack (`BrokerStrike`), cost 1: 6(9) damage.
+    StrikeBroker,
+    /// Broker Basic Skill (`BrokerDefend`), cost 1: 5(8) block.
+    DefendBroker,
+    /// Broker Basic Attack (`JunkDagger`), cost 1: 12(16) damage, 2(3) Vulnerable, Durability 5.
+    JunkDagger,
+    /// Broker Basic Skill (`TatteredShield`), cost 1: 13(16) block, Durability 3.
+    TatteredShield,
+    /// Broker Curse (`BrokerCurse` / 不浄在庫): Unplayable; when exhausted gain 1(2) Energy.
+    BrokerCurse,
+    /// Broker Mod (Common Attack, cost 1).
+    KeepStrike,
+    /// Broker Mod (Common Attack, cost 2).
+    SawBlade,
+    /// Broker Mod (Common Attack, cost 1).
+    SwingBell,
+    /// Broker Mod (Common Attack, cost 0).
+    GlassKnife,
+    /// Broker Mod (Common Attack, cost 2).
+    MassSeizure,
+    /// Broker Mod (Common Skill, cost 0).
+    StockSort,
+    /// Broker Mod (Common Skill, cost 2).
+    Restock,
+    /// Broker Mod (Common Attack, cost 1).
+    Shakedown,
+    /// Broker Mod (Common Skill, cost 0).
+    CashOut,
+    /// Broker Mod (Common Skill, cost 1).
+    BlackDeal,
+    /// Broker Mod (Common Attack, cost 2).
+    LoanStrike,
+    /// Broker Mod (Common Skill, cost 2).
+    Installment,
+    /// Broker Mod (Uncommon Skill, cost 2).
+    HushMoney,
+    /// Broker Mod (Common Attack, cost 0).
+    QuickRush,
+    /// Broker Mod (Common Attack, cost 1).
+    StopLoss,
+    /// Broker Mod (Common Skill, cost 1).
+    WardOff,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    Stocktaking,
+    /// Broker Mod (Common Attack, cost 1).
+    PolishUp,
+    /// Broker Mod (Uncommon Attack, cost 3).
+    TripleLoan,
+    /// Broker Mod (Common Skill, cost 1).
+    Layaway,
+    /// Broker Mod (Uncommon Power, cost 1).
+    SupplyRoute,
+    /// Broker Mod (Uncommon Power, cost 1).
+    BreakageInsurance,
+    /// Broker Mod (Uncommon Power, cost 1).
+    RoughHandling,
+    /// Broker Mod (Uncommon Attack, cost 1).
+    RustyFlurry,
+    /// Broker Mod (Uncommon Attack, cost 1).
+    Patchwork,
+    /// Broker Mod (Rare Skill, cost 1).
+    DoubleDown,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    SilkVeil,
+    /// Broker Mod (Uncommon Attack, cost 2).
+    MasterBlade,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    TrickBox,
+    /// Broker Mod (Uncommon Skill, cost 0).
+    BargainBlitz,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    Replica,
+    /// Broker Mod (Uncommon Attack, cost 1).
+    ClearanceSale,
+    /// Broker Mod (Uncommon Skill, cost 2).
+    Sorting,
+    /// Broker Mod (Common Skill, cost 1).
+    Safety,
+    /// Broker Mod (Uncommon Power, cost 1).
+    Connoisseur,
+    /// Broker Mod (Uncommon Attack, cost 0).
+    BulkPurchase,
+    /// Broker Mod (Uncommon Skill, cost 0).
+    ExtraTab,
+    /// Broker Mod (Uncommon Power, cost 1).
+    CompoundInterest,
+    /// Broker Mod (Uncommon Attack, cost 4).
+    WriteOff,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    Futures,
+    /// Broker Mod (Common Attack, cost 1).
+    GuardSlash,
+    /// Broker Mod (Uncommon Skill, cost 3).
+    Deposit,
+    /// Broker Mod (Uncommon Power, cost 1).
+    ChainOfCurses,
+    /// Broker Mod (Uncommon Power, cost 1).
+    ReturnStock,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    PawnRedemption,
+    /// Broker Mod (Uncommon Power, cost 0).
+    HaggleDown,
+    /// Broker Mod (Uncommon Power, cost 1).
+    HiddenLedger,
+    /// Broker Mod (Uncommon Attack, cost 0).
+    CurseReturn,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    MasterRepair,
+    /// Broker Mod (Uncommon Skill, cost 1).
+    CashIn,
+    /// Broker Mod (Uncommon Attack, cost 2).
+    Overflow,
+    /// Broker Mod (Uncommon Attack, cost 1).
+    MassCollection,
+    /// Broker Mod (Uncommon Attack, cost 1).
+    RipOff,
+    /// Broker Mod (Common Skill, cost 1).
+    EarlyRepayment,
+    /// Broker Mod (Uncommon Attack, cost 3).
+    JointLiability,
+    /// Broker Mod (Rare Attack, cost 1).
+    JunkStorm,
+    /// Broker Mod (Rare Skill, cost 1).
+    ClosedToday,
+    /// Broker Mod (Rare Power, cost 2).
+    OnARoll,
+    /// Broker Mod (Rare Power, cost 2).
+    Backyard,
+    /// Broker Mod (Rare Attack, cost 3).
+    AllIn,
+    /// Broker Mod (Rare Skill, cost 1).
+    UnlimitedTab,
+    /// Broker Mod (Rare Power, cost 1).
+    DoubleContract,
+    /// Broker Mod (Rare Skill, cost 0).
+    PreOpen,
+    /// Broker Mod (Rare Attack, cost 0).
+    NightFlight,
+    /// Broker Mod (Rare Skill, cost 1).
+    MoneyLaundering,
+    /// Broker Mod (Rare Skill, cost 1).
+    FlipOver,
+    /// Broker Mod (Rare Power, cost 1).
+    CurseBurst,
+    /// Broker Mod (Rare Skill, cost 1).
+    Extravaganza,
+    /// Broker Mod (Rare Skill, cost 1).
+    Imitation,
+    /// Broker Mod (Rare Power, cost 3).
+    GrandMerchant,
+    /// Broker Mod (Rare Attack, cost 3).
+    LastShot,
+    /// Broker Mod (Rare Attack, cost 0).
+    ScatterShot,
+    /// Broker Mod (Rare Attack, cost 2).
+    NightParade,
+    /// Broker Mod (Rare Skill, cost 1).
+    ReturnToSender,
+    /// Broker Mod (Rare Skill, cost 0).
+    CashAdvance,
+    /// Broker Mod (Rare Power, cost 1).
+    FireSale,
+    /// Broker Mod (Uncommon Power, cost 1).
+    MarginTrading,
+    /// Broker Mod (Rare Power, cost 1).
+    SpecialOrder,
+    /// Broker Mod (Rare Power, cost 1).
+    Tsukumogami,
+    /// Broker Mod (Rare Power, cost 3).
+    VipTreatment,
+    /// Broker Mod (Ancient Power, cost 2).
+    BlackCard,
+    /// Broker Mod (Ancient Attack, cost 1).
+    Masterpiece,
+    /// Broker Mod (Token Skill, cost 0).
+    PocketWatch,
+    /// Broker Mod (Token Skill, cost 0).
+    BloodDagger,
+    /// Broker Mod (Token Skill, cost 0).
+    MirrorShield,
+    /// Broker Mod (Token Skill, cost 0).
+    HeavyWeight,
+    /// Broker Mod (Token Skill, cost 0).
+    PolishingCloth,
+    /// Broker Mod (Token Skill, cost 0).
+    Bookmark,
+    /// Broker Mod (Token Attack, cost 0).
+    ThrowingKnife,
+    /// Broker Mod (Token Skill, cost 0).
+    Amulet,
+    /// Broker Mod (Token Skill, cost 0).
+    PriceTag,
+    /// Broker Mod (Token Skill, cost 0).
+    Receipt,
+    /// Broker Mod (Token Attack, cost 0).
+    Firecracker,
+    /// Broker Mod (Token Skill, cost 1).
+    IncenseWood,
+    /// Broker Mod (Token Attack, cost 1).
+    BalanceScale,
+    /// Broker Mod (Token Skill, cost 1).
+    Hourglass,
+    /// Broker Mod (Token Attack, cost 1).
+    TripleNeedles,
+    /// Broker Mod (Token Attack, cost 1).
+    Chime,
+    /// Broker Mod (Token Skill, cost 1).
+    BrassShield,
+    /// Broker Mod (Token Skill, cost 1).
+    ForgedDeed,
+    /// Broker Mod (Token Attack, cost 2).
+    SkullUrn,
+    /// Broker Mod (Token Skill, cost 2).
+    TreasureChest,
+    /// Broker Mod (Token Power, cost 2).
+    LostCrown,
+    /// Broker Mod (Token Skill, cost 2).
+    GuardianStatue,
+    /// Broker Mod (Token Attack, cost 2).
+    PowderKeg,
+    /// Broker Mod (Token Attack, cost 2).
+    HeavyHammer,
+    /// Broker Mod (Token Skill, cost 2).
+    ScapegoatDoll,
+    /// Broker Mod (Token Power, cost 2).
+    LuckyMallet,
+    /// Broker Mod (Token Attack, cost 3).
+    Guillotine,
+    /// Broker Mod (Token Attack, cost 3).
+    ChainBomb,
+    /// Broker Mod (Token Skill, cost 3).
+    ForbiddenTome,
+    /// Broker Mod (Token Skill, cost 4).
+    Kaleidoscope,
 }
 
 impl CardId {
@@ -2227,6 +2462,123 @@ impl CardId {
             Self::Amnesia => "AMNESIA",
             Self::Optimism => "OPTIMISM",
             Self::TwinShot => "TWIN_SHOT",
+            Self::StrikeBroker => "STRIKE_BROKER",
+            Self::DefendBroker => "DEFEND_BROKER",
+            Self::JunkDagger => "JUNK_DAGGER",
+            Self::TatteredShield => "TATTERED_SHIELD",
+            Self::BrokerCurse => "BROKER_CURSE",
+            Self::KeepStrike => "KEEP_STRIKE",
+            Self::SawBlade => "SAW_BLADE",
+            Self::SwingBell => "SWING_BELL",
+            Self::GlassKnife => "GLASS_KNIFE",
+            Self::MassSeizure => "MASS_SEIZURE",
+            Self::StockSort => "STOCK_SORT",
+            Self::Restock => "RESTOCK",
+            Self::Shakedown => "SHAKEDOWN",
+            Self::CashOut => "CASH_OUT",
+            Self::BlackDeal => "BLACK_DEAL",
+            Self::LoanStrike => "LOAN_STRIKE",
+            Self::Installment => "INSTALLMENT",
+            Self::HushMoney => "HUSH_MONEY",
+            Self::QuickRush => "QUICK_RUSH",
+            Self::StopLoss => "STOP_LOSS",
+            Self::WardOff => "WARD_OFF",
+            Self::Stocktaking => "STOCKTAKING",
+            Self::PolishUp => "POLISH_UP",
+            Self::TripleLoan => "TRIPLE_LOAN",
+            Self::Layaway => "LAYAWAY",
+            Self::SupplyRoute => "SUPPLY_ROUTE",
+            Self::BreakageInsurance => "BREAKAGE_INSURANCE",
+            Self::RoughHandling => "ROUGH_HANDLING",
+            Self::RustyFlurry => "RUSTY_FLURRY",
+            Self::Patchwork => "PATCHWORK",
+            Self::DoubleDown => "DOUBLE_DOWN",
+            Self::SilkVeil => "SILK_VEIL",
+            Self::MasterBlade => "MASTER_BLADE",
+            Self::TrickBox => "TRICK_BOX",
+            Self::BargainBlitz => "BARGAIN_BLITZ",
+            Self::Replica => "REPLICA",
+            Self::ClearanceSale => "CLEARANCE_SALE",
+            Self::Sorting => "SORTING",
+            Self::Safety => "SAFETY",
+            Self::Connoisseur => "CONNOISSEUR",
+            Self::BulkPurchase => "BULK_PURCHASE",
+            Self::ExtraTab => "EXTRA_TAB",
+            Self::CompoundInterest => "COMPOUND_INTEREST",
+            Self::WriteOff => "WRITE_OFF",
+            Self::Futures => "FUTURES",
+            Self::GuardSlash => "GUARD_SLASH",
+            Self::Deposit => "DEPOSIT",
+            Self::ChainOfCurses => "CHAIN_OF_CURSES",
+            Self::ReturnStock => "RETURN_STOCK",
+            Self::PawnRedemption => "PAWN_REDEMPTION",
+            Self::HaggleDown => "HAGGLE_DOWN",
+            Self::HiddenLedger => "HIDDEN_LEDGER",
+            Self::CurseReturn => "CURSE_RETURN",
+            Self::MasterRepair => "MASTER_REPAIR",
+            Self::CashIn => "CASH_IN",
+            Self::Overflow => "OVERFLOW",
+            Self::MassCollection => "MASS_COLLECTION",
+            Self::RipOff => "RIP_OFF",
+            Self::EarlyRepayment => "EARLY_REPAYMENT",
+            Self::JointLiability => "JOINT_LIABILITY",
+            Self::JunkStorm => "JUNK_STORM",
+            Self::ClosedToday => "CLOSED_TODAY",
+            Self::OnARoll => "ON_A_ROLL",
+            Self::Backyard => "BACKYARD",
+            Self::AllIn => "ALL_IN",
+            Self::UnlimitedTab => "UNLIMITED_TAB",
+            Self::DoubleContract => "DOUBLE_CONTRACT",
+            Self::PreOpen => "PRE_OPEN",
+            Self::NightFlight => "NIGHT_FLIGHT",
+            Self::MoneyLaundering => "MONEY_LAUNDERING",
+            Self::FlipOver => "FLIP_OVER",
+            Self::CurseBurst => "CURSE_BURST",
+            Self::Extravaganza => "EXTRAVAGANZA",
+            Self::Imitation => "IMITATION",
+            Self::GrandMerchant => "GRAND_MERCHANT",
+            Self::LastShot => "LAST_SHOT",
+            Self::ScatterShot => "SCATTER_SHOT",
+            Self::NightParade => "NIGHT_PARADE",
+            Self::ReturnToSender => "RETURN_TO_SENDER",
+            Self::CashAdvance => "CASH_ADVANCE",
+            Self::FireSale => "FIRE_SALE",
+            Self::MarginTrading => "MARGIN_TRADING",
+            Self::SpecialOrder => "SPECIAL_ORDER",
+            Self::Tsukumogami => "TSUKUMOGAMI",
+            Self::VipTreatment => "VIP_TREATMENT",
+            Self::BlackCard => "BLACK_CARD",
+            Self::Masterpiece => "MASTERPIECE",
+            Self::PocketWatch => "POCKET_WATCH",
+            Self::BloodDagger => "BLOOD_DAGGER",
+            Self::MirrorShield => "MIRROR_SHIELD",
+            Self::HeavyWeight => "HEAVY_WEIGHT",
+            Self::PolishingCloth => "POLISHING_CLOTH",
+            Self::Bookmark => "BOOKMARK",
+            Self::ThrowingKnife => "THROWING_KNIFE",
+            Self::Amulet => "AMULET",
+            Self::PriceTag => "PRICE_TAG",
+            Self::Receipt => "RECEIPT",
+            Self::Firecracker => "FIRECRACKER",
+            Self::IncenseWood => "INCENSE_WOOD",
+            Self::BalanceScale => "BALANCE_SCALE",
+            Self::Hourglass => "HOURGLASS",
+            Self::TripleNeedles => "TRIPLE_NEEDLES",
+            Self::Chime => "CHIME",
+            Self::BrassShield => "BRASS_SHIELD",
+            Self::ForgedDeed => "FORGED_DEED",
+            Self::SkullUrn => "SKULL_URN",
+            Self::TreasureChest => "TREASURE_CHEST",
+            Self::LostCrown => "LOST_CROWN",
+            Self::GuardianStatue => "GUARDIAN_STATUE",
+            Self::PowderKeg => "POWDER_KEG",
+            Self::HeavyHammer => "HEAVY_HAMMER",
+            Self::ScapegoatDoll => "SCAPEGOAT_DOLL",
+            Self::LuckyMallet => "LUCKY_MALLET",
+            Self::Guillotine => "GUILLOTINE",
+            Self::ChainBomb => "CHAIN_BOMB",
+            Self::ForbiddenTome => "FORBIDDEN_TOME",
+            Self::Kaleidoscope => "KALEIDOSCOPE",
         }
     }
 
@@ -2814,6 +3166,124 @@ impl CardId {
             Self::SpoilsMap,
             Self::Wither,
             Self::Generic,
+            // Broker Mod (Phase 1)
+            Self::StrikeBroker,
+            Self::DefendBroker,
+            Self::JunkDagger,
+            Self::TatteredShield,
+            Self::BrokerCurse,
+            Self::KeepStrike,
+            Self::SawBlade,
+            Self::SwingBell,
+            Self::GlassKnife,
+            Self::MassSeizure,
+            Self::StockSort,
+            Self::Restock,
+            Self::Shakedown,
+            Self::CashOut,
+            Self::BlackDeal,
+            Self::LoanStrike,
+            Self::Installment,
+            Self::HushMoney,
+            Self::QuickRush,
+            Self::StopLoss,
+            Self::WardOff,
+            Self::Stocktaking,
+            Self::PolishUp,
+            Self::TripleLoan,
+            Self::Layaway,
+            Self::SupplyRoute,
+            Self::BreakageInsurance,
+            Self::RoughHandling,
+            Self::RustyFlurry,
+            Self::Patchwork,
+            Self::DoubleDown,
+            Self::SilkVeil,
+            Self::MasterBlade,
+            Self::TrickBox,
+            Self::BargainBlitz,
+            Self::Replica,
+            Self::ClearanceSale,
+            Self::Sorting,
+            Self::Safety,
+            Self::Connoisseur,
+            Self::BulkPurchase,
+            Self::ExtraTab,
+            Self::CompoundInterest,
+            Self::WriteOff,
+            Self::Futures,
+            Self::GuardSlash,
+            Self::Deposit,
+            Self::ChainOfCurses,
+            Self::ReturnStock,
+            Self::PawnRedemption,
+            Self::HaggleDown,
+            Self::HiddenLedger,
+            Self::CurseReturn,
+            Self::MasterRepair,
+            Self::CashIn,
+            Self::Overflow,
+            Self::MassCollection,
+            Self::RipOff,
+            Self::EarlyRepayment,
+            Self::JointLiability,
+            Self::JunkStorm,
+            Self::ClosedToday,
+            Self::OnARoll,
+            Self::Backyard,
+            Self::AllIn,
+            Self::UnlimitedTab,
+            Self::DoubleContract,
+            Self::PreOpen,
+            Self::NightFlight,
+            Self::MoneyLaundering,
+            Self::FlipOver,
+            Self::CurseBurst,
+            Self::Extravaganza,
+            Self::Imitation,
+            Self::GrandMerchant,
+            Self::LastShot,
+            Self::ScatterShot,
+            Self::NightParade,
+            Self::ReturnToSender,
+            Self::CashAdvance,
+            Self::FireSale,
+            Self::MarginTrading,
+            Self::SpecialOrder,
+            Self::Tsukumogami,
+            Self::VipTreatment,
+            Self::BlackCard,
+            Self::Masterpiece,
+            Self::PocketWatch,
+            Self::BloodDagger,
+            Self::MirrorShield,
+            Self::HeavyWeight,
+            Self::PolishingCloth,
+            Self::Bookmark,
+            Self::ThrowingKnife,
+            Self::Amulet,
+            Self::PriceTag,
+            Self::Receipt,
+            Self::Firecracker,
+            Self::IncenseWood,
+            Self::BalanceScale,
+            Self::Hourglass,
+            Self::TripleNeedles,
+            Self::Chime,
+            Self::BrassShield,
+            Self::ForgedDeed,
+            Self::SkullUrn,
+            Self::TreasureChest,
+            Self::LostCrown,
+            Self::GuardianStatue,
+            Self::PowderKeg,
+            Self::HeavyHammer,
+            Self::ScapegoatDoll,
+            Self::LuckyMallet,
+            Self::Guillotine,
+            Self::ChainBomb,
+            Self::ForbiddenTome,
+            Self::Kaleidoscope,
         ]
     }
 

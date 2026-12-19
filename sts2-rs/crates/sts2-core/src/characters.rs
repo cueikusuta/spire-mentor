@@ -94,6 +94,13 @@ pub const fn character_starter(character: CharacterId) -> CharacterStarter {
             starter_relic: RelicId::SongBow,
             heal_after_combat: 0,
         },
+        // Broker Mod (`Broker.cs`): StartingHp => 75, StartingGold => 99, StartingRelics => DuVuDoll.
+        CharacterId::Broker => CharacterStarter {
+            hp: 75,
+            gold: 99,
+            starter_relic: RelicId::DuVuDoll,
+            heal_after_combat: 0,
+        },
     }
 }
 

@@ -740,7 +740,8 @@ pub fn evaluate_in_progress_wide(state: &CombatState) -> f32 {
     // surplus `(w − 1) · W_hp · hp_ratio`, so the deployed default
     // (`w = 1`) stays byte-identical to the pure dot product.
     let hp_term = features[0] * EVAL_FEATURE_WEIGHTS_WIDE[0] * (crate::hp_weight() - 1.0);
-    ((dot + potion_term + hp_term) / WIDE_IN_PROGRESS_DIVISOR).tanh()
+    let broker_term = crate::broker_combat_eval_normalized(state);
+    ((dot + potion_term + hp_term + broker_term) / WIDE_IN_PROGRESS_DIVISOR).tanh()
 }
 
 #[must_use]

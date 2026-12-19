@@ -315,6 +315,8 @@ pub enum VarKey {
     /// packed. Kept on the card, not in `CombatState`, which sits at clippy's
     /// large-stack-array limit. Appended so no existing discriminant moves.
     AfterCardDrawnWalk = 44,
+    /// Broker Mod per-card durability remaining (`-1` = broken this combat).
+    BrokerDurability = 45,
 }
 
 // Bead sts2-rs-k2y (P6-8): persistent card enchantments (`Card::enchantments`).
@@ -808,6 +810,13 @@ impl KeywordOverride {
     #[must_use]
     pub const fn with(self, other: Self) -> Self {
         Self(self.0 | other.0)
+    }
+
+    /// Remove `other` flags from `self`. `const`-friendly.
+    #[inline]
+    #[must_use]
+    pub const fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
     }
 }
 

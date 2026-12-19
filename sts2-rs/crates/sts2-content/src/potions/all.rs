@@ -283,6 +283,33 @@ pub const fn spec_for(kind: PotionKind) -> PotionSpec {
             Some(CharacterId::Fool),
             false,
         ),
+        PotionKind::JunkPotion => spec(
+            kind,
+            "JUNK_POTION",
+            C,
+            CO,
+            AP,
+            Some(CharacterId::Broker),
+            false,
+        ),
+        PotionKind::TaintedAsh => spec(
+            kind,
+            "TAINTED_ASH",
+            U,
+            CO,
+            AP,
+            Some(CharacterId::Broker),
+            false,
+        ),
+        PotionKind::BankruptcyBrew => spec(
+            kind,
+            "BANKRUPTCY_BREW",
+            R,
+            CO,
+            AP,
+            Some(CharacterId::Broker),
+            false,
+        ),
         // `PotionKind` is `#[non_exhaustive]` to allow downstream pin
         // bumps to add variants without breaking SemVer. Every variant
         // shipped at pin `01c094d` is handled above; a future variant
@@ -384,6 +411,7 @@ const fn character_pool_order(character: CharacterId) -> &'static [PotionKind] {
         ],
         // The Fool (v0.113.0): `Fool4Epoch.Potions`.
         CharacterId::Fool => &PotionKind::V0113_ONLY,
+        CharacterId::Broker => &PotionKind::BROKER_ONLY,
     }
 }
 

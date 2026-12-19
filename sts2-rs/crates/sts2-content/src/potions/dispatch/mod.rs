@@ -33,6 +33,7 @@ pub mod fire_potion;
 pub mod flex_potion;
 pub mod focus_potion;
 pub mod fool_potions;
+pub mod broker_potions;
 pub mod fortifier;
 pub mod foul_potion;
 pub mod fruit_juice;
@@ -83,7 +84,7 @@ pub(crate) use helpers::KINGS_COURAGE_FORGE_AMOUNT;
 /// Install every potion on-drink handler into the global registry.
 /// (`register_many` overwrites existing entries with the same value.)
 pub fn install_default_registry() {
-    let entries: [(PotionKind, PotionEffectFn); 67] = [
+    let entries: [(PotionKind, PotionEffectFn); 70] = [
         (
             PotionKind::AttackPotion,
             attack_potion::drink_attack_potion as PotionEffectFn,
@@ -354,6 +355,18 @@ pub fn install_default_registry() {
             PotionKind::CrystallineEuphoria,
             fool_potions::drink_crystalline_euphoria as PotionEffectFn,
         ),
+        (
+            PotionKind::JunkPotion,
+            broker_potions::drink_junk_potion as PotionEffectFn,
+        ),
+        (
+            PotionKind::TaintedAsh,
+            broker_potions::drink_tainted_ash as PotionEffectFn,
+        ),
+        (
+            PotionKind::BankruptcyBrew,
+            broker_potions::drink_bankruptcy_brew as PotionEffectFn,
+        ),
     ];
     potion_effects::register_many(&entries);
 
@@ -364,6 +377,7 @@ pub fn install_default_registry() {
     // target-shape data of its own.
     let target_types: Vec<(PotionKind, sts2_core::potions::PotionTargetType)> = PotionKind::ALL
         .iter()
+        .chain(PotionKind::BROKER_ONLY.iter())
         .map(|&k| (k, crate::potions::all::spec_for(k).target_type))
         .collect();
     potion_effects::register_many_target_types(&target_types);

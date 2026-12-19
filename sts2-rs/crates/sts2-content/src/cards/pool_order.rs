@@ -124,6 +124,7 @@ pub fn generate_all_cards(pool: Pool, version: GameVersion) -> &'static [CardId]
         // The Fool exists only from v0.113.0 (`FoolCardPool.cs`); its lists
         // live with its cards and are pinned to the decomp there.
         Pool::Character(CharacterId::Fool) => super::fool_pool::generate_all_cards(version),
+        Pool::Character(CharacterId::Broker) => super::broker_pool::generate_all_cards(),
         Pool::Colorless => b.colorless,
     }
 }

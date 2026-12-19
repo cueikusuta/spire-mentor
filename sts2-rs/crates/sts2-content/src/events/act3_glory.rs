@@ -37,7 +37,7 @@ pub const fn the_architect_lines(character: sts2_core::CharacterId) -> u8 {
     match character {
         C::Silent => 1,
         C::Ironclad | C::Necrobinder => 2,
-        C::Defect | C::Regent | C::Fool => 3,
+        C::Defect | C::Regent | C::Fool | C::Broker => 3,
     }
 }
 

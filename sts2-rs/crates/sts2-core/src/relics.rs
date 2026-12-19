@@ -664,6 +664,24 @@ pub enum RelicKind {
     Twine,
     /// v0.113.0 Fool relic, see [`RelicId::WhittlingKnife`].
     WhittlingKnife,
+    /// Broker Mod starter relic, see [`RelicId::DuVuDoll`].
+    DuVuDoll,
+    /// Broker Mod relic, see [`RelicId::RoyalDuVu`].
+    RoyalDuVu,
+    /// Broker Mod relic, see [`RelicId::BlankNote`].
+    BlankNote,
+    /// Broker Mod relic, see [`RelicId::RepairKit`].
+    RepairKit,
+    /// Broker Mod relic, see [`RelicId::PawnTicket`].
+    PawnTicket,
+    /// Broker Mod relic, see [`RelicId::AppraisersLoupe`].
+    AppraisersLoupe,
+    /// Broker Mod relic, see [`RelicId::AntiqueTrunk`].
+    AntiqueTrunk,
+    /// Broker Mod relic, see [`RelicId::LetterOfCredit`].
+    LetterOfCredit,
+    /// Broker Mod relic, see [`RelicId::BlackBrazier`].
+    BlackBrazier,
     /// v0.113.0 event relic, see [`RelicId::Byrdine`] (Byrdpip's evolution).
     /// Its only combat hook is the `BeforeCombatStart` pet summon.
     Byrdine,
@@ -1087,6 +1105,15 @@ impl RelicId {
             Self::Ocarina => Some(RelicKind::Ocarina),
             Self::Twine => Some(RelicKind::Twine),
             Self::WhittlingKnife => Some(RelicKind::WhittlingKnife),
+            Self::DuVuDoll => Some(RelicKind::DuVuDoll),
+            Self::RoyalDuVu => Some(RelicKind::RoyalDuVu),
+            Self::BlankNote => Some(RelicKind::BlankNote),
+            Self::RepairKit => Some(RelicKind::RepairKit),
+            Self::PawnTicket => Some(RelicKind::PawnTicket),
+            Self::AppraisersLoupe => Some(RelicKind::AppraisersLoupe),
+            Self::AntiqueTrunk => Some(RelicKind::AntiqueTrunk),
+            Self::LetterOfCredit => Some(RelicKind::LetterOfCredit),
+            Self::BlackBrazier => Some(RelicKind::BlackBrazier),
         }
     }
 }
@@ -1451,6 +1478,15 @@ impl RelicKind {
             RelicKind::Ocarina => "OCARINA",
             RelicKind::Twine => "TWINE",
             RelicKind::WhittlingKnife => "WHITTLING_KNIFE",
+            RelicKind::DuVuDoll => "DU_VU_DOLL",
+            RelicKind::RoyalDuVu => "ROYAL_DU_VU",
+            RelicKind::BlankNote => "BLANK_NOTE",
+            RelicKind::RepairKit => "REPAIR_KIT",
+            RelicKind::PawnTicket => "PAWN_TICKET",
+            RelicKind::AppraisersLoupe => "APPRAISERS_LOUPE",
+            RelicKind::AntiqueTrunk => "ANTIQUE_TRUNK",
+            RelicKind::LetterOfCredit => "LETTER_OF_CREDIT",
+            RelicKind::BlackBrazier => "BLACK_BRAZIER",
             RelicKind::Byrdine => "BYRDINE",
             RelicKind::ObsidianVice => "OBSIDIAN_VICE",
             RelicKind::TormentousCollar => "TORMENTOUS_COLLAR",

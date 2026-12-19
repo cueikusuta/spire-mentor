@@ -1170,6 +1170,10 @@ pub(crate) fn continue_player_turn_setup(state: &mut CombatState) -> StepResult 
     // (Defect whole-run PARITY156: Rust reshuffled first, desyncing the
     // shuffle stream).
     hooks::dispatch_after_energy_reset(state, &CombatLifecycleCtx::default());
+    if state.player.character == Some(crate::potions::CharacterId::Broker) {
+        let _ = crate::broker::repay_debt_at_turn_start(state);
+        crate::broker::on_player_turn_start(state);
+    }
     // Bead `sts2-rs-j87`: parallel relic-effects bus drain.
     let live = relic_guarded_channel_live(state, GuardedChannel::AfterEnergyReset);
     let _ = dispatch_if_live(
@@ -3304,6 +3308,7 @@ pub fn end_player_turn_phase_one(state: &mut CombatState) -> StepResult {
     debug_assert_eq!(state.phase, CombatPhase::PlayerPlayPhase);
 
     // The teammates ahead of us in the player order enter AutoPostPlay first.
+    crate::broker::on_player_turn_end(state);
     crate::coop::run_seats_ahead(state, crate::coop::SeatRun::AutoPostPlay);
     run_auto_post_play(state)
 }
@@ -9984,7 +9989,7 @@ fn play_card_resolved(state: &mut CombatState, hand_index: u8, target: Option<u8
     // empty-bus combat short-circuits to `card.cost.max(0)` so the
     // hot path stays branch-light.
     let effective_cost = hooks::effective_card_cost(state, card_uid);
-    if state.player.energy < effective_cost {
+    if !crate::broker::can_pay_card_energy(state, effective_cost) {
         return StepResult::IllegalPlay;
     }
 
@@ -10431,7 +10436,19 @@ fn play_card_resolved(state: &mut CombatState, hand_index: u8, target: Option<u8
     // engine treats identically to `Resolved` for state-machine purposes —
     // the energy/hand/discard plumbing still runs, matching Python's
     // behaviour for cards whose factories yield empty `EffectsList`s.
+    let broker_broke_durability = crate::broker::consume_durability_on_play(state, card_uid);
     let _result = crate::card_effects::dispatch_for_card(state, card_uid, card.card_id, target_uid);
+    let broker_replays = crate::broker::broker_extra_replays_for_play(state, card.card_id);
+    for _ in 0..broker_replays {
+        if state.is_over {
+            break;
+        }
+        let _ = crate::card_effects::dispatch_for_card(state, card_uid, card.card_id, target_uid);
+    }
+    crate::broker::on_after_card_played(state, card_uid, effective_cost);
+    if broker_broke_durability {
+        crate::broker::transform_broken_card_after_play(state, card_uid);
+    }
 
     // NOTE (bead `sts2-rs-ench-onplay-order`): the captured Weighted energy
     // drain (the affliction `OnPlay` leg, bead `sts2-rs-l65km`) used to be
@@ -10694,7 +10711,7 @@ pub(crate) fn spend_card_energy(
     // raw `card.cost`) so a Corrupted Skill / Free* card actually
     // deducts zero. `effective_cost` is i32 ≥ 0 (floored defensively).
     let cost = effective_cost.max(0);
-    state.player.energy = state.player.energy.saturating_sub(cost);
+    crate::broker::spend_card_energy_or_borrow(state, cost);
     // Bead `sts2-rs-n4wd`: X-cost surface. For X-cost cards
     // (`card.cost == -1` and not an UNPLAYABLE Curse/Status sentinel),
     // record the *currently-available* energy on the played
@@ -11539,6 +11556,7 @@ fn finish_card_play_tail(state: &mut CombatState, fin: &mut CardPlayFinish) -> S
                         state.player.cards_played_this_turn[idx] =
                             state.player.cards_played_this_turn[idx].saturating_add(1);
                         crate::fool::note_play_finished(state, card_uid);
+                        crate::broker::on_play_finished(state, card_uid);
                     }
                     // Combat-long ETHEREAL-played tally (feeds Necrobinder PullFromBelow's
                     // CalculatedVar hit count). Bumped after the body resolves, so a card

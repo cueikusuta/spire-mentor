@@ -1,0 +1,138 @@
+﻿import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPECS = ROOT / "crates/sts2-content/src/cards/broker/specs.rs"
+PARAMS = ROOT / "crates/sts2-content/src/cards/broker/params.rs"
+MOD = ROOT / "crates/sts2-content/src/cards/broker/mod.rs"
+
+
+def replace_spec_field(text: str, card_id: str, field: str, new_val: str) -> str:
+    pat = re.compile(
+        rf"(id:\s*CardId::{re.escape(card_id)}\b[\s\S]*?{re.escape(field)}:\s*)([^,\n]+)"
+    )
+    new_text, count = pat.subn(rf"\g<1>{new_val}", text, count=1)
+    if count != 1:
+        raise RuntimeError(f"specs.rs: failed to replace {card_id}.{field} -> {new_val}")
+    return new_text
+
+
+def replace_upgrade_delta(text: str, card_id: str, line: str) -> str:
+    pat = re.compile(rf"CardId::{re.escape(card_id)}\s*=>\s*Some\(CardUpgradeDelta\s*\{{[^}}]+\}}\),")
+    if pat.search(text):
+        new_text, count = pat.subn(line, text, count=1)
+        if count != 1:
+            raise RuntimeError(f"specs.rs: failed to replace upgrade_delta for {card_id}")
+        return new_text
+    anchor = "pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {\n    match id {"
+    if anchor not in text:
+        raise RuntimeError(f"specs.rs: anchor not found for adding upgrade_delta {card_id}")
+    return text.replace(anchor, anchor + "\n        " + line, 1)
+
+
+def replace_param_field(text: str, card_id: str, field: str, new_val: str) -> str:
+    pat = re.compile(
+        rf"(CardId::{re.escape(card_id)}\s*=>\s*BrokerCardParams\s*\{{[^}}]*?\b{re.escape(field)}:\s*)([^,\s}}]+)"
+    )
+    new_text, count = pat.subn(rf"\g<1>{new_val}", text, count=1)
+    if count != 1:
+        raise RuntimeError(f"params.rs: failed to replace {card_id}.{field} -> {new_val}")
+    return new_text
+
+
+def cap_extravaganza(text: str, base_cap: int, upg_cap: int) -> str:
+    old = "let slots = 10usize.saturating_sub(state.player.hand.len());"
+    new = (
+        f"let slots = 10usize.saturating_sub(state.player.hand.len())"
+        f".min(if upgraded {{ {upg_cap} }} else {{ {base_cap} }});"
+    )
+    if old not in text:
+        raise RuntimeError("mod.rs: Extravaganza slots line not found")
+    return text.replace(old, new, 1)
+
+
+def apply_preset(preset: str) -> None:
+    if preset == "baseline":
+        print("Preset 'baseline': no changes applied.")
+        return
+
+    specs = SPECS.read_text(encoding="utf-8")
+    params = PARAMS.read_text(encoding="utf-8")
+    mod = MOD.read_text(encoding="utf-8")
+
+    if preset == "nerf_top":
+        specs = replace_spec_field(specs, "Extravaganza", "cost", "2")
+        specs = replace_spec_field(specs, "SpecialOrder", "cost", "2")
+        specs = replace_upgrade_delta(
+            specs, "SpecialOrder",
+            "CardId::SpecialOrder => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),",
+        )
+        params = replace_param_field(params, "NightFlight", "extra", "4")
+        params = replace_param_field(params, "Backyard", "effect", "1")
+        params = replace_param_field(params, "FireSale", "effect", "6")
+        params = replace_param_field(params, "FireSale", "upg_effect", "3")
+        specs = replace_spec_field(specs, "PreOpen", "cost", "1")
+        specs = replace_upgrade_delta(
+            specs, "PreOpen",
+            "CardId::PreOpen => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+        )
+
+    elif preset in ("nerf_top_mild", "combined", "bulk_upg_fix"):
+        mod = cap_extravaganza(mod, 3, 4)
+        specs = replace_spec_field(specs, "SpecialOrder", "cost", "2")
+        specs = replace_upgrade_delta(
+            specs, "SpecialOrder",
+            "CardId::SpecialOrder => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),",
+        )
+        specs = replace_spec_field(specs, "NightFlight", "cost", "1")
+        specs = replace_upgrade_delta(
+            specs, "NightFlight",
+            "CardId::NightFlight => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+        )
+        params = replace_param_field(params, "Backyard", "effect", "1")
+        params = replace_param_field(params, "FireSale", "effect", "6")
+        params = replace_param_field(params, "FireSale", "upg_effect", "4")
+
+    if preset in ("buff_bottom", "combined", "bulk_upg_fix"):
+        specs = replace_spec_field(specs, "Deposit", "base_block", "18")
+        specs = replace_upgrade_delta(
+            specs, "Deposit",
+            "CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(24), keywords: None }),",
+        )
+        specs = replace_upgrade_delta(
+            specs, "Replica",
+            "CardId::Replica => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+        )
+        params = replace_param_field(params, "MasterRepair", "repair", "3")
+        specs = replace_spec_field(specs, "Restock", "base_block", "13")
+        specs = replace_upgrade_delta(
+            specs, "Restock",
+            "CardId::Restock => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(17), keywords: None }),",
+        )
+        specs = replace_spec_field(specs, "MasterBlade", "base_damage", "18")
+        specs = replace_upgrade_delta(
+            specs, "MasterBlade",
+            "CardId::MasterBlade => Some(CardUpgradeDelta { cost: None, base_damage: Some(24), base_block: None, keywords: None }),",
+        )
+
+    if preset == "bulk_upg_fix":
+        params = replace_param_field(params, "BulkPurchase", "upg_draw", "0")
+        specs = replace_upgrade_delta(
+            specs, "BulkPurchase",
+            "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),",
+        )
+
+    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix"):
+        raise ValueError(f"Unknown preset: {preset}")
+
+    SPECS.write_text(specs, encoding="utf-8")
+    PARAMS.write_text(params, encoding="utf-8")
+    MOD.write_text(mod, encoding="utf-8")
+    print(f"Preset '{preset}' applied successfully.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("Usage: apply_balance_preset.py <preset>")
+    apply_preset(sys.argv[1])

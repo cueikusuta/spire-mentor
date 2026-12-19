@@ -1,0 +1,743 @@
+//! Phase 2.3 Comprehensive Broker Mod Simulator Verification Suite.
+//!
+//! Verifies:
+//! 1. Starter metadata, 10-card starter deck, 117 single-player specs, 80 reward pool, 30 Shady Goods.
+//! 2. Debt mechanics: caps (base 5, LetterOfCredit +3, HiddenLedger +2*amt, BlackCard x3, UnlimitedTab 999),
+//!    borrowing, 1-per-turn repayment, LetterOfCredit free first repay, PawnTicket draw, CompoundInterest Str,
+//!    FreeDebt / VipTreatment 0-cost override.
+//! 3. Durability & Curse mechanics: decrement, SilkVeil protection, break -> BrokerCurse,
+//!    BrokerCurse exhaust (+1E / +2E UG), CurseBurst AOE, BlackBrazier 5-exhaust +1E.
+//! 4. Shady Goods & Turn-end hooks: SupplyRoute +1 extra, BlankNote +1 Block, FireSale AOE on cost>=2,
+//!    Backyard / HaggleDown / MarginTrading.
+//! 5. Full-game branching-map runs across 32 seeds at A0 (0 panics, 0 stalls, 0 empty_actions).
+
+use std::num::NonZeroU32;
+use std::time::Instant;
+use sts2_content::cards::broker_pool::{BROKER_POOL_IDS, BROKER_SPECS};
+use sts2_content::starters::starter_deck_for;
+use sts2_core::broker::{
+    add_debt, available_borrowing_capacity, broker_effective_cost_override, can_pay_card_energy,
+    consume_durability_on_play, current_debt, debt_limit, init_card_durability, is_shady_goods,
+    on_after_card_played, on_card_exhausted, on_player_turn_end, on_player_turn_start,
+    player_power_amount, repay_debt_at_turn_start, spawn_shady_goods_to_hand,
+    spend_card_energy_or_borrow, BASE_DEBT_LIMIT, SHADY_GOODS_IDS,
+};
+use sts2_core::card_effects::{apply_power_to_creature_cardless, spawn_card_into_hand};
+use sts2_core::cards::{Card, CardId, VarKey};
+use sts2_core::characters::character_starter;
+use sts2_core::potions::CharacterId;
+use sts2_core::powers::PowerKind;
+use sts2_core::relics::RelicId;
+use sts2_core::{CombatState, GameMode, GameVersion, MonsterKind, Relic, RelicKind};
+use sts2_runai::arena::{run_panel, Act1Choice, CellSpec, CombatBudgetKind, PolicyKind};
+
+fn make_card(id: CardId) -> Card {
+    let mut c = Card::pod_defaults();
+    c.card_id = id;
+    init_card_durability(&mut c);
+    c
+}
+
+fn make_test_combat() -> CombatState {
+    sts2_content::cards::dispatch::ensure_installed();
+    let mut state = CombatState::default();
+    state.player.character = Some(CharacterId::Broker);
+    state.player.max_hp = 75;
+    state.player.current_hp = 75;
+    state.player.energy = 3;
+    state.player.max_energy = 3;
+    state.round = 1;
+    state.phase = sts2_core::CombatPhase::PlayerPlayPhase;
+    let pid = state.init_player_creature();
+    let _ = state.spawn_enemy(MonsterKind::Nibbit);
+    for c in state.creatures.iter_mut() {
+        if c.id != pid.0 {
+            c.max_hp = 100;
+            c.current_hp = 100;
+        }
+    }
+    state
+}
+
+fn enemy_hp(state: &CombatState) -> i32 {
+    let pid = state.player.creature_uid.unwrap().0;
+    state.creatures.iter().find(|c| c.id != pid).unwrap().current_hp
+}
+
+fn player_block(state: &CombatState) -> i32 {
+    let pid = state.player.creature_uid.unwrap().0;
+    state.creatures.iter().find(|c| c.id == pid).unwrap().block
+}
+
+fn add_player_power(state: &mut CombatState, kind: PowerKind, amount: i32) {
+    if let Some(pid) = state.player.creature_uid {
+        let _ = apply_power_to_creature_cardless(state, pid, kind, amount);
+    }
+}
+
+fn add_relic(state: &mut CombatState, kind: RelicKind) {
+    let next_id = NonZeroU32::new(state.relics.len() as u32 + 1).unwrap();
+    state.relics.push(Relic::new(next_id, kind));
+}
+
+fn test_catalog_counts() {
+    let s = character_starter(CharacterId::Broker);
+    assert_eq!(s.hp, 75);
+    assert_eq!(s.gold, 99);
+    assert_eq!(s.starter_relic, RelicId::DuVuDoll);
+    assert_eq!(starter_deck_for(CharacterId::Broker).len(), 10);
+    assert_eq!(BROKER_SPECS.len(), 117, "117 single-player Broker cards");
+    assert_eq!(BROKER_POOL_IDS.len(), 80, "80 Broker reward cards");
+    assert_eq!(SHADY_GOODS_IDS.len(), 30, "30 Shady Goods cards");
+
+    // Verify all 117 specs construct cleanly & have valid IDs
+    for spec_fn in BROKER_SPECS.iter() {
+        let spec = spec_fn();
+        let card = make_card(spec.id);
+        assert_eq!(card.card_id, spec.id);
+    }
+    for &sg in SHADY_GOODS_IDS {
+        assert!(is_shady_goods(sg), "{sg:?} must be Shady Goods");
+    }
+    println!("[PASS] catalog_counts (117 specs, 80 reward, 30 shady goods)");
+}
+
+fn test_debt_caps_and_hooks() {
+    let mut state = make_test_combat();
+    assert_eq!(debt_limit(&state), BASE_DEBT_LIMIT);
+    assert_eq!(available_borrowing_capacity(&state), 5);
+    assert!(can_pay_card_energy(&state, 8));
+    assert!(!can_pay_card_energy(&state, 9));
+
+    // LetterOfCredit (+3 -> 8)
+    add_relic(&mut state, RelicKind::LetterOfCredit);
+    assert_eq!(debt_limit(&state), 8);
+
+    // BlackCard (x3 -> 24)
+    add_player_power(&mut state, PowerKind::BlackCard, 1);
+    assert_eq!(debt_limit(&state), 24);
+
+    // HiddenLedger (+2*amt -> (5+3+4)*3 = 36)
+    add_player_power(&mut state, PowerKind::HiddenLedger, 2);
+    assert_eq!(debt_limit(&state), 36);
+
+    // UnlimitedTab (=999)
+    add_player_power(&mut state, PowerKind::UnlimitedTab, 1);
+    assert_eq!(debt_limit(&state), 999);
+
+    // Cost overrides: FreeDebt & VipTreatment
+    let mut s2 = make_test_combat();
+    add_player_power(&mut s2, PowerKind::FreeDebt, 1);
+    assert_eq!(broker_effective_cost_override(&s2, 3), 0);
+    let mut s3 = make_test_combat();
+    add_player_power(&mut s3, PowerKind::VipTreatment, 1);
+    assert_eq!(broker_effective_cost_override(&s3, 2), 0);
+
+    // Borrow + CompoundInterest (+Str) + 1-per-turn repay + LetterOfCredit free repay + PawnTicket draw
+    let mut s4 = make_test_combat();
+    add_relic(&mut s4, RelicKind::LetterOfCredit);
+    add_relic(&mut s4, RelicKind::PawnTicket);
+    add_player_power(&mut s4, PowerKind::CompoundInterest, 2);
+    for _ in 0..3 {
+        let _ = s4.add_card_to_draw_pile(make_card(CardId::StrikeBroker));
+    }
+    s4.player.energy = 1;
+    let borrowed = spend_card_energy_or_borrow(&mut s4, 3);
+    assert_eq!(borrowed, 2);
+    assert_eq!(current_debt(&s4), 2);
+    assert_eq!(
+        player_power_amount(&s4, PowerKind::Strength),
+        0,
+        "CompoundInterest must NOT grant Strength on debt gain"
+    );
+
+    // Turn 2: LetterOfCredit waives energy loss on 1st repayment, PawnTicket draws 1, CompoundInterest +2 Str
+    s4.round = 2;
+    s4.player.energy = 3;
+    let hand_before = s4.player.hand.len();
+    let repaid = repay_debt_at_turn_start(&mut s4);
+    assert_eq!(repaid, 1);
+    assert_eq!(s4.player.energy, 3, "LetterOfCredit waives energy loss on 1st repay");
+    assert_eq!(current_debt(&s4), 1);
+    assert_eq!(s4.player.hand.len(), hand_before + 1, "PawnTicket draws 1 on debt decrease");
+    assert_eq!(
+        player_power_amount(&s4, PowerKind::Strength),
+        2,
+        "CompoundInterest(2) grants +2 Str on 1 debt reduced"
+    );
+
+    // Turn 3: normal repayment costs 1E, CompoundInterest +2 more Str (=4)
+    s4.round = 3;
+    s4.player.energy = 3;
+    let repaid2 = repay_debt_at_turn_start(&mut s4);
+    assert_eq!(repaid2, 1);
+    assert_eq!(s4.player.energy, 2);
+    assert_eq!(current_debt(&s4), 0);
+    assert_eq!(player_power_amount(&s4, PowerKind::Strength), 4);
+
+    println!("[PASS] debt_caps_and_hooks");
+}
+
+fn test_durability_curse_and_shady_goods() {
+    let mut state = make_test_combat();
+    let shield = make_card(CardId::TatteredShield);
+    assert_eq!(shield.combat_var(VarKey::BrokerDurability), 3);
+    let uid1 = spawn_card_into_hand(&mut state, shield);
+
+    // SilkVeil protects durability
+    add_player_power(&mut state, PowerKind::SilkVeil, 1);
+    assert!(!consume_durability_on_play(&mut state, uid1));
+    assert_eq!(state.cards[0].combat_var(VarKey::BrokerDurability), 3);
+
+    // Remove SilkVeil -> 3 -> 2 -> 1 -> break (-1)
+    let _ = sts2_core::broker::decrement_player_power(&mut state, PowerKind::SilkVeil, 1);
+    assert!(!consume_durability_on_play(&mut state, uid1));
+    assert!(!consume_durability_on_play(&mut state, uid1));
+    assert!(consume_durability_on_play(&mut state, uid1));
+    assert_eq!(state.cards[0].combat_var(VarKey::BrokerDurability), -1);
+
+    // BrokerCurse exhaust (+1E) + CurseBurst AOE + BlackBrazier (5th exhaust +1E)
+    let mut s2 = make_test_combat();
+    add_relic(&mut s2, RelicKind::BlackBrazier);
+    add_player_power(&mut s2, PowerKind::CurseBurst, 5);
+    s2.player.energy = 0;
+    for _ in 0..5 {
+        let cuid = spawn_card_into_hand(&mut s2, make_card(CardId::BrokerCurse));
+        s2.combat_log.cards_exhausted_this_combat += 1;
+        on_card_exhausted(&mut s2, Some(cuid), Some(CardId::BrokerCurse));
+    }
+    // 5 BrokerCurses exhausted = +5E from curses + 1E from BlackBrazier = 6E
+    assert_eq!(s2.player.energy, 6, "5 BrokerCurse exhausts + BlackBrazier = 6E");
+    assert_eq!(enemy_hp(&s2), 75, "CurseBurst(5) x 5 curses = 25 AOE damage");
+
+    // Shady Goods: SupplyRoute (+1 extra) + BlankNote (+1 block per shady good)
+    let mut s3 = make_test_combat();
+    add_relic(&mut s3, RelicKind::BlankNote);
+    add_player_power(&mut s3, PowerKind::SupplyRoute, 1);
+    spawn_shady_goods_to_hand(&mut s3, 1, false, 0, false);
+    assert_eq!(s3.player.hand.len(), 2, "1 + SupplyRoute(1) = 2 Shady Goods");
+    assert_eq!(player_block(&s3), 2, "BlankNote grants 1 block per Shady Good added");
+
+    // FireSale AOE on cost >= 2
+    let mut s4 = make_test_combat();
+    add_player_power(&mut s4, PowerKind::FireSale, 6);
+    let cuid = spawn_card_into_hand(&mut s4, make_card(CardId::StrikeBroker));
+    on_after_card_played(&mut s4, cuid, 2);
+    assert_eq!(enemy_hp(&s4), 94, "FireSale(6) deals 6 AOE damage on cost >= 2 play");
+
+    // Turn start & turn end hooks execute cleanly without panic
+    add_player_power(&mut s4, PowerKind::Backyard, 1);
+    add_player_power(&mut s4, PowerKind::MarginTrading, 1);
+    add_debt(&mut s4, 2);
+    on_player_turn_end(&mut s4);
+    on_player_turn_start(&mut s4);
+
+    println!("[PASS] durability_curse_and_shady_goods");
+}
+
+fn test_full_runs_32_seeds() {
+    sts2_content::cards::dispatch::ensure_installed();
+    let t0 = Instant::now();
+    let n = 32;
+    let cells: Vec<CellSpec> = (1..=n)
+        .map(|seed| CellSpec {
+            seed,
+            character: CharacterId::Broker,
+            ascension: 0,
+            policy: PolicyKind::Heuristic,
+            combat: CombatBudgetKind::EvalStrong,
+            sims_override: Some(50),
+            boss_sims_override: Some(100),
+            max_steps: 4000,
+            livelock_stall_limit: 200,
+            act1: Act1Choice::Roll,
+            game_version: GameVersion::default(),
+            game_mode: GameMode::Standard,
+            audit: false,
+            ablate: None,
+        })
+        .collect();
+    let results = run_panel(&cells, 0);
+    let rows: Vec<_> = results.into_iter().map(|(r, _)| r).collect();
+    let completed = rows.iter().filter(|r| r.outcome == "won" || r.outcome == "lost").count();
+    let wins = rows.iter().filter(|r| r.won).count();
+    let act1_pass = rows.iter().filter(|r| r.won || r.act_index >= 1).count();
+    let act2_pass = rows.iter().filter(|r| r.won || r.act_index >= 2).count();
+    let avg_relics = rows.iter().map(|r| r.final_relics as f64).sum::<f64>() / rows.len().max(1) as f64;
+    let avg_steps = rows.iter().map(|r| r.steps as f64).sum::<f64>() / rows.len().max(1) as f64;
+
+    println!(
+        "[PASS] Broker 32-seed full-run verify ({:.2}s): completed={completed}/{n} Act1={act1_pass}/{n} ({:.1}%) Act2={act2_pass}/{n} ({:.1}%) Win={wins}/{n} ({:.1}%) avg_relics={avg_relics:.1} avg_steps={avg_steps:.0}",
+        t0.elapsed().as_secs_f64(),
+        100.0 * act1_pass as f64 / n as f64,
+        100.0 * act2_pass as f64 / n as f64,
+        100.0 * wins as f64 / n as f64,
+    );
+    if completed < n as usize {
+        for r in rows.iter().filter(|r| r.outcome != "won" && r.outcome != "lost").take(5) {
+            println!("  INCOMPLETE seed={} outcome={} act={} phase={}", r.seed, r.outcome, r.act_index, r.final_phase);
+        }
+    }
+    assert_eq!(completed, n as usize, "all 32 runs must complete cleanly without panics or stalls");
+}
+
+fn test_five_parity_fixes() {
+    sts2_runai::rollout::ensure_content_installed();
+    // 1. LetterOfCredit: first Debt repayment is waived even on Turn 3+; second costs 1 Energy
+    {
+        let mut cs = make_test_combat();
+        add_relic(&mut cs, RelicKind::LetterOfCredit);
+        cs.player.energy = 3;
+        cs.round = 4;
+        sts2_core::broker::add_debt(&mut cs, 2);
+        let paid1 = sts2_core::broker::repay_debt_at_turn_start(&mut cs);
+        assert_eq!(paid1, 1);
+        assert_eq!(cs.player.energy, 3, "LetterOfCredit must waive first repayment even on round 4");
+        assert_eq!(current_debt(&cs), 1);
+        let paid2 = sts2_core::broker::repay_debt_at_turn_start(&mut cs);
+        assert_eq!(paid2, 1);
+        assert_eq!(cs.player.energy, 2, "second repayment must cost 1 Energy");
+        assert_eq!(current_debt(&cs), 0);
+    }
+
+    // 2. RepairKit: rest_site_heal increases durability of lowest-durability deck card by +2
+    {
+        let mut deck = vec![
+            make_card(CardId::StrikeBroker),
+            make_card(CardId::LastShot), // max_dur = 1
+            make_card(CardId::BrassShield), // max_dur = 3
+        ];
+        sts2_core::broker::on_rest_site_heal(&mut deck);
+        assert_eq!(
+            deck[1].combat_var(VarKey::BrokerDurability),
+            3,
+            "RepairKit must boost LastShot durability from 1 to 3"
+        );
+    }
+
+    // 3. Tsukumogami: generated Shady Goods receive an enchantment
+    {
+        let mut cs = make_test_combat();
+        if let Some(pid) = cs.player.creature_uid {
+            let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
+                &mut cs,
+                pid,
+                PowerKind::Tsukumogami,
+                1,
+            );
+        }
+        sts2_core::broker::spawn_shady_goods_to_hand(&mut cs, 3, false, 0, false);
+        assert_eq!(cs.player.hand.len(), 3);
+        let enchanted_count = cs
+            .player
+            .hand
+            .iter()
+            .filter(|&&u| !cs.cards[u.0.get() as usize - 1].enchantments.is_empty())
+            .count();
+        assert_eq!(enchanted_count, 3, "Tsukumogami must enchant all generated Shady Goods");
+    }
+
+    // 4. Broker Potions (JunkPotion, TaintedAsh, BankruptcyBrew) & VipElixir protection
+    {
+        assert_eq!(sts2_core::PotionKind::BROKER_ONLY.len(), 3, "Broker must have 3 character-locked potions");
+        let mut cs = make_test_combat();
+        // JunkPotion adds 2 Shady Goods
+        let _ = sts2_core::potion_effects::dispatch(&mut cs, sts2_core::PotionKind::JunkPotion, None);
+        assert_eq!(cs.player.hand.len(), 2, "JunkPotion must add 2 Shady Goods to hand");
+        // TaintedAsh adds 1 BrokerCurse then exhausts all Curses in hand
+        let _ = sts2_core::potion_effects::dispatch(&mut cs, sts2_core::PotionKind::TaintedAsh, None);
+        assert!(
+            cs.player.exhaust.iter().any(|&u| cs.cards[u.0.get() as usize - 1].card_id == CardId::BrokerCurse),
+            "TaintedAsh must spawn and exhaust BrokerCurse"
+        );
+        // BankruptcyBrew grants 2 VipElixir
+        let _ = sts2_core::potion_effects::dispatch(&mut cs, sts2_core::PotionKind::BankruptcyBrew, None);
+        assert_eq!(
+            sts2_core::broker::player_power_amount(&cs, PowerKind::VipElixir),
+            2,
+            "BankruptcyBrew must grant 2 VipElixir"
+        );
+    }
+
+    // 5. AntiqueTrunk & DoubleContract hooks
+    {
+        let mut cs = make_test_combat();
+        add_relic(&mut cs, RelicKind::AntiqueTrunk);
+        assert!(
+            sts2_core::broker::should_replay_via_antique_trunk(&mut cs, CardId::LastShot),
+            "AntiqueTrunk must trigger on first Durability card"
+        );
+        assert!(
+            !sts2_core::broker::should_replay_via_antique_trunk(&mut cs, CardId::LastShot),
+            "AntiqueTrunk must only trigger once per combat"
+        );
+        // DoubleContract returns first Debt-paid card from Discard to Hand
+        if let Some(pid) = cs.player.creature_uid {
+            let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
+                &mut cs,
+                pid,
+                PowerKind::DoubleContract,
+                1,
+            );
+        }
+        cs.player.energy = 0;
+        let borrowed = sts2_core::broker::spend_card_energy_or_borrow(&mut cs, 1);
+        assert_eq!(borrowed, 1);
+        let card = make_card(CardId::StrikeBroker);
+        let uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs, card);
+        cs.player.hand.retain(|u| *u != uid);
+        cs.player.discard.push(uid);
+        sts2_core::broker::on_play_finished(&mut cs, uid);
+        assert!(
+            cs.player.hand.contains(&uid),
+            "DoubleContract must return first Debt-paid card to hand"
+        );
+    }
+
+    // 6. Kaleidoscope spawns 4 cards from full pool with cost 0 and no Exhaust
+    {
+        let mut cs = make_test_combat();
+        let kalei = make_card(CardId::Kaleidoscope);
+        let uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs, kalei);
+        let _ = sts2_core::card_effects::dispatch_for_card(&mut cs, uid, CardId::Kaleidoscope, None);
+        assert_eq!(cs.player.hand.len(), 5, "Kaleidoscope must add 4 cards to hand");
+        for &u in cs.player.hand.iter().skip(1) {
+            let c = &cs.cards[u.0.get() as usize - 1];
+            assert_eq!(c.local_cost(), 0, "Kaleidoscope cards must cost 0");
+        }
+    }
+    // 7. Round-2 full 1-by-1 audit fixes:
+    //    RoyalDuVu, DoubleDown, ForbiddenTome, VipTreatment (multi-stack + no-exhaust),
+    //    CreditLine, BrokerCurse exhaust draw, Bookmark (RetainHand), AllIn (extra card reward)
+    {
+        // RoyalDuVu must still trigger on first drawn Curse even if another card exhausted earlier
+        let mut cs = make_test_combat();
+        add_relic(&mut cs, RelicKind::RoyalDuVu);
+        cs.combat_log.cards_exhausted_this_combat = 3;
+        let mut curse = make_card(CardId::BrokerCurse);
+        curse.card_type = sts2_core::cards::CardType::Curse;
+        let curse_uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs, curse);
+        for _ in 0..3 {
+            let s = make_card(CardId::StrikeBroker);
+            let u = sts2_core::card_effects::spawn_card_into_hand(&mut cs, s);
+            cs.player.hand.retain(|x| *x != u);
+            cs.player.draw.push(u);
+        }
+        sts2_core::broker::on_card_drawn(&mut cs, curse_uid);
+        assert!(cs.player.broker.royal_duvu_used, "RoyalDuVu must mark itself used");
+        assert!(cs.player.exhaust.contains(&curse_uid), "RoyalDuVu must exhaust first drawn Curse");
+        // BrokerCurse exhaust must grant +1 Energy AND draw 1 card (+2 draw from RoyalDuVu = 3 cards drawn)
+        assert_eq!(cs.player.energy, 4, "BrokerCurse exhaust must grant +1 Energy");
+        assert_eq!(cs.player.hand.len(), 3, "RoyalDuVu (+2) + BrokerCurse exhaust (+1) must draw 3 cards");
+
+        // DoubleDown replays Durability card +1 time and decrements stack
+        let mut cs2 = make_test_combat();
+        add_player_power(&mut cs2, PowerKind::DoubleDown, 2);
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs2, CardId::StrikeBroker), 0);
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs2, CardId::JunkDagger), 1);
+        assert_eq!(sts2_core::broker::player_power_amount(&cs2, PowerKind::DoubleDown), 1);
+
+        // ForbiddenTome activates NEXT turn and clears at end of THAT turn
+        let mut cs3 = make_test_combat();
+        add_player_power(&mut cs3, PowerKind::ForbiddenTome, 1);
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs3, CardId::StrikeBroker), 0);
+        sts2_core::broker::on_player_turn_end(&mut cs3);
+        assert_eq!(sts2_core::broker::player_power_amount(&cs3, PowerKind::ForbiddenTome), 1, "ForbiddenTome must persist to next turn");
+        sts2_core::broker::on_player_turn_start(&mut cs3);
+        assert!(cs3.player.broker.forbidden_tome_active);
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs3, CardId::StrikeBroker), 1);
+        sts2_core::broker::on_player_turn_end(&mut cs3);
+        assert!(!cs3.player.broker.forbidden_tome_active);
+        assert_eq!(sts2_core::broker::player_power_amount(&cs3, PowerKind::ForbiddenTome), 0);
+
+        // VipTreatment: first Amount cards cost 0 AND don't Exhaust
+        let mut cs4 = make_test_combat();
+        add_player_power(&mut cs4, PowerKind::VipTreatment, 2);
+        cs4.player.cards_played_this_turn[0] = 1;
+        assert_eq!(sts2_core::broker::broker_effective_cost_override(&cs4, 2), 0);
+        let _ = sts2_core::broker::spend_card_energy_or_borrow(&mut cs4, 2);
+        assert!(cs4.player.broker.current_play_vip_no_exhaust);
+        let shady = make_card(CardId::PocketWatch);
+        let suid = sts2_core::card_effects::spawn_card_into_hand(&mut cs4, shady);
+        cs4.player.hand.retain(|u| *u != suid);
+        cs4.player.exhaust.push(suid);
+        sts2_core::broker::on_play_finished(&mut cs4, suid);
+        assert!(cs4.player.discard.contains(&suid), "VipTreatment must redirect Exhaust card to Discard");
+
+        // Bookmark applies RetainHand power
+        let mut cs6 = make_test_combat();
+        let bm = make_card(CardId::Bookmark);
+        let buid = sts2_core::card_effects::spawn_card_into_hand(&mut cs6, bm);
+        let _ = sts2_core::card_effects::dispatch_for_card(&mut cs6, buid, CardId::Bookmark, None);
+        assert_eq!(sts2_core::broker::player_power_amount(&cs6, PowerKind::RetainHand), 1);
+    }
+    println!("[PASS] five_parity_fixes + round2_audit_fixes");
+}
+
+fn test_mcts_choice_branching_and_specs() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
+    use sts2_core::{apply, legal_actions, Action, ChoiceKind};
+    use sts2_mcts::{Mcts, MctsConfig};
+
+    let spec_card = |id: CardId| -> Card {
+        let mut c = card_pod_from_id(id, false).expect("spec must exist");
+        init_card_durability(&mut c);
+        c
+    };
+
+    // 1. Imitation opens CloneChosenCardNextTurn, exhausts chosen card, and clones WITH EXHAUST
+    {
+        let mut cs = make_test_combat();
+        let strike = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::StrikeBroker));
+        let big = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::LastShot));
+        let _imit = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::Imitation));
+        let r = apply(&mut cs, Action::PlayCard { hand_index: 2, target: None });
+        let pc = cs.pending_choice.as_ref().unwrap_or_else(|| {
+            panic!(
+                "Imitation must open PendingChoice with 2+ hand cards (step={r:?}, hand={}, energy={}, is_over={}, combat_ending={})",
+                cs.player.hand.len(),
+                cs.player.energy,
+                cs.is_over,
+                sts2_core::combat_loop::combat_is_ending(&cs),
+            )
+        });
+        assert_eq!(pc.kind, ChoiceKind::CloneChosenCardNextTurn);
+        assert_eq!(pc.options.len(), 2);
+        // Select index 1 (LastShot)
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![1] });
+        assert!(cs.pending_choice.is_none());
+        assert!(cs.player.exhaust.contains(&big), "Imitation must exhaust chosen card");
+        let last_shots_in_hand: Vec<_> = cs
+            .player
+            .hand
+            .iter()
+            .filter_map(|&u| cs.cards.get(u.0.get() as usize - 1))
+            .filter(|c| c.card_id == CardId::LastShot)
+            .collect();
+        assert_eq!(last_shots_in_hand.len(), 2, "Imitation base must add 2 copies");
+        assert!(
+            last_shots_in_hand.iter().all(|c| sts2_core::card_effects::card_exhausts_inst(c)),
+            "Imitation copies must have EXHAUST keyword"
+        );
+        assert!(cs.player.hand.contains(&strike));
+    }
+
+    // 2. MCTS actively chooses the strong card (LastShot, 77 dmg) instead of index 0 (StrikeBroker, 6 dmg) for Imitation
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 7; // 1 (Imitation) + 3 + 3 (two cloned LastShots)
+        // Enemy HP = 120: 1x LastShot (77) + 2x Strike (12) = 89 (not lethal), whereas 2x cloned LastShot = 154 (lethal!)
+        let pid = cs.player.creature_uid.unwrap().0;
+        for c in cs.creatures.iter_mut() {
+            if c.id != pid {
+                c.max_hp = 120;
+                c.current_hp = 120;
+            }
+        }
+        // Put StrikeBroker at index 0 and LastShot (strong attack) at index 1
+        let _strike = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::StrikeBroker));
+        let _big = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::LastShot));
+        let _imit = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::Imitation));
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: None });
+        assert!(cs.pending_choice.is_some());
+        let acts = legal_actions(&cs);
+        assert_eq!(acts.len(), 2);
+        let mut cfg = MctsConfig::default();
+        cfg.max_simulations = 120;
+        let mut mcts = Mcts::new(cs.clone(), cfg);
+        let best_action = mcts.search();
+        let chosen_idx = match best_action {
+            Action::ResolveChoice { ref selection } => selection[0],
+            other => panic!("expected ResolveChoice, got {other:?}"),
+        };
+        assert_eq!(
+            chosen_idx, 1,
+            "MCTS should choose LastShot (idx 1) over StrikeBroker (idx 0) for Imitation"
+        );
+    }
+
+    // 3. Replica filters to Shady Goods only and clones without exhausting original
+    {
+        let mut cs = make_test_combat();
+        let _strike = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::StrikeBroker));
+        let s1 = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::ThrowingKnife));
+        let s2 = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::HeavyHammer));
+        let _rep = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::Replica));
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 3, target: None });
+        let pc = cs.pending_choice.as_ref().expect("Replica must open choice with 2 Shady Goods");
+        assert_eq!(pc.options.len(), 2, "Replica must only offer Shady Goods");
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![1] });
+        assert!(cs.player.hand.contains(&s1) && cs.player.hand.contains(&s2));
+        let hammers = cs
+            .player
+            .hand
+            .iter()
+            .filter(|&&u| cs.cards[u.0.get() as usize - 1].card_id == CardId::HeavyHammer)
+            .count();
+        assert_eq!(hammers, 3, "Replica must clone 2 copies of chosen Shady Goods into hand (1 orig + 2 copies = 3)");
+    }
+
+    // 4. CashIn opens ExhaustFromHand and grants energy equal to chosen card's cost
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 3;
+        let _s = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::StrikeBroker)); // cost 1
+        let _big = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::LastShot)); // cost 2
+        let _ci = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::CashIn)); // cost 1
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: None });
+        assert!(cs.pending_choice.is_some());
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![1] });
+        // 3 - 1 (CashIn) + 3 (LastShot cost) = 5
+        assert_eq!(cs.player.energy, 5, "CashIn must grant energy equal to exhausted card cost");
+    }
+
+    // 5. Layaway opens ApplyRetainInHand and grants RETAIN to chosen card
+    {
+        let mut cs = make_test_combat();
+        let _s1 = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::StrikeBroker));
+        let s2 = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::DefendBroker));
+        let _lay = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::Layaway));
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: None });
+        assert_eq!(cs.pending_choice.as_ref().map(|p| p.kind), Some(ChoiceKind::ApplyRetainInHand));
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![1] });
+        assert!(sts2_core::card_effects::card_retain_inst(&cs.cards[s2.0.get() as usize - 1]));
+    }
+
+    // 6. PawnRedemption returns ONLY BrokerCurse from Exhaust pile (never non-curse)
+    {
+        let mut cs = make_test_combat();
+        let non_curse = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::StrikeBroker));
+        let _ = sts2_core::card_effects::exhaust_card_uid(&mut cs, non_curse);
+        let _pr = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::PawnRedemption));
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: None });
+        assert!(cs.player.exhaust.contains(&non_curse), "PawnRedemption must NOT return non-BrokerCurse");
+        let curse = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::BrokerCurse));
+        let _ = sts2_core::card_effects::exhaust_card_uid(&mut cs, curse);
+        let _pr2 = sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::PawnRedemption));
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: None });
+        assert!(cs.player.hand.contains(&curse), "PawnRedemption must return BrokerCurse from Exhaust");
+    }
+
+    // 7. card_stats now recognizes Broker cards (not NEUTRAL)
+    {
+        let strike = sts2_runai::eval::card_stats::card_stats(CardId::StrikeBroker, false);
+        assert!(strike.is_attack && strike.damage_per_play >= 6.0, "card_stats must include Broker cards");
+        let curse = sts2_runai::eval::card_stats::card_stats(CardId::BrokerCurse, false);
+        assert!(curse.curse_like, "card_stats must mark BrokerCurse as curse_like");
+    }
+
+    println!("[PASS] mcts_choice_branching_and_specs (7/7)");
+}
+
+fn test_wave2_choices_and_combat_eval() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
+    use sts2_core::{apply, Action, ChoiceKind, PowerKind};
+
+    let add_card = |cs: &mut CombatState, id: CardId, upgraded: bool| -> sts2_core::CardUid {
+        let mut c = card_pod_from_id(id, upgraded).expect("spec must exist");
+        init_card_durability(&mut c);
+        spawn_card_into_hand(cs, c)
+    };
+
+    // 1. PolishUp opens UpgradeInHand choice when >= 2 upgradable cards in hand
+    {
+        let mut cs = make_test_combat();
+        let s1 = add_card(&mut cs, CardId::StrikeBroker, false);
+        let s2 = add_card(&mut cs, CardId::DefendBroker, false);
+        let _pu = add_card(&mut cs, CardId::PolishUp, false);
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: Some(0) });
+        assert_eq!(cs.pending_choice.as_ref().map(|p| p.kind), Some(ChoiceKind::UpgradeInHand));
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![1] });
+        assert!(!cs.cards[s1.0.get() as usize - 1].upgraded);
+        assert!(cs.cards[s2.0.get() as usize - 1].upgraded, "PolishUp must upgrade chosen hand card");
+    }
+
+    // 2. PolishingCloth+ upgrades ALL upgradable cards in hand
+    {
+        let mut cs = make_test_combat();
+        let s1 = add_card(&mut cs, CardId::StrikeBroker, false);
+        let s2 = add_card(&mut cs, CardId::DefendBroker, false);
+        let _pc = add_card(&mut cs, CardId::PolishingCloth, true);
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: None });
+        assert!(cs.pending_choice.is_none());
+        assert!(cs.cards[s1.0.get() as usize - 1].upgraded, "PolishingCloth+ must upgrade all hand cards");
+        assert!(cs.cards[s2.0.get() as usize - 1].upgraded, "PolishingCloth+ must upgrade all hand cards");
+    }
+
+    // 3. Restock opens 2-card PutBack choice from Discard pile and pins both to top of Draw pile
+    {
+        let mut cs = make_test_combat();
+        let d1 = add_card(&mut cs, CardId::StrikeBroker, false);
+        let d2 = add_card(&mut cs, CardId::LastShot, false);
+        let d3 = add_card(&mut cs, CardId::DefendBroker, false);
+        cs.player.hand.clear();
+        cs.player.discard.extend([d1, d2, d3]);
+        let _rs = add_card(&mut cs, CardId::Restock, false);
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: None });
+        let pc = cs.pending_choice.as_ref().expect("Restock must open PutBack choice");
+        assert_eq!(pc.kind, ChoiceKind::PutBack);
+        assert_eq!((pc.min_select, pc.max_select), (2, 2));
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![0, 1] });
+        assert_eq!(cs.player.discard.len(), 2, "unpicked d3 + played Restock remain in discard");
+        assert!(cs.player.discard.contains(&d3));
+        assert!(cs.player.draw.contains(&d1) && cs.player.draw.contains(&d2));
+    }
+
+    // 4. broker_combat_eval_normalized: strictly 0.0 for vanilla Ironclad, positive for Broker engine, negative for high Debt
+    {
+        let mut cs_van = make_test_combat();
+        cs_van.player.character = Some(CharacterId::Ironclad);
+        assert_eq!(
+            sts2_core::broker_combat_eval_normalized(&cs_van),
+            0.0,
+            "vanilla Ironclad must have exact 0.0 broker eval"
+        );
+
+        let cs_base = make_test_combat();
+        let base_v = sts2_core::broker_combat_eval_normalized(&cs_base);
+
+        let mut cs_eng = make_test_combat();
+        let pid = cs_eng.player.creature_uid.unwrap();
+        let _ = apply_power_to_creature_cardless(&mut cs_eng, pid, PowerKind::CompoundInterest, 1);
+        let eng_v = sts2_core::broker_combat_eval_normalized(&cs_eng);
+        assert!(eng_v > base_v, "CompoundInterest power must increase Broker combat eval");
+
+        let mut cs_debt = make_test_combat();
+        let pid = cs_debt.player.creature_uid.unwrap();
+        let _ = apply_power_to_creature_cardless(&mut cs_debt, pid, PowerKind::BrokerDebt, 5);
+        let debt_v = sts2_core::broker_combat_eval_normalized(&cs_debt);
+        assert!(debt_v < base_v, "High unmitigated Debt must decrease Broker combat eval");
+    }
+
+    // 5. MasterRepair (名匠の修理) opens choice over durability cards (no hardcoded durability=1 priority)
+    {
+        let mut cs = make_test_combat();
+        let d_low = add_card(&mut cs, CardId::LastShot, false); // dur=1
+        let d_high = add_card(&mut cs, CardId::SawBlade, false); // dur=5
+        let _mr = add_card(&mut cs, CardId::MasterRepair, false);
+        let low_before = cs.cards[d_low.0.get() as usize - 1].combat_var(VarKey::BrokerDurability);
+        let high_before = cs.cards[d_high.0.get() as usize - 1].combat_var(VarKey::BrokerDurability);
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: None });
+        let pc = cs.pending_choice.as_ref().expect("MasterRepair must open choice with 2+ durability cards");
+        assert_eq!(pc.kind, ChoiceKind::UpgradeInHand);
+        assert_eq!(pc.post_effect, Some(sts2_core::PostChoiceEffect::BrokerRepairCard(2)));
+        assert_eq!(pc.options.len(), 2);
+        // Choose SawBlade (index 1), leaving LastShot at dur=1 so AI can deliberately break it
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![1] });
+        assert_eq!(cs.cards[d_low.0.get() as usize - 1].combat_var(VarKey::BrokerDurability), low_before);
+        assert_eq!(cs.cards[d_high.0.get() as usize - 1].combat_var(VarKey::BrokerDurability), high_before + 2);
+    }
+
+    println!("[PASS] wave2_choices_and_combat_eval (5/5)");
+}
+
+fn main() {
+    test_catalog_counts();
+    test_debt_caps_and_hooks();
+    test_durability_curse_and_shady_goods();
+    test_five_parity_fixes();
+    test_mcts_choice_branching_and_specs();
+    test_wave2_choices_and_combat_eval();
+    test_full_runs_32_seeds();
+    println!("ALL BROKER PHASE 2.3 VERIFICATION TESTS PASSED!");
+}

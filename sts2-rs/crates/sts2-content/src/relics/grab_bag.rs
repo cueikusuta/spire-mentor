@@ -234,6 +234,16 @@ fn character_buckets(character: CharacterId) -> [&'static [RelicId]; 4] {
             NECROBINDER_SHOP,
         ],
         CharacterId::Fool => [FOOL_COMMON, FOOL_UNCOMMON, FOOL_RARE, FOOL_SHOP],
+        CharacterId::Broker => [
+            &[RelicId::BlankNote],
+            &[RelicId::RepairKit, RelicId::PawnTicket],
+            &[
+                RelicId::AppraisersLoupe,
+                RelicId::AntiqueTrunk,
+                RelicId::BlackBrazier,
+            ],
+            &[RelicId::LetterOfCredit],
+        ],
     }
 }
 

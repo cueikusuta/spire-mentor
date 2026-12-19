@@ -630,6 +630,9 @@ pub fn upgrade_delta_for(card_id: CardId, version: GameVersion) -> Option<CardUp
             return delta;
         }
     }
+    if let Some(delta) = super::broker::specs::upgrade_delta_for(card_id) {
+        return Some(delta);
+    }
     super::card_upgrades_generated::upgrade_delta(card_id)
 }
 

@@ -18792,6 +18792,9 @@ pub fn dispatch_after_card_exhausted(
     // The card listeners (Midnight, Drum of Battle) run after the relic bus:
     // see [`after_card_exhausted_card_listeners`].
 
+    // Broker Mod: exhausting `BrokerCurse` (+1/+2E), `CurseBurst`, `BlackBrazier`.
+    crate::broker::on_card_exhausted(state, ctx.card_uid, ctx.card_id);
+
     // Event log (C# `CardExhaustedEntry`) at the same single funnel.
     if crate::event_log::armed(state) {
         if let Some(card) = ctx.card_id {

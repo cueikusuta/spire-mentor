@@ -664,6 +664,24 @@ pub enum RelicId {
     Twine,
     /// v0.113.0 Fool uncommon (`WhittlingKnife.cs`): gain 5 Aim on shuffle.
     WhittlingKnife,
+    /// Broker Mod starter relic (`DuVuDoll`): +3 Max HP & +3 HP whenever a Curse enters the deck.
+    DuVuDoll,
+    /// Broker Mod relic (`RoyalDuVu`).
+    RoyalDuVu,
+    /// Broker Mod relic (`BlankNote`).
+    BlankNote,
+    /// Broker Mod relic (`RepairKit`).
+    RepairKit,
+    /// Broker Mod relic (`PawnTicket`).
+    PawnTicket,
+    /// Broker Mod relic (`AppraisersLoupe`).
+    AppraisersLoupe,
+    /// Broker Mod relic (`AntiqueTrunk`).
+    AntiqueTrunk,
+    /// Broker Mod relic (`LetterOfCredit`).
+    LetterOfCredit,
+    /// Broker Mod relic (`BlackBrazier`).
+    BlackBrazier,
 }
 
 impl RelicId {
@@ -987,6 +1005,15 @@ impl RelicId {
             Self::Ocarina => "OCARINA",
             Self::Twine => "TWINE",
             Self::WhittlingKnife => "WHITTLING_KNIFE",
+            Self::DuVuDoll => "DU_VU_DOLL",
+            Self::RoyalDuVu => "ROYAL_DU_VU",
+            Self::BlankNote => "BLANK_NOTE",
+            Self::RepairKit => "REPAIR_KIT",
+            Self::PawnTicket => "PAWN_TICKET",
+            Self::AppraisersLoupe => "APPRAISERS_LOUPE",
+            Self::AntiqueTrunk => "ANTIQUE_TRUNK",
+            Self::LetterOfCredit => "LETTER_OF_CREDIT",
+            Self::BlackBrazier => "BLACK_BRAZIER",
         }
     }
 
@@ -1291,6 +1318,16 @@ impl RelicId {
             Self::FishingRod,
             Self::Kaleidoscope,
             Self::SilkenTress,
+            // Broker Mod (Phase 1)
+            Self::DuVuDoll,
+            Self::RoyalDuVu,
+            Self::BlankNote,
+            Self::RepairKit,
+            Self::PawnTicket,
+            Self::AppraisersLoupe,
+            Self::AntiqueTrunk,
+            Self::LetterOfCredit,
+            Self::BlackBrazier,
         ]
     }
 
