@@ -370,6 +370,7 @@ impl BrokerMetaPolicy {
                 | CardId::HiddenLedger
                 | CardId::DoubleContract
                 | CardId::ForbiddenTome
+                | CardId::BlackCard
         );
         let st = sts2_runai::eval::card_stats::card_stats(cid, false);
         if is_non_stacking_power && copies >= 1 {
