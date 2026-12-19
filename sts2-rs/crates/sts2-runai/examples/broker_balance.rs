@@ -1168,23 +1168,24 @@ fn summarize_runs(label: &str, runs: &[RunTelemetry], elapsed: f64) -> f64 {
 }
 
 fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], lr: f64) {
-    // Mild L2 weight decay before epoch update to prevent early noisy exploration spikes from sticking
-    let decay = 0.96;
+    // Differential L2 weight decay: retain core card/relic/upg signals (0.97), regularize noisier pair/act terms (0.94)
+    let core_decay = 0.97;
+    let aux_decay = 0.94;
     for v in weights.card_bonus.values_mut() {
-        *v *= decay;
+        *v *= core_decay;
     }
     for v in weights.pair_bonus.values_mut() {
-        *v *= decay;
+        *v *= aux_decay;
     }
     for v in weights.relic_bonus.values_mut() {
-        *v *= decay;
+        *v *= core_decay;
     }
     for v in weights.upg_bonus.values_mut() {
-        *v *= decay;
+        *v *= core_decay;
     }
     for act_map in &mut weights.act_card_bonus {
         for v in act_map.values_mut() {
-            *v *= decay;
+            *v *= aux_decay;
         }
     }
 
