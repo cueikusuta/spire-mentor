@@ -17110,6 +17110,14 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     let curse_burst = crate::broker::player_power_amount(state, PowerKind::CurseBurst) > 0;
     let chain_curses = crate::broker::player_power_amount(state, PowerKind::ChainOfCurses) > 0;
     let mut curse_count: i32 = 0;
+    let mut curse_in_hand: i32 = 0;
+    for &uid in &state.player.hand {
+        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+            if c.card_id == crate::cards::CardId::BrokerCurse {
+                curse_in_hand += 1;
+            }
+        }
+    }
     for &uid in state
         .player
         .hand
@@ -17127,7 +17135,8 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         if curse_burst || chain_curses {
             score += 0.012 * (curse_count.min(4) as f32) * combat_remaining;
         } else {
-            score -= 0.016 * (curse_count.min(6) as f32) * combat_remaining;
+            score -= (0.016 * (curse_count.min(6) as f32) + 0.008 * (curse_in_hand.min(3) as f32))
+                * combat_remaining;
         }
     }
 
