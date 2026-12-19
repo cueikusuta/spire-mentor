@@ -1459,8 +1459,8 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         // Stage-2 high-sim refinement epoch starting from best validation checkpoint
         weights = best_weights.clone();
         let ref_n = (n_train / 2).clamp(32, 128);
-        let ref_sims = sims.max(60);
-        let ref_boss_sims = boss_sims.max(120);
+        let ref_sims = sims.max(80);
+        let ref_boss_sims = boss_sims.max(160);
         let ref_seeds: Vec<i32> = (num_epochs * n_train + 1..=num_epochs * n_train + ref_n).collect();
         let tr_ref_t = Instant::now();
         let tr_ref = eval_batch(&ref_seeds, &weights, 0.05, ref_sims, ref_boss_sims);
