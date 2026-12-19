@@ -962,7 +962,12 @@ impl RunPolicy for BrokerMetaPolicy {
                                     } else {
                                         0.38
                                     };
-                                    base_anchor + need - (offer.price as f64 / 220.0)
+                                    let boss_pot_boost = if view.act_floor >= 12 && view.potions.len() < 2 {
+                                        0.14
+                                    } else {
+                                        0.0
+                                    };
+                                    base_anchor + need + boss_pot_boost - (offer.price as f64 / 220.0)
                                 }
                             } else {
                                 -9.0
