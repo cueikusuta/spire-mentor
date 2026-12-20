@@ -55,7 +55,7 @@ jobs:
             gh run download "$PREV_RUN_ID" --name broker-alphazero-model --dir train_out || true
           fi
           if [ ! -f train_out/broker_weights.tsv ]; then
-            BROKER_OUT_DIR=train_out BROKER_SAVE_WEIGHTS=train_out/broker_weights.tsv \
+            BROKER_OUT_DIR="$PWD/train_out" BROKER_WEIGHTS_PATH="$PWD/train_out/broker_weights.tsv" \
               ./target/release/examples/broker_balance ml 128 0 30 0.0 skip_vanilla | tee train_out/seed_train.log
           fi
       - id: mkmatrix
@@ -89,17 +89,20 @@ jobs:
           path: work
       - name: Run self-play shard & dump trajectories
         run: |
-          chmod +x work/target/release/examples/broker_balance
+          BIN_FILE=$(find work -name "broker_balance" -type f | head -n 1)
+          WEIGHTS_FILE=$(find work -name "broker_weights.tsv" -type f | head -n 1)
+          VN_FILE=$(find work -name "broker_valuenet.txt" -type f | head -n 1 || true)
+          chmod +x "$BIN_FILE"
           mkdir -p shard_out
           OFFSET=$(( ${{ matrix.shard }} * ${{ github.event.inputs.runs_per_shard }} + 10000 ))
-          if [ -f work/train_out/broker_valuenet.txt ]; then
-            export BROKER_VALUENET_PATH="$PWD/work/train_out/broker_valuenet.txt"
+          if [ -n "$VN_FILE" ]; then
+            export BROKER_VALUENET_PATH="$PWD/$VN_FILE"
           fi
-          BROKER_LOAD_WEIGHTS="$PWD/work/train_out/broker_weights.tsv" \
+          BROKER_WEIGHTS_PATH="$PWD/$WEIGHTS_FILE" \
           BROKER_SEED_OFFSET="$OFFSET" \
           BROKER_OUT_DIR="$PWD/shard_out" \
           BROKER_TRAJ_OUT="$PWD/shard_out/traj_${{ matrix.shard }}.csv" \
-            ./work/target/release/examples/broker_balance ml 0 "${{ github.event.inputs.runs_per_shard }}" "${{ github.event.inputs.sims }}" "${{ github.event.inputs.eps }}" skip_vanilla | tee shard_out/shard.log
+            "$BIN_FILE" ml 0 "${{ github.event.inputs.runs_per_shard }}" "${{ github.event.inputs.sims }}" "${{ github.event.inputs.eps }}" skip_vanilla | tee shard_out/shard.log
       - uses: actions/upload-artifact@v4
         with:
           name: az-traj-${{ matrix.shard }}
@@ -142,7 +145,7 @@ jobs:
           BIN_FILE=$(find work -name "broker_balance" -type f | head -n 1)
           echo "Using binary: $BIN_FILE"
           chmod +x "$BIN_FILE"
-          BROKER_LOAD_WEIGHTS="$PWD/model_out/broker_weights.tsv" \
+          BROKER_WEIGHTS_PATH="$PWD/model_out/broker_weights.tsv" \
           BROKER_VALUENET_PATH="$PWD/model_out/broker_valuenet.txt" \
           BROKER_OUT_DIR="$PWD/model_out" \
             "$BIN_FILE" ml 0 0 30 0.0 skip_vanilla | tee model_out/eval_valuenet.log

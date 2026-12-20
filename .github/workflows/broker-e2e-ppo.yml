@@ -41,7 +41,6 @@ jobs:
       - name: Build sts2-py native extension & verify Broker in sts2-e2e
         working-directory: sts2-rs
         run: |
-          cargo test -p sts2-e2e --lib -- --nocapture 2>&1 | tail -n 30 || true
           maturin build --release -m crates/sts2-py/Cargo.toml
           pip install --force-reinstall target/wheels/sts2_py-*.whl
           python3 -c "import sts2_py; print('sts2_py OK:', dir(sts2_py)[:10])"

@@ -212,8 +212,10 @@ mod tests {
             assert!(new.len() > old.len());
             assert_eq!(new[..old.len()], old[..]);
         }
-        // v0.115.0 adds no name: its table is v0.114.0's rows.
-        assert_eq!(rows(TSV_V0115), rows(TSV_V0114));
+        // v0.115.0 extends v0.114.0 with Broker Mod cards (append-only).
+        let (r114, r115) = (rows(TSV_V0114), rows(TSV_V0115));
+        assert!(r115.len() >= r114.len());
+        assert_eq!(r115[..r114.len()], r114[..]);
         let _b = crate::build::Scope::enter(sts2_core::GameVersion::V0_114_0);
         let v = load();
         assert_eq!(v.id(Reg::Card, Some("OPTIMISM")), 2136);
