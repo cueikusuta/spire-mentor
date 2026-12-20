@@ -42,8 +42,9 @@ jobs:
         working-directory: sts2-rs
         run: |
           maturin build --release -m crates/sts2-py/Cargo.toml
-          pip install --force-reinstall target/wheels/sts2_py-*.whl
-          python3 -c "import sts2_py; print('sts2_py OK:', dir(sts2_py)[:10])"
+          ls -la target/wheels/
+          pip install --force-reinstall target/wheels/*.whl
+          python3 -c "import sts2_py; print('sts2_py OK:', dir(sts2_py)[:10])" || python3 -c "import sts2_rs; print('sts2_rs OK:', dir(sts2_rs)[:10])"
       - name: Download previous checkpoint (if resuming)
         env:
           GH_TOKEN: ${{ github.token }}

@@ -2192,6 +2192,11 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
     let t_b250 = Instant::now();
     let post_runs_250 = eval_batch(&test_seeds, &weights, 0.0, 250, 600);
     summarize_runs("Broker (Post-ML 250/600)", &post_runs_250, t_b250.elapsed().as_secs_f64());
+    if global_valuenet().is_some() {
+        let t_b500 = Instant::now();
+        let post_runs_500 = eval_batch(&test_seeds, &weights, 0.0, 500, 1200);
+        summarize_runs("Broker (Post-ML 500/1200)", &post_runs_500, t_b500.elapsed().as_secs_f64());
+    }
     if !skip_vanilla {
         for (vname, vch) in [
             ("Ironclad", CharacterId::Ironclad),

@@ -30,7 +30,7 @@ def main():
 
     run(["pip", "install", "-q", "maturin", "numpy", "onnx"])
     run(["maturin", "build", "--release", "-m", str(repo / "sts2-rs/crates/sts2-py/Cargo.toml")], cwd=str(repo / "sts2-rs"))
-    wheels = sorted((repo / "sts2-rs/target/wheels").glob("sts2_py-*.whl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    wheels = sorted((repo / "sts2-rs/target/wheels").glob("*.whl"), key=lambda p: p.stat().st_mtime, reverse=True)
     run(["pip", "install", "--force-reinstall", str(wheels[0])])
 
     env = os.environ.copy()
