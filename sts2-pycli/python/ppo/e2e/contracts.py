@@ -2574,7 +2574,15 @@ def _compact_pair(
     tok, col = compact_places(sec, _W_CAT, LIVE_CAT_TABLE)
     ccat = np.ascontiguousarray(cat).reshape(-1).take(tok * N_CAT + col)
     if int((cat != _ABSENT_CAT[None, :]).sum()) != int((ccat != _ABSENT_CAT[col]).sum()):
-        _fail(f"{what}: a categorical value outside its section's live columns")
+        bad = []
+        for s_id in np.unique(sec):
+            live_c = set(SECTION_LIVE.get(int(s_id), ((), ()))[0])
+            mask = sec == s_id
+            for c_id in range(N_CAT):
+                if c_id not in live_c and (cat[mask, c_id] != _ABSENT_CAT[c_id]).any():
+                    v = int(cat[mask, c_id][cat[mask, c_id] != _ABSENT_CAT[c_id]][0])
+                    bad.append((int(s_id), c_id, v))
+        _fail(f"{what}: a categorical value outside its section's live columns: {bad[:8]}")
     tok, col = compact_places(sec, _W_CONT, LIVE_CONT_TABLE)
     ccont = np.ascontiguousarray(cont).reshape(-1).take(tok * N_CONT + col)
     if _nonzero_f16(cont) != _nonzero_f16(ccont):
