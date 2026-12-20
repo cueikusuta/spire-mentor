@@ -216,6 +216,7 @@ fn char_token(c: CharacterId) -> &'static str {
         CharacterId::Regent => "regent",
         CharacterId::Necrobinder => "necrobinder",
         CharacterId::Fool => "fool",
+        CharacterId::Broker => "broker",
     }
 }
 
