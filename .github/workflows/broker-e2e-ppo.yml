@@ -33,7 +33,7 @@ jobs:
           workspaces: sts2-rs
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install Python deps (PyTorch CPU, maturin, numpy, onnx)
         run: |
           pip install --no-cache-dir maturin numpy onnx
@@ -61,6 +61,7 @@ jobs:
           STS2_GAME_VERSION: v0.115.0
           STS2_E2E_GAME_VERSION: v0.115.0
         run: |
+          set -o pipefail
           RESUME_FLAG=""
           LATEST=$(ls -t ../ppo_out/state_*.pt ../ppo_out/ckpt_*.pt 2>/dev/null | head -n 1 || true)
           if [ -n "$LATEST" ]; then
