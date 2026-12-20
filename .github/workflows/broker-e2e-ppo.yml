@@ -60,6 +60,7 @@ jobs:
           PYTHONPATH: python
           STS2_GAME_VERSION: v0.115.0
           STS2_E2E_GAME_VERSION: v0.115.0
+          STS2_E2E_CHARACTER: Broker
         run: |
           set -o pipefail
           RESUME_FLAG=""

@@ -978,7 +978,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                                 view.act_floor,
                                                 view.relics.len(),
                                             );
-                                            5.5 * (vn.predict(&pf) - v_base)
+                                            3.5 * (vn.predict(&pf) - v_base)
                                         } else {
                                             0.0
                                         };

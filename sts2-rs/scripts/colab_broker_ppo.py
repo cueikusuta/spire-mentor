@@ -37,6 +37,7 @@ def main():
     env["PYTHONPATH"] = str(repo / "sts2-pycli/python")
     env["STS2_GAME_VERSION"] = "v0.115.0"
     env["STS2_E2E_GAME_VERSION"] = "v0.115.0"
+    env["STS2_E2E_CHARACTER"] = "Broker"
 
     cmd = [
         "python3", "-u", "-m", "ppo.e2e.learner", "train",
