@@ -149,7 +149,7 @@ jobs:
           python3 sts2-rs/scripts/train_broker_valuenet.py \
             --traj-glob "traj_shards/**/traj_*.csv" \
             --out model_out/broker_valuenet.txt \
-            --epochs 50 | tee model_out/valuenet_train.log
+            --epochs 65 | tee model_out/valuenet_train.log
       - name: Held-out Evaluation with BrokerValueNet (100/200 & 250/600)
         run: |
           BIN_FILE=$(find work -name "broker_balance" -type f | head -n 1)

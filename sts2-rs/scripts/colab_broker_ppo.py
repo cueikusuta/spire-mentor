@@ -43,6 +43,7 @@ def main():
         "python3", "-u", "-m", "ppo.e2e.learner", "train",
         "--save-dir", str(save_dir),
         "--character", "Broker",
+        "--filled", "chars",
         "--rust-env", "true",
         "--workers", "8",
         "--n-envs", "16",

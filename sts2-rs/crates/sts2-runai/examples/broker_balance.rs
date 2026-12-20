@@ -992,10 +992,12 @@ impl RunPolicy for BrokerMetaPolicy {
                                     + 0.0030 * excess * excess;
                                 let act_skip_adj = if view.act_index == 0 && deck_pairs.len() < 18 {
                                     -0.12
-                                } else if view.act_index >= 1 && deck_pairs.len() >= 34 {
-                                    0.36
-                                } else if view.act_index >= 1 && deck_pairs.len() >= 28 {
-                                    0.18
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 35 {
+                                    0.65
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 30 {
+                                    0.42
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 26 {
+                                    0.20
                                 } else {
                                     0.0
                                 };
@@ -1078,16 +1080,21 @@ impl RunPolicy for BrokerMetaPolicy {
                             }
                         }
                         MapPointType::RestSite => {
-                            if hp_ratio <= 0.45 || has_key_upg {
+                            if (view.act_index >= 2 && hp_ratio <= 0.62) || hp_ratio <= 0.45 {
+                                0.55
+                            } else if has_key_upg {
                                 0.48
                             } else {
                                 0.10
                             }
                         }
                         MapPointType::Elite => {
-                            if hp_ratio <= 0.42 {
+                            if hp_ratio <= 0.42 || (view.act_index >= 2 && hp_ratio <= 0.60) {
                                 -0.65
-                            } else if hp_ratio >= 0.72 && view.deck.len() >= 14 {
+                            } else if ((view.act_index >= 2 && hp_ratio >= 0.78)
+                                || (view.act_index < 2 && hp_ratio >= 0.72))
+                                && view.deck.len() >= 14
+                            {
                                 0.35
                             } else {
                                 0.0

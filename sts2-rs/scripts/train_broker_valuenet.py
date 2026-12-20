@@ -11,7 +11,7 @@ from torch.utils.data import TensorDataset, DataLoader
 
 
 class BrokerValueNet(nn.Module):
-    def __init__(self, d_in: int = 94, d_h1: int = 128, d_h2: int = 64):
+    def __init__(self, d_in: int = 94, d_h1: int = 192, d_h2: int = 96):
         super().__init__()
         self.d_in, self.d_h1, self.d_h2 = d_in, d_h1, d_h2
         self.fc1 = nn.Linear(d_in, d_h1)

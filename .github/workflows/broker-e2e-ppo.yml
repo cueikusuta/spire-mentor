@@ -71,6 +71,7 @@ jobs:
           python3 -u -m ppo.e2e.learner train \
             --save-dir ../ppo_out \
             --character Broker \
+            --filled chars \
             --rust-env true \
             --workers 4 \
             --n-envs 8 \
