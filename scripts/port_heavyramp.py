@@ -262,7 +262,7 @@ for fn_name, cid in spec_fns:
         specs_out.append(f"        cost: 1,")
         specs_out.append(f"        card_type: CardType::Skill,")
         specs_out.append(f"        target_type: TargetType::Self_,")
-        specs_out.append(f"        rarity: CardRarity::Special,")
+        specs_out.append(f"        rarity: CardRarity::Token,")
         specs_out.append(f"        base_damage: 0,")
         specs_out.append(f"        base_block: 0,")
         specs_out.append(f"        keywords: CardKeywords::NONE,")
@@ -272,7 +272,7 @@ for fn_name, cid in spec_fns:
         specs_out.append("")
 
 specs_out.append("#[must_use]")
-specs_out.append("pub fn broker_upgrade_delta(id: CardId) -> Option<CardUpgradeDelta> {")
+specs_out.append("pub fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {")
 specs_out.append("    match id {")
 for cid, c in cid_to_hr.items():
     dc = f"Some({c['upg_cost']})" if c["upg_cost"] is not None else "None"
@@ -395,15 +395,13 @@ def gen_card_arm(cid, c):
     elif cls == "RiskyBrace":
         lines.append(f"card_effects::gain_block_player(state, blk);")
         lines.append(f"state.player.broker.hr_heavy_energy += 1;")
-        lines.append(f"let pid = state.player.creature_uid;")
-        lines.append(f"let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Vulnerable, 1);")
+        lines.append(f"if let Some(pid) = state.player.creature_uid {{ let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Vulnerable, 1); }}")
     elif cls == "EmergencyOverdrive":
         lines.append(f"state.player.energy += if upg {{ 3 }} else {{ 2 }};")
         lines.append(f"state.player.broker.hr_heavy_energy += 1;")
         lines.append(f"state.player.broker.hr_next_eloss += 1;")
     elif cls == "BloodBoiler":
-        lines.append(f"let pid = state.player.creature_uid;")
-        lines.append(f"if let Some(p) = state.creatures.iter_mut().find(|c| c.id == pid.0) {{ p.current_hp = (p.current_hp - 3).max(1); }}")
+        lines.append(f"if let Some(pid) = state.player.creature_uid {{ if let Some(p) = state.creatures.iter_mut().find(|c| c.id == pid.0) {{ p.current_hp = (p.current_hp - 3).max(1); }} }}")
         lines.append(f"state.player.broker.hr_heavy_energy += if upg {{ 3 }} else {{ 2 }};")
         lines.append(f"let _ = draw_via_state(state, 1);")
     elif cls == "DiscardCycle":
@@ -489,11 +487,9 @@ def gen_card_arm(cid, c):
             else:
                 lines.append(f"apply_power_target(state, tid, PowerKind::Weak, {cweak});")
         if c["str"] > 0:
-            lines.append(f"let pid = state.player.creature_uid;")
-            lines.append(f"let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Strength, {cstr});")
+            lines.append(f"if let Some(pid) = state.player.creature_uid {{ let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Strength, {cstr}); }}")
         if c["dex"] > 0:
-            lines.append(f"let pid = state.player.creature_uid;")
-            lines.append(f"let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Dexterity, {cdex});")
+            lines.append(f"if let Some(pid) = state.player.creature_uid {{ let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Dexterity, {cdex}); }}")
 
         # Heavy Energy gain
         if "HeavyEnergyPower" in pb:

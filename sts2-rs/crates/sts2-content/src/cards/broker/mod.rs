@@ -198,8 +198,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             // RiskyBrace (RiskyBrace)
             card_effects::gain_block_player(state, blk);
             state.player.broker.hr_heavy_energy += 1;
-            let pid = state.player.creature_uid;
-            let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Vulnerable, 1);
+            if let Some(pid) = state.player.creature_uid { let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Vulnerable, 1); }
         }
         CardId::BreakageInsurance => {
             // SteamBurst (SteamBurst)
@@ -311,8 +310,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::ReturnStock => {
             // BloodBoiler (BloodBoiler)
-            let pid = state.player.creature_uid;
-            if let Some(p) = state.creatures.iter_mut().find(|c| c.id == pid.0) { p.current_hp = (p.current_hp - 3).max(1); }
+            if let Some(pid) = state.player.creature_uid { if let Some(p) = state.creatures.iter_mut().find(|c| c.id == pid.0) { p.current_hp = (p.current_hp - 3).max(1); } }
             state.player.broker.hr_heavy_energy += if upg { 3 } else { 2 };
             let _ = draw_via_state(state, 1);
         }
