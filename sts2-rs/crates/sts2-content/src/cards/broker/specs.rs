@@ -131,7 +131,7 @@ pub const fn swing_bell() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 38,
+        base_damage: 42,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -178,7 +178,7 @@ pub const fn stock_sort() -> CardSpec {
     CardSpec {
         id: CardId::StockSort,
         name: "CITADEL_IGNITION",
-        cost: 9,
+        cost: 7,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -370,7 +370,7 @@ pub const fn stocktaking() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
-        base_block: 10,
+        base_block: 8,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -403,7 +403,7 @@ pub const fn triple_loan() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Rare,
-        base_damage: 18,
+        base_damage: 22,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -1967,7 +1967,7 @@ pub fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::CashOut => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(10), keywords: None }),
         CardId::Installment => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
         CardId::StopLoss => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(7), keywords: None }),
-        CardId::TripleLoan => Some(CardUpgradeDelta { cost: None, base_damage: Some(24), base_block: None, keywords: None }),
+        CardId::TripleLoan => Some(CardUpgradeDelta { cost: None, base_damage: Some(28), base_block: None, keywords: None }),
         CardId::Layaway => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
         CardId::SupplyRoute => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(28), keywords: None }),
         CardId::RoughHandling => Some(CardUpgradeDelta { cost: None, base_damage: Some(65), base_block: None, keywords: None }),

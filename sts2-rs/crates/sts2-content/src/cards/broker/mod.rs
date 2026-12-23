@@ -116,13 +116,14 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::MassSeizure => {
             // GravityCollapse (GravityCollapse)
-            let mult = if upg { 6 } else { 4 };
+            let mult = if upg { 7 } else { 5 };
             let bonus = state.player.broker.hr_heavy_energy.max(0) * mult;
             deal_aoe(state, dmg + bonus, cid);
         }
         CardId::StockSort => {
             // CitadelIgnition (CitadelIgnition)
             card_effects::gain_block_player(state, blk);
+            state.player.broker.hr_citadel_double += 2;
         }
         CardId::Restock => {
             // HeavyGamble (HeavyGamble)
@@ -461,7 +462,8 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::ReturnToSender => {
             // FieldUpgrade (FieldUpgrade)
-            state.player.broker.hr_turret_up += if upg { 3 } else { 2 };
+            state.player.broker.hr_turret_up += if upg { 2 } else { 1 };
+            let _ = draw_via_state(state, 1);
         }
         CardId::CashAdvance => {
             // AutoLoader (AutoLoader)

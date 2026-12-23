@@ -364,7 +364,7 @@ def gen_card_arm(cid, c):
         lines.append(f"let extra = if state.player.broker.hr_heavy_energy > 0 {{ if upg {{ 3 }} else {{ 2 }} }} else {{ 0 }};")
         lines.append(f"card_effects::gain_block_player(state, blk + extra);")
     elif cls == "GravityCollapse":
-        lines.append(f"let mult = if upg {{ 6 }} else {{ 4 }};")
+        lines.append(f"let mult = if upg {{ 7 }} else {{ 5 }};")
         lines.append(f"let bonus = state.player.broker.hr_heavy_energy.max(0) * mult;")
         lines.append(f"deal_aoe(state, dmg + bonus, cid);")
     elif cls == "ExecutionCannon":
@@ -418,7 +418,11 @@ def gen_card_arm(cid, c):
         lines.append(f"let _ = draw_via_state(state, if upg {{ 3 }} else {{ 2 }});")
         lines.append(f"state.player.broker.hr_next_heavy += 1;")
     elif cls == "FieldUpgrade":
-        lines.append(f"state.player.broker.hr_turret_up += if upg {{ 3 }} else {{ 2 }};")
+        lines.append(f"state.player.broker.hr_turret_up += if upg {{ 2 }} else {{ 1 }};")
+        lines.append(f"let _ = draw_via_state(state, 1);")
+    elif cls == "CitadelIgnition":
+        lines.append(f"card_effects::gain_block_player(state, blk);")
+        lines.append(f"state.player.broker.hr_citadel_double += 2;")
     elif cls == "CoreIgnite":
         lines.append(f"state.player.broker.hr_heavy_energy += if upg {{ 4 }} else {{ 3 }};")
         lines.append(f"state.player.broker.hr_heavy_supply += 1;")

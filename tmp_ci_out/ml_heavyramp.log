@@ -1,0 +1,87 @@
+=== PHASE 3: BROKER FULL-GAME ML OPTIMIZATION & CARD BALANCE (sims=100/200) ===
+[Held-out Test (Pre-ML)    ] n=64 ( 21.5s) | ok=64 | Act1= 75.0% | Act2= 17.2% | Win=  0.0% | score=45.38 | relics=7.6 | deck=25.6
+[Train Epoch 1 (eps=0.42)  ] n=256 ( 80.4s) | ok=256 | Act1= 67.2% | Act2= 16.0% | Win=  1.2% | score=43.77 | relics=7.7 | deck=23.3
+[Train Epoch 2 (eps=0.39)  ] n=256 (125.7s) | ok=256 | Act1= 80.5% | Act2= 42.6% | Win= 16.4% | score=58.72 | relics=9.5 | deck=24.0
+[Train Epoch 3 (eps=0.32)  ] n=256 (131.6s) | ok=256 | Act1= 87.5% | Act2= 47.3% | Win= 19.9% | score=62.49 | relics=9.7 | deck=26.6
+[Val Epoch 3               ] n=64 ( 35.3s) | ok=64 | Act1= 90.6% | Act2= 59.4% | Win= 28.1% | score=69.13 | relics=10.6 | deck=28.5
+[Train Epoch 4 (eps=0.22)  ] n=256 (134.7s) | ok=256 | Act1= 87.5% | Act2= 53.5% | Win= 21.5% | score=65.37 | relics=10.2 | deck=29.2
+[Val Epoch 4               ] n=64 ( 35.9s) | ok=64 | Act1= 98.4% | Act2= 67.2% | Win= 37.5% | score=76.32 | relics=11.5 | deck=30.7
+[Train Epoch 5 (eps=0.12)  ] n=256 (168.1s) | ok=255 | Act1= 92.6% | Act2= 60.2% | Win= 28.1% | score=70.40 | relics=10.7 | deck=30.6
+[Val Epoch 5               ] n=64 ( 40.5s) | ok=64 | Act1= 98.4% | Act2= 78.1% | Win= 39.1% | score=79.51 | relics=12.0 | deck=31.9
+[Train Epoch 6 (eps=0.05)  ] n=256 (160.0s) | ok=256 | Act1= 94.9% | Act2= 69.1% | Win= 35.9% | score=75.95 | relics=11.6 | deck=30.9
+[Val Epoch 6               ] n=64 ( 38.1s) | ok=64 | Act1= 95.3% | Act2= 71.9% | Win= 37.5% | score=76.95 | relics=11.3 | deck=31.7
+[Train Epoch 7 (eps=0.02)  ] n=256 (157.2s) | ok=256 | Act1= 93.8% | Act2= 66.0% | Win= 35.2% | score=73.97 | relics=11.1 | deck=31.3
+[Val Epoch 7               ] n=64 ( 40.8s) | ok=64 | Act1=100.0% | Act2= 79.7% | Win= 42.2% | score=80.62 | relics=12.0 | deck=33.2
+[Val SWA(top2)             ] n=64 ( 39.5s) | ok=64 | Act1= 95.3% | Act2= 76.6% | Win= 43.8% | score=79.72 | relics=11.7 | deck=32.0
+[Val SWA(top3)             ] n=64 ( 38.4s) | ok=64 | Act1= 95.3% | Act2= 76.6% | Win= 40.6% | score=79.23 | relics=11.8 | deck=32.1
+[Refine Epoch 7 (100/200)  ] n=128 ( 82.2s) | ok=128 | Act1= 96.9% | Act2= 71.9% | Win= 37.5% | score=77.42 | relics=11.9 | deck=32.7
+[Val Refine Epoch 7        ] n=64 ( 39.0s) | ok=64 | Act1= 98.4% | Act2= 75.0% | Win= 46.9% | score=80.65 | relics=11.7 | deck=32.7
+[Val PostRef SWA           ] n=64 ( 38.4s) | ok=64 | Act1=100.0% | Act2= 76.6% | Win= 46.9% | score=81.32 | relics=11.8 | deck=33.0
+  [Selected best validation checkpoint: val_score=81.32]
+  [Saved weights to broker_weights.tsv (cards=80, pairs=2765, relics=238, skip=0.059, deck_pen=0.045)]
+[Held-out Test (Post-ML)   ] n=64 ( 41.0s) | ok=64 | Act1=100.0% | Act2= 84.4% | Win= 40.6% | score=83.02 | relics=12.0 | deck=33.8
+  => Held-out ML lift: +37.65 progress score
+
+=== HELD-OUT HEAD-TO-HEAD (seeds 1001..=1064, n=64, A0, MCTS 100/200) ===
+[Broker (Post-ML 100/200)  ] n=64 ( 41.2s) | ok=64 | Act1=100.0% | Act2= 84.4% | Win= 40.6% | score=83.02 | relics=12.0 | deck=33.8
+[Broker (Post-ML 250/600)  ] n=64 (114.0s) | ok=64 | Act1=100.0% | Act2= 81.2% | Win= 51.6% | score=84.87 | relics=12.0 | deck=33.7
+[Balance Dataset (eps=0.20)] n=256 (166.5s) | ok=256 | Act1= 91.0% | Act2= 62.5% | Win= 27.7% | score=70.53 | relics=10.6 | deck=30.9
+
+--- TOP 10 STRONGEST CARDS (shrunk progress lift) ---
+  VipTreatment           n= 44 shrunk_lift=+12.41 raw=+14.66 Act1=100.0% Act2= 84.1% Win= 50.0%
+  BargainBlitz           n=100 shrunk_lift=+12.07 raw=+13.03 Act1=100.0% Act2= 84.0% Win= 45.0%
+  Backyard               n= 61 shrunk_lift=+11.78 raw=+13.32 Act1= 98.4% Act2= 86.9% Win= 45.9%
+  CashAdvance            n= 38 shrunk_lift=+10.47 raw=+12.68 Act1=100.0% Act2= 81.6% Win= 50.0%
+  OnARoll                n= 57 shrunk_lift= +9.83 raw=+11.21 Act1= 98.2% Act2= 82.5% Win= 42.1%
+  GlassKnife             n= 33 shrunk_lift= +9.73 raw=+12.09 Act1=100.0% Act2= 81.8% Win= 45.5%
+  ReturnToSender         n= 99 shrunk_lift= +9.44 raw=+10.20 Act1= 97.0% Act2= 78.8% Win= 42.4%
+  CurseReturn            n=100 shrunk_lift= +8.96 raw= +9.68 Act1= 98.0% Act2= 78.0% Win= 41.0%
+  Stocktaking            n=102 shrunk_lift= +8.81 raw= +9.50 Act1= 99.0% Act2= 80.4% Win= 36.3%
+  MassCollection         n= 22 shrunk_lift= +8.65 raw=+11.79 Act1=100.0% Act2= 86.4% Win= 31.8%
+
+--- BOTTOM 10 WEAKEST CARDS (shrunk progress lift) ---
+  StockSort              n= 10 shrunk_lift=-12.06 raw=-21.71 Act1= 80.0% Act2= 30.0% Win=  0.0%
+  MassSeizure            n=  6 shrunk_lift= -8.31 raw=-19.39 Act1= 66.7% Act2= 33.3% Win= 16.7%
+  HiddenLedger           n=  5 shrunk_lift= -7.45 raw=-19.37 Act1= 60.0% Act2= 40.0% Win= 20.0%
+  NightParade            n=  6 shrunk_lift= -6.73 raw=-15.69 Act1= 83.3% Act2= 33.3% Win=  0.0%
+  TripleLoan             n= 27 shrunk_lift= -5.59 raw= -7.24 Act1=100.0% Act2= 44.4% Win= 11.1%
+  AllIn                  n= 14 shrunk_lift= -3.41 raw= -5.35 Act1= 92.9% Act2= 50.0% Win= 14.3%
+  WardOff                n= 22 shrunk_lift= -2.97 raw= -4.05 Act1= 86.4% Act2= 59.1% Win= 22.7%
+  SwingBell              n= 22 shrunk_lift= -2.41 raw= -3.29 Act1= 86.4% Act2= 59.1% Win= 22.7%
+  Overflow               n= 13 shrunk_lift= -1.74 raw= -2.82 Act1= 92.3% Act2= 61.5% Win= 15.4%
+  MasterRepair           n= 32 shrunk_lift= -1.62 raw= -2.03 Act1= 87.5% Act2= 59.4% Win= 25.0%
+
+--- TOP 8 SYNERGY PAIRS (excess lift above sum of singles) ---
+  DoubleDown           x Replica              n=  8 excess= +8.68
+  SupplyRoute          x SpecialOrder         n=  8 excess= +7.12
+  Replica              x CurseReturn          n= 17 excess= +6.49
+  BreakageInsurance    x Backyard             n=  9 excess= +5.94
+  PolishUp             x Patchwork            n=  8 excess= +5.66
+  RoughHandling        x Patchwork            n=  8 excess= +5.60
+  GlassKnife           x CashOut              n= 19 excess= +5.58
+  QuickRush            x FlipOver             n= 10 excess= +5.55
+
+--- TOP 8 UPGRADE VALUE (Post-UG vs Pre-UG progress delta) ---
+  Replica                base_n= 26 upg_n= 20 shrunk_ug_delta=+17.55 raw=+22.81
+  BreakageInsurance      base_n= 30 upg_n= 25 shrunk_ug_delta=+17.38 raw=+21.56
+  CashOut                base_n= 51 upg_n= 71 shrunk_ug_delta=+17.10 raw=+19.12
+  Restock                base_n= 60 upg_n=108 shrunk_ug_delta=+14.27 raw=+15.69
+  CashIn                 base_n= 23 upg_n= 18 shrunk_ug_delta=+13.98 raw=+18.64
+  RustyFlurry            base_n= 59 upg_n= 51 shrunk_ug_delta=+12.96 raw=+14.49
+  SwingBell              base_n= 15 upg_n=  7 shrunk_ug_delta=+12.02 raw=+22.32
+  LastShot               base_n= 40 upg_n= 27 shrunk_ug_delta=+11.83 raw=+14.46
+
+--- DURABILITY CARDS (acquisition-time tracked) ---
+  GlassKnife             dur=2 ever_n= 33 final_n= 33 | Act1=100.0% Act2= 81.8% Win= 45.5% | lift= +9.73
+  Layaway                dur=5 ever_n= 77 final_n= 76 | Act1= 97.4% Act2= 76.6% Win= 33.8% | lift= +7.39
+  LastShot               dur=1 ever_n= 67 final_n= 66 | Act1= 94.0% Act2= 76.1% Win= 28.4% | lift= +4.98
+  RustyFlurry            dur=5 ever_n=110 final_n=108 | Act1= 98.2% Act2= 71.8% Win= 27.3% | lift= +4.65
+  SawBlade               dur=5 ever_n= 11 final_n= 11 | Act1= 90.9% Act2= 81.8% Win= 27.3% | lift= +3.44
+  ClosedToday            dur=2 ever_n=  7 final_n=  6 | Act1=100.0% Act2= 85.7% Win= 14.3% | lift= +2.29
+  MasterBlade            dur=3 ever_n=111 final_n=111 | Act1= 95.5% Act2= 64.9% Win= 25.2% | lift= +1.77
+  TrickBox               dur=3 ever_n= 73 final_n= 72 | Act1= 95.9% Act2= 60.3% Win= 27.4% | lift= +0.97
+  CashOut                dur=3 ever_n=122 final_n=121 | Act1= 93.4% Act2= 62.3% Win= 27.9% | lift= +0.50
+  SwingBell              dur=3 ever_n= 22 final_n= 22 | Act1= 86.4% Act2= 59.1% Win= 22.7% | lift= -2.41
+  NightParade            dur=2 ever_n=  6 final_n=  6 | Act1= 83.3% Act2= 33.3% Win=  0.0% | lift= -6.73
+
+Saved CSV reports to C:\Users\cue\codex_private_project\StS2-miko-mod\broker-sim\out\spire_mentor_balance

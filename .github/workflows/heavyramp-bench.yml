@@ -9,15 +9,15 @@ on:
       bench_runs:
         description: "Runs per character for fair MCTS vanilla vs HeavyRamp bench"
         required: false
-        default: "64"
+        default: "128"
       ml_train:
-        description: "ML training runs for HeavyRamp policy optimization"
+        description: "ML training runs per shard"
         required: false
         default: "256"
       ml_eval:
-        description: "ML held-out eval runs for HeavyRamp card win-rate report"
+        description: "ML held-out eval runs per shard"
         required: false
-        default: "256"
+        default: "512"
       sims:
         description: "MCTS simulations per combat decision"
         required: false
@@ -45,20 +45,20 @@ jobs:
             ${{ runner.os }}-cargo-heavyramp-
             ${{ runner.os }}-cargo-
 
-      - name: Build broker_balance (HeavyRamp port)
+      - name: Build broker_balance (HeavyRamp port Pass 3)
         working-directory: sts2-rs
         run: cargo build --release -p sts2-runai --example broker_balance
 
-      - name: Run Fair MCTS Vanilla vs HeavyRamp Benchmark
+      - name: Run Fair MCTS Vanilla vs HeavyRamp Benchmark (n=128)
         working-directory: sts2-rs
         run: |
           mkdir -p ../bench_out
-          ./target/release/examples/broker_balance bench ${{ inputs.bench_runs || '64' }} ${{ inputs.sims || '100' }} | tee ../bench_out/bench_vanilla_vs_heavyramp.log
+          ./target/release/examples/broker_balance bench ${{ inputs.bench_runs || '128' }} ${{ inputs.sims || '100' }} | tee ../bench_out/bench_vanilla_vs_heavyramp.log
 
-      - name: Run HeavyRamp ML Policy Optimization & Card Win-Rate Analysis
+      - name: Run High-Sample HeavyRamp ML & Card Win-Rate Analysis (eval=512, eps=0.30)
         working-directory: sts2-rs
         run: |
-          ./target/release/examples/broker_balance ml ${{ inputs.ml_train || '256' }} ${{ inputs.ml_eval || '256' }} ${{ inputs.sims || '100' }} 0.20 skip_vanilla | tee ../bench_out/ml_heavyramp.log
+          ./target/release/examples/broker_balance ml ${{ inputs.ml_train || '256' }} ${{ inputs.ml_eval || '512' }} ${{ inputs.sims || '100' }} 0.30 skip_vanilla | tee ../bench_out/ml_heavyramp.log
           cp -r broker_balance_out ../bench_out/ 2>/dev/null || true
 
       - name: Upload Benchmark Artifacts
