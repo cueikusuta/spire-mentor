@@ -1,14 +1,15 @@
-//! Auto-generated Broker Mod CardSpecs & Upgrade deltas (117 single-player cards).
-//! Ground truth: `StS2-miko-mod/Broker/BrokerCode/Cards/*.cs`.
+//! Auto-generated HeavyRamp Mod CardSpecs & Upgrade deltas (83 live cards mapped to Broker slots).
+//! Ground truth: `StS2-HeavyRamp/HeavyRamp/HeavyRampCode/Cards/HeavyRampCards.cs`.
 
 use sts2_core::cards::{CardId, CardType, TargetType};
 use crate::cards::types::{CardKeywords, CardRarity, CardSpec, CardUpgradeDelta};
 
 #[must_use]
 pub const fn strike_broker() -> CardSpec {
+    // HeavyRamp: HeavyStrike (HeavyStrike)
     CardSpec {
         id: CardId::StrikeBroker,
-        name: "STRIKE_BROKER",
+        name: "HEAVY_STRIKE",
         cost: 1,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
@@ -22,9 +23,10 @@ pub const fn strike_broker() -> CardSpec {
 
 #[must_use]
 pub const fn defend_broker() -> CardSpec {
+    // HeavyRamp: HeavyDefend (HeavyDefend)
     CardSpec {
         id: CardId::DefendBroker,
-        name: "DEFEND_BROKER",
+        name: "HEAVY_DEFEND",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
@@ -38,14 +40,15 @@ pub const fn defend_broker() -> CardSpec {
 
 #[must_use]
 pub const fn junk_dagger() -> CardSpec {
+    // HeavyRamp: HeavyBlow (HeavyBlow)
     CardSpec {
         id: CardId::JunkDagger,
-        name: "JUNK_DAGGER",
-        cost: 1,
+        name: "HEAVY_BLOW",
+        cost: 3,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Basic,
-        base_damage: 12,
+        base_damage: 15,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -56,13 +59,13 @@ pub const fn junk_dagger() -> CardSpec {
 pub const fn tattered_shield() -> CardSpec {
     CardSpec {
         id: CardId::TatteredShield,
-        name: "TATTERED_SHIELD",
+        name: "UNUSED_TATTEREDSHIELD",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Basic,
+        rarity: CardRarity::Special,
         base_damage: 0,
-        base_block: 13,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -72,44 +75,46 @@ pub const fn tattered_shield() -> CardSpec {
 pub const fn broker_curse() -> CardSpec {
     CardSpec {
         id: CardId::BrokerCurse,
-        name: "BROKER_CURSE",
-        cost: -1,
-        card_type: CardType::Curse,
-        target_type: TargetType::None,
-        rarity: CardRarity::Curse,
+        name: "UNUSED_BROKERCURSE",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::UNPLAYABLE,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn keep_strike() -> CardSpec {
+    // HeavyRamp: LevelGround (LevelGround)
     CardSpec {
         id: CardId::KeepStrike,
-        name: "KEEP_STRIKE",
-        cost: 1,
+        name: "LEVEL_GROUND",
+        cost: 2,
         card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
+        target_type: TargetType::AllEnemies,
         rarity: CardRarity::Common,
-        base_damage: 9,
+        base_damage: 10,
         base_block: 0,
-        keywords: CardKeywords::RETAIN,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn saw_blade() -> CardSpec {
+    // HeavyRamp: RecycleBin (RecycleBin)
     CardSpec {
         id: CardId::SawBlade,
-        name: "SAW_BLADE",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 12,
+        name: "RECYCLE_BIN",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -118,14 +123,15 @@ pub const fn saw_blade() -> CardSpec {
 
 #[must_use]
 pub const fn swing_bell() -> CardSpec {
+    // HeavyRamp: HeavyCannon (HeavyCannon)
     CardSpec {
         id: CardId::SwingBell,
-        name: "SWING_BELL",
-        cost: 1,
+        name: "HEAVY_CANNON",
+        cost: 4,
         card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Common,
-        base_damage: 11,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Uncommon,
+        base_damage: 38,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -134,14 +140,15 @@ pub const fn swing_bell() -> CardSpec {
 
 #[must_use]
 pub const fn glass_knife() -> CardSpec {
+    // HeavyRamp: IronJuggernaut (IronJuggernaut)
     CardSpec {
         id: CardId::GlassKnife,
-        name: "GLASS_KNIFE",
-        cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 12,
+        name: "IRON_JUGGERNAUT",
+        cost: 3,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Rare,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -150,14 +157,15 @@ pub const fn glass_knife() -> CardSpec {
 
 #[must_use]
 pub const fn mass_seizure() -> CardSpec {
+    // HeavyRamp: GravityCollapse (GravityCollapse)
     CardSpec {
         id: CardId::MassSeizure,
-        name: "MASS_SEIZURE",
-        cost: 2,
+        name: "GRAVITY_COLLAPSE",
+        cost: 3,
         card_type: CardType::Attack,
         target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Common,
-        base_damage: 11,
+        rarity: CardRarity::Rare,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -166,31 +174,33 @@ pub const fn mass_seizure() -> CardSpec {
 
 #[must_use]
 pub const fn stock_sort() -> CardSpec {
+    // HeavyRamp: CitadelIgnition (CitadelIgnition)
     CardSpec {
         id: CardId::StockSort,
-        name: "STOCK_SORT",
-        cost: 0,
+        name: "CITADEL_IGNITION",
+        cost: 9,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Common,
+        rarity: CardRarity::Rare,
         base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        base_block: 60,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn restock() -> CardSpec {
+    // HeavyRamp: HeavyGamble (HeavyGamble)
     CardSpec {
         id: CardId::Restock,
-        name: "RESTOCK",
-        cost: 2,
+        name: "HEAVY_GAMBLE",
+        cost: 0,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 11,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -198,14 +208,15 @@ pub const fn restock() -> CardSpec {
 
 #[must_use]
 pub const fn shakedown() -> CardSpec {
+    // HeavyRamp: FoundryWork (FoundryWork)
     CardSpec {
         id: CardId::Shakedown,
-        name: "SHAKEDOWN",
-        cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 7,
+        name: "FOUNDRY_WORK",
+        cost: 2,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -214,15 +225,16 @@ pub const fn shakedown() -> CardSpec {
 
 #[must_use]
 pub const fn cash_out() -> CardSpec {
+    // HeavyRamp: DeckPeekGuard (DeckPeekGuard)
     CardSpec {
         id: CardId::CashOut,
-        name: "CASH_OUT",
-        cost: 0,
+        name: "DECK_PEEK_GUARD",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 0,
+        base_block: 7,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -230,9 +242,10 @@ pub const fn cash_out() -> CardSpec {
 
 #[must_use]
 pub const fn black_deal() -> CardSpec {
+    // HeavyRamp: DiscardCycle (DiscardCycle)
     CardSpec {
         id: CardId::BlackDeal,
-        name: "BLACK_DEAL",
+        name: "DISCARD_CYCLE",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
@@ -246,14 +259,15 @@ pub const fn black_deal() -> CardSpec {
 
 #[must_use]
 pub const fn loan_strike() -> CardSpec {
+    // HeavyRamp: MomentumWheel (MomentumWheel)
     CardSpec {
         id: CardId::LoanStrike,
-        name: "LOAN_STRIKE",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 15,
+        name: "MOMENTUM_WHEEL",
+        cost: 1,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -262,10 +276,62 @@ pub const fn loan_strike() -> CardSpec {
 
 #[must_use]
 pub const fn installment() -> CardSpec {
+    // HeavyRamp: SecondLapStrike (SecondLapStrike)
     CardSpec {
         id: CardId::Installment,
-        name: "INSTALLMENT",
+        name: "SECOND_LAP_STRIKE",
+        cost: 1,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Uncommon,
+        base_damage: 7,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn hush_money() -> CardSpec {
+    // HeavyRamp: ShuffleBarrier (ShuffleBarrier)
+    CardSpec {
+        id: CardId::HushMoney,
+        name: "SHUFFLE_BARRIER",
         cost: 2,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Rare,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn quick_rush() -> CardSpec {
+    // HeavyRamp: SolidSlash (SolidSlash)
+    CardSpec {
+        id: CardId::QuickRush,
+        name: "SOLID_SLASH",
+        cost: 1,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Common,
+        base_damage: 7,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn stop_loss() -> CardSpec {
+    // HeavyRamp: GuardStep (GuardStep)
+    CardSpec {
+        id: CardId::StopLoss,
+        name: "GUARD_STEP",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Common,
@@ -277,31 +343,50 @@ pub const fn installment() -> CardSpec {
 }
 
 #[must_use]
-pub const fn hush_money() -> CardSpec {
+pub const fn ward_off() -> CardSpec {
+    // HeavyRamp: TwinStrike (TwinStrike)
     CardSpec {
-        id: CardId::HushMoney,
-        name: "HUSH_MONEY",
+        id: CardId::WardOff,
+        name: "TWIN_STRIKE",
         cost: 2,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Common,
+        base_damage: 6,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn stocktaking() -> CardSpec {
+    // HeavyRamp: TurretShield (TurretShield)
+    CardSpec {
+        id: CardId::Stocktaking,
+        name: "TURRET_SHIELD",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
-        base_block: 8,
+        base_block: 10,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
-pub const fn quick_rush() -> CardSpec {
+pub const fn polish_up() -> CardSpec {
+    // HeavyRamp: WarBanner (WarBanner)
     CardSpec {
-        id: CardId::QuickRush,
-        name: "QUICK_RUSH",
-        cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 3,
+        id: CardId::PolishUp,
+        name: "WAR_BANNER",
+        cost: 1,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -309,15 +394,33 @@ pub const fn quick_rush() -> CardSpec {
 }
 
 #[must_use]
-pub const fn stop_loss() -> CardSpec {
+pub const fn triple_loan() -> CardSpec {
+    // HeavyRamp: Breakthrough (Breakthrough)
     CardSpec {
-        id: CardId::StopLoss,
-        name: "STOP_LOSS",
+        id: CardId::TripleLoan,
+        name: "BREAKTHROUGH",
+        cost: 2,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Rare,
+        base_damage: 18,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn layaway() -> CardSpec {
+    // HeavyRamp: DiscardBolt (DiscardBolt)
+    CardSpec {
+        id: CardId::Layaway,
+        name: "DISCARD_BOLT",
         cost: 1,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Common,
-        base_damage: 9,
+        base_damage: 7,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -325,10 +428,147 @@ pub const fn stop_loss() -> CardSpec {
 }
 
 #[must_use]
-pub const fn ward_off() -> CardSpec {
+pub const fn supply_route() -> CardSpec {
+    // HeavyRamp: RiskyBrace (RiskyBrace)
     CardSpec {
-        id: CardId::WardOff,
-        name: "WARD_OFF",
+        id: CardId::SupplyRoute,
+        name: "RISKY_BRACE",
+        cost: 3,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Common,
+        base_damage: 0,
+        base_block: 22,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn breakage_insurance() -> CardSpec {
+    // HeavyRamp: SteamBurst (SteamBurst)
+    CardSpec {
+        id: CardId::BreakageInsurance,
+        name: "STEAM_BURST",
+        cost: 0,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn rough_handling() -> CardSpec {
+    // HeavyRamp: ColossusSlam (ColossusSlam)
+    CardSpec {
+        id: CardId::RoughHandling,
+        name: "COLOSSUS_SLAM",
+        cost: 8,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Rare,
+        base_damage: 50,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn rusty_flurry() -> CardSpec {
+    // HeavyRamp: TopDeckSmash (TopDeckSmash)
+    CardSpec {
+        id: CardId::RustyFlurry,
+        name: "TOP_DECK_SMASH",
+        cost: 1,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Common,
+        base_damage: 8,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn patchwork() -> CardSpec {
+    // HeavyRamp: ShuffleLottery (ShuffleLottery)
+    CardSpec {
+        id: CardId::Patchwork,
+        name: "SHUFFLE_LOTTERY",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn double_down() -> CardSpec {
+    // HeavyRamp: AvalancheDrop (AvalancheDrop)
+    CardSpec {
+        id: CardId::DoubleDown,
+        name: "AVALANCHE_DROP",
+        cost: 2,
+        card_type: CardType::Attack,
+        target_type: TargetType::AllEnemies,
+        rarity: CardRarity::Uncommon,
+        base_damage: 12,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn silk_veil() -> CardSpec {
+    // HeavyRamp: OverdriveWheel (OverdriveWheel)
+    CardSpec {
+        id: CardId::SilkVeil,
+        name: "OVERDRIVE_WHEEL",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Rare,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn master_blade() -> CardSpec {
+    // HeavyRamp: HeavyJab (HeavyJab)
+    CardSpec {
+        id: CardId::MasterBlade,
+        name: "HEAVY_JAB",
+        cost: 0,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Common,
+        base_damage: 4,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn trick_box() -> CardSpec {
+    // HeavyRamp: OverloadGuard (OverloadGuard)
+    CardSpec {
+        id: CardId::TrickBox,
+        name: "OVERLOAD_GUARD",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
@@ -341,47 +581,33 @@ pub const fn ward_off() -> CardSpec {
 }
 
 #[must_use]
-pub const fn stocktaking() -> CardSpec {
+pub const fn bargain_blitz() -> CardSpec {
+    // HeavyRamp: SteelGuard (SteelGuard)
     CardSpec {
-        id: CardId::Stocktaking,
-        name: "STOCKTAKING",
-        cost: 1,
+        id: CardId::BargainBlitz,
+        name: "STEEL_GUARD",
+        cost: 2,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
-        base_block: 0,
+        base_block: 10,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
-pub const fn polish_up() -> CardSpec {
+pub const fn replica() -> CardSpec {
+    // HeavyRamp: ArmorBreak (ArmorBreak)
     CardSpec {
-        id: CardId::PolishUp,
-        name: "POLISH_UP",
-        cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 8,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn triple_loan() -> CardSpec {
-    CardSpec {
-        id: CardId::TripleLoan,
-        name: "TRIPLE_LOAN",
-        cost: 3,
+        id: CardId::Replica,
+        name: "ARMOR_BREAK",
+        cost: 2,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 8,
+        base_damage: 11,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -389,107 +615,12 @@ pub const fn triple_loan() -> CardSpec {
 }
 
 #[must_use]
-pub const fn layaway() -> CardSpec {
+pub const fn clearance_sale() -> CardSpec {
+    // HeavyRamp: EmergencyOverdrive (EmergencyOverdrive)
     CardSpec {
-        id: CardId::Layaway,
-        name: "LAYAWAY",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Common,
-        base_damage: 0,
-        base_block: 9,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn supply_route() -> CardSpec {
-    CardSpec {
-        id: CardId::SupplyRoute,
-        name: "SUPPLY_ROUTE",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn breakage_insurance() -> CardSpec {
-    CardSpec {
-        id: CardId::BreakageInsurance,
-        name: "BREAKAGE_INSURANCE",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn rough_handling() -> CardSpec {
-    CardSpec {
-        id: CardId::RoughHandling,
-        name: "ROUGH_HANDLING",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn rusty_flurry() -> CardSpec {
-    CardSpec {
-        id: CardId::RustyFlurry,
-        name: "RUSTY_FLURRY",
-        cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Uncommon,
-        base_damage: 4,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn patchwork() -> CardSpec {
-    CardSpec {
-        id: CardId::Patchwork,
-        name: "PATCHWORK",
-        cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Uncommon,
-        base_damage: 10,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn double_down() -> CardSpec {
-    CardSpec {
-        id: CardId::DoubleDown,
-        name: "DOUBLE_DOWN",
-        cost: 1,
+        id: CardId::ClearanceSale,
+        name: "EMERGENCY_OVERDRIVE",
+        cost: 2,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -501,111 +632,16 @@ pub const fn double_down() -> CardSpec {
 }
 
 #[must_use]
-pub const fn silk_veil() -> CardSpec {
-    CardSpec {
-        id: CardId::SilkVeil,
-        name: "SILK_VEIL",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 8,
-        keywords: CardKeywords::EXHAUST,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn master_blade() -> CardSpec {
-    CardSpec {
-        id: CardId::MasterBlade,
-        name: "MASTER_BLADE",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Uncommon,
-        base_damage: 18,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn trick_box() -> CardSpec {
-    CardSpec {
-        id: CardId::TrickBox,
-        name: "TRICK_BOX",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn bargain_blitz() -> CardSpec {
-    CardSpec {
-        id: CardId::BargainBlitz,
-        name: "BARGAIN_BLITZ",
-        cost: 0,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn replica() -> CardSpec {
-    CardSpec {
-        id: CardId::Replica,
-        name: "REPLICA",
-        cost: 0,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn clearance_sale() -> CardSpec {
-    CardSpec {
-        id: CardId::ClearanceSale,
-        name: "CLEARANCE_SALE",
-        cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Uncommon,
-        base_damage: 9,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
 pub const fn sorting() -> CardSpec {
+    // HeavyRamp: IronHammer (IronHammer)
     CardSpec {
         id: CardId::Sorting,
-        name: "SORTING",
-        cost: 2,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
+        name: "IRON_HAMMER",
+        cost: 3,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Common,
+        base_damage: 24,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -614,15 +650,16 @@ pub const fn sorting() -> CardSpec {
 
 #[must_use]
 pub const fn safety() -> CardSpec {
+    // HeavyRamp: DelayedSweep (DelayedSweep)
     CardSpec {
         id: CardId::Safety,
-        name: "SAFETY",
+        name: "DELAYED_SWEEP",
         cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
+        card_type: CardType::Attack,
+        target_type: TargetType::AllEnemies,
         rarity: CardRarity::Common,
-        base_damage: 0,
-        base_block: 5,
+        base_damage: 5,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -630,15 +667,16 @@ pub const fn safety() -> CardSpec {
 
 #[must_use]
 pub const fn connoisseur() -> CardSpec {
+    // HeavyRamp: RecoilVent (RecoilVent)
     CardSpec {
         id: CardId::Connoisseur,
-        name: "CONNOISSEUR",
-        cost: 1,
-        card_type: CardType::Power,
+        name: "RECOIL_VENT",
+        cost: 0,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
+        rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 0,
+        base_block: 3,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -646,46 +684,49 @@ pub const fn connoisseur() -> CardSpec {
 
 #[must_use]
 pub const fn bulk_purchase() -> CardSpec {
+    // HeavyRamp: PistonShield (PistonShield)
     CardSpec {
         id: CardId::BulkPurchase,
-        name: "BULK_PURCHASE",
+        name: "PISTON_SHIELD",
         cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Uncommon,
-        base_damage: 5,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Common,
+        base_damage: 0,
+        base_block: 3,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn extra_tab() -> CardSpec {
+    // HeavyRamp: SolidGuard (SolidGuard)
     CardSpec {
         id: CardId::ExtraTab,
-        name: "EXTRA_TAB",
-        cost: 0,
+        name: "SOLID_GUARD",
+        cost: 2,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
+        rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        base_block: 13,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn compound_interest() -> CardSpec {
+    // HeavyRamp: TwinCannon (TwinCannon)
     CardSpec {
         id: CardId::CompoundInterest,
-        name: "COMPOUND_INTEREST",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
+        name: "TWIN_CANNON",
+        cost: 3,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 0,
+        base_damage: 12,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -694,14 +735,15 @@ pub const fn compound_interest() -> CardSpec {
 
 #[must_use]
 pub const fn write_off() -> CardSpec {
+    // HeavyRamp: SiegeRam (SiegeRam)
     CardSpec {
         id: CardId::WriteOff,
-        name: "WRITE_OFF",
+        name: "SIEGE_RAM",
         cost: 4,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 16,
+        base_damage: 28,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -710,186 +752,11 @@ pub const fn write_off() -> CardSpec {
 
 #[must_use]
 pub const fn futures() -> CardSpec {
+    // HeavyRamp: EchoSlam (EchoSlam)
     CardSpec {
         id: CardId::Futures,
-        name: "FUTURES",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::RETAIN,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn guard_slash() -> CardSpec {
-    CardSpec {
-        id: CardId::GuardSlash,
-        name: "GUARD_SLASH",
-        cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Common,
-        base_damage: 6,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn deposit() -> CardSpec {
-    CardSpec {
-        id: CardId::Deposit,
-        name: "DEPOSIT",
+        name: "ECHO_SLAM",
         cost: 3,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 16,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn chain_of_curses() -> CardSpec {
-    CardSpec {
-        id: CardId::ChainOfCurses,
-        name: "CHAIN_OF_CURSES",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn return_stock() -> CardSpec {
-    CardSpec {
-        id: CardId::ReturnStock,
-        name: "RETURN_STOCK",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn pawn_redemption() -> CardSpec {
-    CardSpec {
-        id: CardId::PawnRedemption,
-        name: "PAWN_REDEMPTION",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 8,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn haggle_down() -> CardSpec {
-    CardSpec {
-        id: CardId::HaggleDown,
-        name: "HAGGLE_DOWN",
-        cost: 0,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn hidden_ledger() -> CardSpec {
-    CardSpec {
-        id: CardId::HiddenLedger,
-        name: "HIDDEN_LEDGER",
-        cost: 1,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn curse_return() -> CardSpec {
-    CardSpec {
-        id: CardId::CurseReturn,
-        name: "CURSE_RETURN",
-        cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Uncommon,
-        base_damage: 5,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn master_repair() -> CardSpec {
-    CardSpec {
-        id: CardId::MasterRepair,
-        name: "MASTER_REPAIR",
-        cost: 0,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn cash_in() -> CardSpec {
-    CardSpec {
-        id: CardId::CashIn,
-        name: "CASH_IN",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Uncommon,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn overflow() -> CardSpec {
-    CardSpec {
-        id: CardId::Overflow,
-        name: "OVERFLOW",
-        cost: 2,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
@@ -901,15 +768,203 @@ pub const fn overflow() -> CardSpec {
 }
 
 #[must_use]
-pub const fn mass_collection() -> CardSpec {
+pub const fn guard_slash() -> CardSpec {
+    // HeavyRamp: SalvageShot (SalvageShot)
     CardSpec {
-        id: CardId::MassCollection,
-        name: "MASS_COLLECTION",
+        id: CardId::GuardSlash,
+        name: "SALVAGE_SHOT",
         cost: 1,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 10,
+        base_damage: 6,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn deposit() -> CardSpec {
+    // HeavyRamp: FlurryStrike (FlurryStrike)
+    CardSpec {
+        id: CardId::Deposit,
+        name: "FLURRY_STRIKE",
+        cost: 1,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Uncommon,
+        base_damage: 4,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn chain_of_curses() -> CardSpec {
+    // HeavyRamp: SteamWall (SteamWall)
+    CardSpec {
+        id: CardId::ChainOfCurses,
+        name: "STEAM_WALL",
+        cost: 3,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 14,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn return_stock() -> CardSpec {
+    // HeavyRamp: BloodBoiler (BloodBoiler)
+    CardSpec {
+        id: CardId::ReturnStock,
+        name: "BLOOD_BOILER",
+        cost: 0,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn pawn_redemption() -> CardSpec {
+    // HeavyRamp: SurgeDraw (SurgeDraw)
+    CardSpec {
+        id: CardId::PawnRedemption,
+        name: "SURGE_DRAW",
+        cost: 2,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn haggle_down() -> CardSpec {
+    // HeavyRamp: LapReset (LapReset)
+    CardSpec {
+        id: CardId::HaggleDown,
+        name: "LAP_RESET",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn hidden_ledger() -> CardSpec {
+    // HeavyRamp: CounterWeight (CounterWeight)
+    CardSpec {
+        id: CardId::HiddenLedger,
+        name: "COUNTER_WEIGHT",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn curse_return() -> CardSpec {
+    // HeavyRamp: DelayedCharge (DelayedCharge)
+    CardSpec {
+        id: CardId::CurseReturn,
+        name: "DELAYED_CHARGE",
+        cost: 0,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn master_repair() -> CardSpec {
+    // HeavyRamp: BoilerPressure (BoilerPressure)
+    CardSpec {
+        id: CardId::MasterRepair,
+        name: "BOILER_PRESSURE",
+        cost: 1,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn cash_in() -> CardSpec {
+    // HeavyRamp: ScrapReactor (ScrapReactor)
+    CardSpec {
+        id: CardId::CashIn,
+        name: "SCRAP_REACTOR",
+        cost: 1,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn overflow() -> CardSpec {
+    // HeavyRamp: ShuffleSurge (ShuffleSurge)
+    CardSpec {
+        id: CardId::Overflow,
+        name: "SHUFFLE_SURGE",
+        cost: 1,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn mass_collection() -> CardSpec {
+    // HeavyRamp: GyroDrive (GyroDrive)
+    CardSpec {
+        id: CardId::MassCollection,
+        name: "GYRO_DRIVE",
+        cost: 1,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -918,14 +973,15 @@ pub const fn mass_collection() -> CardSpec {
 
 #[must_use]
 pub const fn rip_off() -> CardSpec {
+    // HeavyRamp: OverclockCore (OverclockCore)
     CardSpec {
         id: CardId::RipOff,
-        name: "RIP_OFF",
+        name: "OVERCLOCK_CORE",
         cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
+        card_type: CardType::Power,
+        target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
-        base_damage: 8,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -934,15 +990,16 @@ pub const fn rip_off() -> CardSpec {
 
 #[must_use]
 pub const fn early_repayment() -> CardSpec {
+    // HeavyRamp: Earthshaker (Earthshaker)
     CardSpec {
         id: CardId::EarlyRepayment,
-        name: "EARLY_REPAYMENT",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Common,
-        base_damage: 0,
-        base_block: 8,
+        name: "EARTHSHAKER",
+        cost: 6,
+        card_type: CardType::Attack,
+        target_type: TargetType::AllEnemies,
+        rarity: CardRarity::Rare,
+        base_damage: 34,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -950,14 +1007,15 @@ pub const fn early_repayment() -> CardSpec {
 
 #[must_use]
 pub const fn joint_liability() -> CardSpec {
+    // HeavyRamp: MeteorHammer (MeteorHammer)
     CardSpec {
         id: CardId::JointLiability,
-        name: "JOINT_LIABILITY",
-        cost: 3,
+        name: "METEOR_HAMMER",
+        cost: 5,
         card_type: CardType::Attack,
         target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Uncommon,
-        base_damage: 18,
+        rarity: CardRarity::Rare,
+        base_damage: 16,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -966,14 +1024,15 @@ pub const fn joint_liability() -> CardSpec {
 
 #[must_use]
 pub const fn junk_storm() -> CardSpec {
+    // HeavyRamp: CycloneBreak (CycloneBreak)
     CardSpec {
         id: CardId::JunkStorm,
-        name: "JUNK_STORM",
-        cost: 1,
+        name: "CYCLONE_BREAK",
+        cost: 3,
         card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
+        target_type: TargetType::AllEnemies,
         rarity: CardRarity::Rare,
-        base_damage: 11,
+        base_damage: 15,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -982,15 +1041,16 @@ pub const fn junk_storm() -> CardSpec {
 
 #[must_use]
 pub const fn closed_today() -> CardSpec {
+    // HeavyRamp: ExecutionCannon (ExecutionCannon)
     CardSpec {
         id: CardId::ClosedToday,
-        name: "CLOSED_TODAY",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
+        name: "EXECUTION_CANNON",
+        cost: 3,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
         rarity: CardRarity::Rare,
-        base_damage: 0,
-        base_block: 30,
+        base_damage: 16,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -998,11 +1058,12 @@ pub const fn closed_today() -> CardSpec {
 
 #[must_use]
 pub const fn on_a_roll() -> CardSpec {
+    // HeavyRamp: CoreIgnite (CoreIgnite)
     CardSpec {
         id: CardId::OnARoll,
-        name: "ON_A_ROLL",
-        cost: 2,
-        card_type: CardType::Power,
+        name: "CORE_IGNITE",
+        cost: 1,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
@@ -1014,15 +1075,16 @@ pub const fn on_a_roll() -> CardSpec {
 
 #[must_use]
 pub const fn backyard() -> CardSpec {
+    // HeavyRamp: BastionOrder (BastionOrder)
     CardSpec {
         id: CardId::Backyard,
-        name: "BACKYARD",
-        cost: 1,
-        card_type: CardType::Power,
+        name: "BASTION_ORDER",
+        cost: 5,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
-        base_block: 0,
+        base_block: 30,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -1030,42 +1092,62 @@ pub const fn backyard() -> CardSpec {
 
 #[must_use]
 pub const fn all_in() -> CardSpec {
+    // HeavyRamp: FullRewind (FullRewind)
     CardSpec {
         id: CardId::AllIn,
-        name: "ALL_IN",
-        cost: 3,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
+        name: "FULL_REWIND",
+        cost: 2,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
-        base_damage: 30,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn unlimited_tab() -> CardSpec {
+    // HeavyRamp: ReserveFuel (ReserveFuel)
     CardSpec {
         id: CardId::UnlimitedTab,
-        name: "UNLIMITED_TAB",
-        cost: 1,
+        name: "RESERVE_FUEL",
+        cost: 0,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn double_contract() -> CardSpec {
+    // HeavyRamp: SteelMirage (SteelMirage)
     CardSpec {
         id: CardId::DoubleContract,
-        name: "DOUBLE_CONTRACT",
-        cost: 1,
+        name: "STEEL_MIRAGE",
+        cost: 2,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Rare,
+        base_damage: 0,
+        base_block: 12,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
+pub const fn pre_open() -> CardSpec {
+    // HeavyRamp: TwinTurnEngine (TwinTurnEngine)
+    CardSpec {
+        id: CardId::PreOpen,
+        name: "TWIN_TURN_ENGINE",
+        cost: 2,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1077,28 +1159,13 @@ pub const fn double_contract() -> CardSpec {
 }
 
 #[must_use]
-pub const fn pre_open() -> CardSpec {
-    CardSpec {
-        id: CardId::PreOpen,
-        name: "PRE_OPEN",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
 pub const fn night_flight() -> CardSpec {
+    // HeavyRamp: PerpetualMotion (PerpetualMotion)
     CardSpec {
         id: CardId::NightFlight,
-        name: "NIGHT_FLIGHT",
-        cost: 0,
-        card_type: CardType::Skill,
+        name: "PERPETUAL_MOTION",
+        cost: 3,
+        card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
@@ -1110,11 +1177,12 @@ pub const fn night_flight() -> CardSpec {
 
 #[must_use]
 pub const fn money_laundering() -> CardSpec {
+    // HeavyRamp: CitadelEngine (CitadelEngine)
     CardSpec {
         id: CardId::MoneyLaundering,
-        name: "MONEY_LAUNDERING",
-        cost: 1,
-        card_type: CardType::Skill,
+        name: "CITADEL_ENGINE",
+        cost: 3,
+        card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
@@ -1126,29 +1194,31 @@ pub const fn money_laundering() -> CardSpec {
 
 #[must_use]
 pub const fn flip_over() -> CardSpec {
+    // HeavyRamp: SupportFire (SupportFire)
     CardSpec {
         id: CardId::FlipOver,
-        name: "FLIP_OVER",
+        name: "SUPPORT_FIRE",
         cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
-        base_damage: 0,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Common,
+        base_damage: 6,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn curse_burst() -> CardSpec {
+    // HeavyRamp: ChainIgnition (ChainIgnition)
     CardSpec {
         id: CardId::CurseBurst,
-        name: "CURSE_BURST",
+        name: "CHAIN_IGNITION",
         cost: 1,
-        card_type: CardType::Power,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
+        rarity: CardRarity::Common,
         base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
@@ -1158,46 +1228,49 @@ pub const fn curse_burst() -> CardSpec {
 
 #[must_use]
 pub const fn extravaganza() -> CardSpec {
+    // HeavyRamp: BunkerTurret (BunkerTurret)
     CardSpec {
         id: CardId::Extravaganza,
-        name: "EXTRAVAGANZA",
+        name: "BUNKER_TURRET",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
+        rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        base_block: 6,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn imitation() -> CardSpec {
+    // HeavyRamp: TestShot (TestShot)
     CardSpec {
         id: CardId::Imitation,
-        name: "IMITATION",
-        cost: 1,
+        name: "TEST_SHOT",
+        cost: 0,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
+        rarity: CardRarity::Uncommon,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn grand_merchant() -> CardSpec {
+    // HeavyRamp: RicochetBuster (RicochetBuster)
     CardSpec {
         id: CardId::GrandMerchant,
-        name: "GRAND_MERCHANT",
-        cost: 3,
-        card_type: CardType::Power,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
-        base_damage: 0,
+        name: "RICOCHET_BUSTER",
+        cost: 2,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
+        rarity: CardRarity::Uncommon,
+        base_damage: 12,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -1206,14 +1279,15 @@ pub const fn grand_merchant() -> CardSpec {
 
 #[must_use]
 pub const fn last_shot() -> CardSpec {
+    // HeavyRamp: CaliberUp (CaliberUp)
     CardSpec {
         id: CardId::LastShot,
-        name: "LAST_SHOT",
-        cost: 3,
+        name: "CALIBER_UP",
+        cost: 1,
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
-        rarity: CardRarity::Rare,
-        base_damage: 77,
+        rarity: CardRarity::Uncommon,
+        base_damage: 7,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -1222,15 +1296,16 @@ pub const fn last_shot() -> CardSpec {
 
 #[must_use]
 pub const fn scatter_shot() -> CardSpec {
+    // HeavyRamp: MirrorArmor (MirrorArmor)
     CardSpec {
         id: CardId::ScatterShot,
-        name: "SCATTER_SHOT",
-        cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::Random,
-        rarity: CardRarity::Rare,
-        base_damage: 6,
-        base_block: 0,
+        name: "MIRROR_ARMOR",
+        cost: 2,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 12,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -1238,15 +1313,16 @@ pub const fn scatter_shot() -> CardSpec {
 
 #[must_use]
 pub const fn night_parade() -> CardSpec {
+    // HeavyRamp: VolleyOrder (VolleyOrder)
     CardSpec {
         id: CardId::NightParade,
-        name: "NIGHT_PARADE",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Rare,
-        base_damage: 10,
-        base_block: 10,
+        name: "VOLLEY_ORDER",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Uncommon,
+        base_damage: 0,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -1254,41 +1330,27 @@ pub const fn night_parade() -> CardSpec {
 
 #[must_use]
 pub const fn return_to_sender() -> CardSpec {
+    // HeavyRamp: FieldUpgrade (FieldUpgrade)
     CardSpec {
         id: CardId::ReturnToSender,
-        name: "RETURN_TO_SENDER",
-        cost: 1,
+        name: "FIELD_UPGRADE",
+        cost: 0,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
+        rarity: CardRarity::Uncommon,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
 pub const fn cash_advance() -> CardSpec {
+    // HeavyRamp: AutoLoader (AutoLoader)
     CardSpec {
         id: CardId::CashAdvance,
-        name: "CASH_ADVANCE",
-        cost: 0,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Rare,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::EXHAUST,
-        ..CardSpec::base()
-    }
-}
-
-#[must_use]
-pub const fn fire_sale() -> CardSpec {
-    CardSpec {
-        id: CardId::FireSale,
-        name: "FIRE_SALE",
+        name: "AUTO_LOADER",
         cost: 1,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
@@ -1301,10 +1363,11 @@ pub const fn fire_sale() -> CardSpec {
 }
 
 #[must_use]
-pub const fn margin_trading() -> CardSpec {
+pub const fn fire_sale() -> CardSpec {
+    // HeavyRamp: CycleLoader (CycleLoader)
     CardSpec {
-        id: CardId::MarginTrading,
-        name: "MARGIN_TRADING",
+        id: CardId::FireSale,
+        name: "CYCLE_LOADER",
         cost: 1,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
@@ -1317,12 +1380,30 @@ pub const fn margin_trading() -> CardSpec {
 }
 
 #[must_use]
+pub const fn margin_trading() -> CardSpec {
+    // HeavyRamp: FullSalvo (FullSalvo)
+    CardSpec {
+        id: CardId::MarginTrading,
+        name: "FULL_SALVO",
+        cost: 3,
+        card_type: CardType::Attack,
+        target_type: TargetType::AllEnemies,
+        rarity: CardRarity::Rare,
+        base_damage: 14,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
+        ..CardSpec::base()
+    }
+}
+
+#[must_use]
 pub const fn special_order() -> CardSpec {
+    // HeavyRamp: OverloadSalvo (OverloadSalvo)
     CardSpec {
         id: CardId::SpecialOrder,
-        name: "SPECIAL_ORDER",
+        name: "OVERLOAD_SALVO",
         cost: 2,
-        card_type: CardType::Power,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
@@ -1334,10 +1415,11 @@ pub const fn special_order() -> CardSpec {
 
 #[must_use]
 pub const fn tsukumogami() -> CardSpec {
+    // HeavyRamp: HeavyBattery (HeavyBattery)
     CardSpec {
         id: CardId::Tsukumogami,
-        name: "TSUKUMOGAMI",
-        cost: 1,
+        name: "HEAVY_BATTERY",
+        cost: 2,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1350,10 +1432,11 @@ pub const fn tsukumogami() -> CardSpec {
 
 #[must_use]
 pub const fn vip_treatment() -> CardSpec {
+    // HeavyRamp: EndlessBarrage (EndlessBarrage)
     CardSpec {
         id: CardId::VipTreatment,
-        name: "VIP_TREATMENT",
-        cost: 3,
+        name: "ENDLESS_BARRAGE",
+        cost: 2,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1368,11 +1451,11 @@ pub const fn vip_treatment() -> CardSpec {
 pub const fn black_card() -> CardSpec {
     CardSpec {
         id: CardId::BlackCard,
-        name: "BLACK_CARD",
-        cost: 2,
-        card_type: CardType::Power,
+        name: "UNUSED_BLACKCARD",
+        cost: 1,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Ancient,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
@@ -1384,12 +1467,12 @@ pub const fn black_card() -> CardSpec {
 pub const fn masterpiece() -> CardSpec {
     CardSpec {
         id: CardId::Masterpiece,
-        name: "MASTERPIECE",
+        name: "UNUSED_MASTERPIECE",
         cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Ancient,
-        base_damage: 9,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -1400,14 +1483,14 @@ pub const fn masterpiece() -> CardSpec {
 pub const fn pocket_watch() -> CardSpec {
     CardSpec {
         id: CardId::PocketWatch,
-        name: "POCKET_WATCH",
-        cost: 0,
+        name: "UNUSED_POCKETWATCH",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1416,14 +1499,14 @@ pub const fn pocket_watch() -> CardSpec {
 pub const fn blood_dagger() -> CardSpec {
     CardSpec {
         id: CardId::BloodDagger,
-        name: "BLOOD_DAGGER",
-        cost: 0,
+        name: "UNUSED_BLOODDAGGER",
+        cost: 1,
         card_type: CardType::Skill,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1432,14 +1515,14 @@ pub const fn blood_dagger() -> CardSpec {
 pub const fn mirror_shield() -> CardSpec {
     CardSpec {
         id: CardId::MirrorShield,
-        name: "MIRROR_SHIELD",
-        cost: 0,
+        name: "UNUSED_MIRRORSHIELD",
+        cost: 1,
         card_type: CardType::Skill,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1448,14 +1531,14 @@ pub const fn mirror_shield() -> CardSpec {
 pub const fn heavy_weight() -> CardSpec {
     CardSpec {
         id: CardId::HeavyWeight,
-        name: "HEAVY_WEIGHT",
-        cost: 0,
+        name: "UNUSED_HEAVYWEIGHT",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1464,14 +1547,14 @@ pub const fn heavy_weight() -> CardSpec {
 pub const fn polishing_cloth() -> CardSpec {
     CardSpec {
         id: CardId::PolishingCloth,
-        name: "POLISHING_CLOTH",
-        cost: 0,
+        name: "UNUSED_POLISHINGCLOTH",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1480,14 +1563,14 @@ pub const fn polishing_cloth() -> CardSpec {
 pub const fn bookmark() -> CardSpec {
     CardSpec {
         id: CardId::Bookmark,
-        name: "BOOKMARK",
-        cost: 0,
+        name: "UNUSED_BOOKMARK",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1496,14 +1579,14 @@ pub const fn bookmark() -> CardSpec {
 pub const fn throwing_knife() -> CardSpec {
     CardSpec {
         id: CardId::ThrowingKnife,
-        name: "THROWING_KNIFE",
-        cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
-        base_damage: 7,
+        name: "UNUSED_THROWINGKNIFE",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1512,14 +1595,14 @@ pub const fn throwing_knife() -> CardSpec {
 pub const fn amulet() -> CardSpec {
     CardSpec {
         id: CardId::Amulet,
-        name: "AMULET",
-        cost: 0,
+        name: "UNUSED_AMULET",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
-        base_block: 5,
-        keywords: CardKeywords::EXHAUST,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1528,14 +1611,14 @@ pub const fn amulet() -> CardSpec {
 pub const fn price_tag() -> CardSpec {
     CardSpec {
         id: CardId::PriceTag,
-        name: "PRICE_TAG",
-        cost: 0,
+        name: "UNUSED_PRICETAG",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1544,14 +1627,14 @@ pub const fn price_tag() -> CardSpec {
 pub const fn receipt() -> CardSpec {
     CardSpec {
         id: CardId::Receipt,
-        name: "RECEIPT",
-        cost: 0,
+        name: "UNUSED_RECEIPT",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1560,14 +1643,14 @@ pub const fn receipt() -> CardSpec {
 pub const fn firecracker() -> CardSpec {
     CardSpec {
         id: CardId::Firecracker,
-        name: "FIRECRACKER",
-        cost: 0,
-        card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Token,
-        base_damage: 4,
+        name: "UNUSED_FIRECRACKER",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1576,14 +1659,14 @@ pub const fn firecracker() -> CardSpec {
 pub const fn incense_wood() -> CardSpec {
     CardSpec {
         id: CardId::IncenseWood,
-        name: "INCENSE_WOOD",
+        name: "UNUSED_INCENSEWOOD",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1592,14 +1675,14 @@ pub const fn incense_wood() -> CardSpec {
 pub const fn balance_scale() -> CardSpec {
     CardSpec {
         id: CardId::BalanceScale,
-        name: "BALANCE_SCALE",
+        name: "UNUSED_BALANCESCALE",
         cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
-        base_damage: 8,
-        base_block: 8,
-        keywords: CardKeywords::EXHAUST,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1608,14 +1691,14 @@ pub const fn balance_scale() -> CardSpec {
 pub const fn hourglass() -> CardSpec {
     CardSpec {
         id: CardId::Hourglass,
-        name: "HOURGLASS",
+        name: "UNUSED_HOURGLASS",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1624,14 +1707,14 @@ pub const fn hourglass() -> CardSpec {
 pub const fn triple_needles() -> CardSpec {
     CardSpec {
         id: CardId::TripleNeedles,
-        name: "TRIPLE_NEEDLES",
+        name: "UNUSED_TRIPLENEEDLES",
         cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
-        base_damage: 5,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1640,14 +1723,14 @@ pub const fn triple_needles() -> CardSpec {
 pub const fn chime() -> CardSpec {
     CardSpec {
         id: CardId::Chime,
-        name: "CHIME",
+        name: "UNUSED_CHIME",
         cost: 1,
-        card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Token,
-        base_damage: 11,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1656,14 +1739,14 @@ pub const fn chime() -> CardSpec {
 pub const fn brass_shield() -> CardSpec {
     CardSpec {
         id: CardId::BrassShield,
-        name: "BRASS_SHIELD",
+        name: "UNUSED_BRASSSHIELD",
         cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
-        base_block: 10,
-        keywords: CardKeywords::EXHAUST,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1672,14 +1755,14 @@ pub const fn brass_shield() -> CardSpec {
 pub const fn forged_deed() -> CardSpec {
     CardSpec {
         id: CardId::ForgedDeed,
-        name: "FORGED_DEED",
+        name: "UNUSED_FORGEDDEED",
         cost: 1,
         card_type: CardType::Skill,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1688,14 +1771,14 @@ pub const fn forged_deed() -> CardSpec {
 pub const fn skull_urn() -> CardSpec {
     CardSpec {
         id: CardId::SkullUrn,
-        name: "SKULL_URN",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::Random,
-        rarity: CardRarity::Token,
-        base_damage: 5,
+        name: "UNUSED_SKULLURN",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1704,14 +1787,14 @@ pub const fn skull_urn() -> CardSpec {
 pub const fn treasure_chest() -> CardSpec {
     CardSpec {
         id: CardId::TreasureChest,
-        name: "TREASURE_CHEST",
-        cost: 2,
+        name: "UNUSED_TREASURECHEST",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1720,11 +1803,11 @@ pub const fn treasure_chest() -> CardSpec {
 pub const fn lost_crown() -> CardSpec {
     CardSpec {
         id: CardId::LostCrown,
-        name: "LOST_CROWN",
-        cost: 2,
-        card_type: CardType::Power,
+        name: "UNUSED_LOSTCROWN",
+        cost: 1,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
@@ -1736,14 +1819,14 @@ pub const fn lost_crown() -> CardSpec {
 pub const fn guardian_statue() -> CardSpec {
     CardSpec {
         id: CardId::GuardianStatue,
-        name: "GUARDIAN_STATUE",
-        cost: 2,
+        name: "UNUSED_GUARDIANSTATUE",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
-        base_block: 16,
-        keywords: CardKeywords::EXHAUST,
+        base_block: 0,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1752,14 +1835,14 @@ pub const fn guardian_statue() -> CardSpec {
 pub const fn powder_keg() -> CardSpec {
     CardSpec {
         id: CardId::PowderKeg,
-        name: "POWDER_KEG",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Token,
-        base_damage: 22,
+        name: "UNUSED_POWDERKEG",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1768,14 +1851,14 @@ pub const fn powder_keg() -> CardSpec {
 pub const fn heavy_hammer() -> CardSpec {
     CardSpec {
         id: CardId::HeavyHammer,
-        name: "HEAVY_HAMMER",
-        cost: 2,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
-        base_damage: 14,
+        name: "UNUSED_HEAVYHAMMER",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1784,14 +1867,14 @@ pub const fn heavy_hammer() -> CardSpec {
 pub const fn scapegoat_doll() -> CardSpec {
     CardSpec {
         id: CardId::ScapegoatDoll,
-        name: "SCAPEGOAT_DOLL",
-        cost: 2,
+        name: "UNUSED_SCAPEGOATDOLL",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1800,11 +1883,11 @@ pub const fn scapegoat_doll() -> CardSpec {
 pub const fn lucky_mallet() -> CardSpec {
     CardSpec {
         id: CardId::LuckyMallet,
-        name: "LUCKY_MALLET",
-        cost: 2,
-        card_type: CardType::Power,
+        name: "UNUSED_LUCKYMALLET",
+        cost: 1,
+        card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
         keywords: CardKeywords::NONE,
@@ -1816,14 +1899,14 @@ pub const fn lucky_mallet() -> CardSpec {
 pub const fn guillotine() -> CardSpec {
     CardSpec {
         id: CardId::Guillotine,
-        name: "GUILLOTINE",
-        cost: 3,
-        card_type: CardType::Attack,
-        target_type: TargetType::Enemy,
-        rarity: CardRarity::Token,
-        base_damage: 32,
+        name: "UNUSED_GUILLOTINE",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1832,14 +1915,14 @@ pub const fn guillotine() -> CardSpec {
 pub const fn chain_bomb() -> CardSpec {
     CardSpec {
         id: CardId::ChainBomb,
-        name: "CHAIN_BOMB",
-        cost: 3,
-        card_type: CardType::Attack,
-        target_type: TargetType::AllEnemies,
-        rarity: CardRarity::Token,
-        base_damage: 24,
+        name: "UNUSED_CHAINBOMB",
+        cost: 1,
+        card_type: CardType::Skill,
+        target_type: TargetType::Self_,
+        rarity: CardRarity::Special,
+        base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1848,14 +1931,14 @@ pub const fn chain_bomb() -> CardSpec {
 pub const fn forbidden_tome() -> CardSpec {
     CardSpec {
         id: CardId::ForbiddenTome,
-        name: "FORBIDDEN_TOME",
-        cost: 3,
+        name: "UNUSED_FORBIDDENTOME",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::ETHEREAL.union(CardKeywords::EXHAUST),
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1864,94 +1947,48 @@ pub const fn forbidden_tome() -> CardSpec {
 pub const fn kaleidoscope() -> CardSpec {
     CardSpec {
         id: CardId::Kaleidoscope,
-        name: "KALEIDOSCOPE",
-        cost: 4,
+        name: "UNUSED_KALEIDOSCOPE",
+        cost: 1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
+        rarity: CardRarity::Special,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::ETHEREAL.union(CardKeywords::EXHAUST),
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
 
 #[must_use]
-pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
+pub fn broker_upgrade_delta(id: CardId) -> Option<CardUpgradeDelta> {
     match id {
-        CardId::SpecialOrder => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),
-        CardId::Extravaganza => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::StrikeBroker => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),
-        CardId::DefendBroker => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(8), keywords: None }),
-        CardId::JunkDagger => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
-        CardId::TatteredShield => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(16), keywords: None }),
-        CardId::KeepStrike => Some(CardUpgradeDelta { cost: None, base_damage: Some(12), base_block: None, keywords: None }),
-        CardId::SawBlade => Some(CardUpgradeDelta { cost: None, base_damage: Some(15), base_block: None, keywords: None }),
-        CardId::SwingBell => Some(CardUpgradeDelta { cost: None, base_damage: Some(15), base_block: None, keywords: None }),
-        CardId::GlassKnife => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
-        CardId::MassSeizure => Some(CardUpgradeDelta { cost: None, base_damage: Some(14), base_block: None, keywords: None }),
-        CardId::Restock => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(15), keywords: None }),
-        CardId::Shakedown => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
-        CardId::LoanStrike => Some(CardUpgradeDelta { cost: None, base_damage: Some(20), base_block: None, keywords: None }),
-        CardId::Installment => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(7), keywords: None }),
-        CardId::HushMoney => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(10), keywords: None }),
-        CardId::QuickRush => Some(CardUpgradeDelta { cost: None, base_damage: Some(4), base_block: None, keywords: None }),
-        CardId::StopLoss => Some(CardUpgradeDelta { cost: None, base_damage: Some(12), base_block: None, keywords: None }),
-        CardId::WardOff => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(10), keywords: None }),
-        CardId::PolishUp => Some(CardUpgradeDelta { cost: None, base_damage: Some(11), base_block: None, keywords: None }),
-        CardId::TripleLoan => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
-        CardId::Layaway => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(12), keywords: None }),
-        CardId::SilkVeil => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(12), keywords: None }),
-        CardId::MasterBlade => Some(CardUpgradeDelta { cost: None, base_damage: Some(23), base_block: None, keywords: None }),
-        CardId::ClearanceSale => Some(CardUpgradeDelta { cost: None, base_damage: Some(12), base_block: None, keywords: None }),
-        CardId::Safety => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(8), keywords: None }),
-        CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(7), base_block: None, keywords: None }),
-        CardId::WriteOff => Some(CardUpgradeDelta { cost: None, base_damage: Some(20), base_block: None, keywords: None }),
-        CardId::GuardSlash => Some(CardUpgradeDelta { cost: None, base_damage: Some(8), base_block: None, keywords: None }),
-        CardId::Deposit => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(20), keywords: None }),
-        CardId::PawnRedemption => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(11), keywords: None }),
-        CardId::CurseReturn => Some(CardUpgradeDelta { cost: None, base_damage: Some(8), base_block: None, keywords: None }),
-        CardId::Overflow => Some(CardUpgradeDelta { cost: None, base_damage: Some(19), base_block: None, keywords: None }),
-        CardId::RipOff => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
-        CardId::EarlyRepayment => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(10), keywords: None }),
-        CardId::JointLiability => Some(CardUpgradeDelta { cost: None, base_damage: Some(24), base_block: None, keywords: None }),
-        CardId::ClosedToday => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(40), keywords: None }),
-        CardId::AllIn => Some(CardUpgradeDelta { cost: None, base_damage: Some(38), base_block: None, keywords: None }),
-        CardId::LastShot => Some(CardUpgradeDelta { cost: None, base_damage: Some(99), base_block: None, keywords: None }),
-        CardId::ScatterShot => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),
-        CardId::NightParade => Some(CardUpgradeDelta { cost: None, base_damage: Some(13), base_block: Some(13), keywords: None }),
-        CardId::Masterpiece => Some(CardUpgradeDelta { cost: None, base_damage: Some(12), base_block: None, keywords: None }),
-        CardId::ThrowingKnife => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
-        CardId::Amulet => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(8), keywords: None }),
-        CardId::Firecracker => Some(CardUpgradeDelta { cost: None, base_damage: Some(6), base_block: None, keywords: None }),
-        CardId::BalanceScale => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: Some(10), keywords: None }),
-        CardId::TripleNeedles => Some(CardUpgradeDelta { cost: None, base_damage: Some(6), base_block: None, keywords: None }),
-        CardId::Chime => Some(CardUpgradeDelta { cost: None, base_damage: Some(14), base_block: None, keywords: None }),
-        CardId::BrassShield => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(13), keywords: None }),
-        CardId::SkullUrn => Some(CardUpgradeDelta { cost: None, base_damage: Some(6), base_block: None, keywords: None }),
-        CardId::GuardianStatue => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(22), keywords: None }),
-        CardId::PowderKeg => Some(CardUpgradeDelta { cost: None, base_damage: Some(25), base_block: None, keywords: None }),
-        CardId::HeavyHammer => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
-        CardId::Guillotine => Some(CardUpgradeDelta { cost: None, base_damage: Some(42), base_block: None, keywords: None }),
-        CardId::ChainBomb => Some(CardUpgradeDelta { cost: None, base_damage: Some(28), base_block: None, keywords: None }),
-        CardId::RustyFlurry => Some(CardUpgradeDelta { cost: None, base_damage: Some(4), base_block: None, keywords: None }),
-        CardId::CompoundInterest => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::HiddenLedger => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::MasterRepair => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: None }),
-        CardId::CashIn => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::DoubleContract => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::MoneyLaundering => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::ReturnToSender => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::Tsukumogami => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
-        CardId::OnARoll => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),
-        CardId::BlackCard => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),
-        CardId::GrandMerchant => Some(CardUpgradeDelta { cost: Some(2), base_damage: None, base_block: None, keywords: None }),
-        CardId::VipTreatment => Some(CardUpgradeDelta { cost: Some(2), base_damage: None, base_block: None, keywords: None }),
-        CardId::SupplyRoute => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::INNATE) }),
-        CardId::Backyard => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::INNATE) }),
-        CardId::CashAdvance => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::EXHAUST.union(CardKeywords::RETAIN)) }),
-        CardId::ForbiddenTome => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::NONE) }),
-        CardId::UnlimitedTab => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
+        CardId::JunkDagger => Some(CardUpgradeDelta { cost: None, base_damage: Some(20), base_block: None, keywords: None }),
+        CardId::KeepStrike => Some(CardUpgradeDelta { cost: None, base_damage: Some(14), base_block: None, keywords: None }),
+        CardId::CashOut => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(10), keywords: None }),
+        CardId::Installment => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
+        CardId::StopLoss => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(7), keywords: None }),
+        CardId::TripleLoan => Some(CardUpgradeDelta { cost: None, base_damage: Some(24), base_block: None, keywords: None }),
+        CardId::Layaway => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
+        CardId::SupplyRoute => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(28), keywords: None }),
+        CardId::RoughHandling => Some(CardUpgradeDelta { cost: None, base_damage: Some(65), base_block: None, keywords: None }),
+        CardId::RustyFlurry => Some(CardUpgradeDelta { cost: None, base_damage: Some(11), base_block: None, keywords: None }),
+        CardId::DoubleDown => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
+        CardId::BargainBlitz => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(14), keywords: None }),
+        CardId::Replica => Some(CardUpgradeDelta { cost: None, base_damage: Some(15), base_block: None, keywords: None }),
+        CardId::Sorting => Some(CardUpgradeDelta { cost: None, base_damage: Some(32), base_block: None, keywords: None }),
+        CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(5), keywords: None }),
+        CardId::ExtraTab => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(17), keywords: None }),
+        CardId::CompoundInterest => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
+        CardId::WriteOff => Some(CardUpgradeDelta { cost: None, base_damage: Some(38), base_block: None, keywords: None }),
+        CardId::ChainOfCurses => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(20), keywords: None }),
+        CardId::EarlyRepayment => Some(CardUpgradeDelta { cost: None, base_damage: Some(46), base_block: None, keywords: None }),
+        CardId::JunkStorm => Some(CardUpgradeDelta { cost: None, base_damage: Some(21), base_block: None, keywords: None }),
+        CardId::DoubleContract => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(16), keywords: None }),
+        CardId::FlipOver => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),
+        CardId::Extravaganza => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(9), keywords: None }),
+        CardId::GrandMerchant => Some(CardUpgradeDelta { cost: None, base_damage: Some(16), base_block: None, keywords: None }),
+        CardId::LastShot => Some(CardUpgradeDelta { cost: None, base_damage: Some(10), base_block: None, keywords: None }),
+        CardId::MarginTrading => Some(CardUpgradeDelta { cost: None, base_damage: Some(20), base_block: None, keywords: None }),
         _ => None,
     }
 }

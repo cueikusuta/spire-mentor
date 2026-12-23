@@ -9307,6 +9307,7 @@ impl CombatState {
             };
             for _ in 0..shuffles {
                 let _ = crate::relic_effects::dispatch_after_shuffle_bus(self, &ctx);
+        if self.player.character == Some(crate::potions::CharacterId::Broker) { crate::broker::hr_on_shuffle(self); }
             }
         }
         // The enchantment `on_card_drawn` channel (Slither) fires per card
@@ -10370,6 +10371,7 @@ impl CombatState {
         }
         let ctx = crate::relic_effects::ShuffleCtx { from_reshuffle };
         let _ = crate::relic_effects::dispatch_after_shuffle_bus(self, &ctx);
+        if self.player.character == Some(crate::potions::CharacterId::Broker) { crate::broker::hr_on_shuffle(self); }
     }
 
     /// The relic half of a [`Self::fire_after_shuffle`] that waited on a
@@ -10379,6 +10381,7 @@ impl CombatState {
         if let Some(from_reshuffle) = self.combat_log.after_shuffle_relics_deferred.take() {
             let ctx = crate::relic_effects::ShuffleCtx { from_reshuffle };
             let _ = crate::relic_effects::dispatch_after_shuffle_bus(self, &ctx);
+        if self.player.character == Some(crate::potions::CharacterId::Broker) { crate::broker::hr_on_shuffle(self); }
         }
     }
 

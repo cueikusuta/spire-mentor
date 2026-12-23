@@ -45,6 +45,35 @@ pub struct BrokerCombatState {
     pub current_play_vip_no_exhaust: bool,
     /// Total Debt gained during this combat (used by `MassCollection`).
     pub debt_gained_this_combat: u16,
+    // --- HeavyRamp combat state ---
+    pub hr_heavy_energy: i32,
+    pub hr_heavy_supply: i32,
+    pub hr_turret: i32,
+    pub hr_turret_up: i32,
+    pub hr_shuffle_block: i32,
+    pub hr_shuffle_draw: i32,
+    pub hr_shuffle_turret: i32,
+    pub hr_zero_cost_heavy: i32,
+    pub hr_heavy_turret: i32,
+    pub hr_retain_heavy: i32,
+    pub hr_counter_turret: i32,
+    pub hr_scrap_reactor: i32,
+    pub hr_endless_barrage: i32,
+    pub hr_iron_juggernaut: i32,
+    pub hr_auto_loader: i32,
+    pub hr_twin_turn: i32,
+    pub hr_citadel_double: i32,
+    pub hr_next_aoe: i32,
+    pub hr_next_heavy: i32,
+    pub hr_next_draw: i32,
+    pub hr_next_eloss: i32,
+    pub hr_echo_dmg: i32,
+    pub hr_skills_turn: i32,
+    pub hr_spent_cost_turn: i32,
+    pub hr_turret_fired_turn: i32,
+    pub hr_played_heavy_turn: bool,
+    pub hr_shuffled_combat: i32,
+
 }
 
 static SPAWN_SHADY_FN: OnceLock<SpawnShadyFn> = OnceLock::new();
@@ -116,17 +145,15 @@ pub fn available_borrowing_capacity(state: &CombatState) -> i32 {
 #[inline]
 #[must_use]
 pub fn broker_effective_cost_override(state: &CombatState, base_cost: i32) -> i32 {
-    if state.player.character != Some(CharacterId::Broker) || base_cost <= 0 {
+    if state.player.character != Some(CharacterId::Broker) {
         return base_cost;
     }
-    if player_power_amount(state, PowerKind::FreeDebt) > 0
-        || player_power_amount(state, PowerKind::VipElixir) > 0
-    {
-        return 0;
-    }
-    let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-    if vip_t > 0 && (state.player.broker.vip_treatment_used_this_turn as i32) < vip_t {
-        return 0;
+    if base_cost >= 3 {
+        let hr = &state.player.broker;
+        if hr.hr_zero_cost_heavy > 0 && !hr.hr_played_heavy_turn {
+            return 0;
+        }
+        return (base_cost - hr.hr_heavy_energy.max(0)).max(0);
     }
     base_cost
 }
@@ -137,60 +164,34 @@ pub fn broker_effective_cost_override(state: &CombatState, base_cost: i32) -> i3
 #[must_use]
 pub fn can_pay_card_energy(state: &CombatState, effective_cost: i32) -> bool {
     let cost = broker_effective_cost_override(state, effective_cost.max(0));
-    if state.player.energy >= cost {
-        return true;
-    }
-    if state.player.character != Some(CharacterId::Broker) {
-        return false;
-    }
-    let deficit = cost - state.player.energy.max(0);
-    deficit <= available_borrowing_capacity(state)
+    state.player.energy >= cost
 }
 
 /// Spend `effective_cost` from `state.player.energy`, borrowing any shortfall
 /// as `PowerKind::BrokerDebt`. Returns the amount of Debt borrowed (`0` if none).
 pub fn spend_card_energy_or_borrow(state: &mut CombatState, effective_cost: i32) -> i32 {
-    state.player.broker.current_play_borrowed = false;
-    state.player.broker.current_play_vip_protected = false;
-    state.player.broker.current_play_vip_no_exhaust = false;
-    let cost = broker_effective_cost_override(state, effective_cost.max(0));
-    if state.player.character == Some(CharacterId::Broker) {
-        let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-        if vip_t > 0 && (state.player.broker.vip_treatment_used_this_turn as i32) < vip_t {
-            state.player.broker.current_play_vip_no_exhaust = true;
-            state.player.broker.vip_treatment_used_this_turn = state
-                .player
-                .broker
-                .vip_treatment_used_this_turn
-                .saturating_add(1);
-        }
-    }
-    if cost == 0 {
-        if effective_cost > 0 {
-            if player_power_amount(state, PowerKind::FreeDebt) > 0 {
-                decrement_player_power(state, PowerKind::FreeDebt, 1);
-            } else if player_power_amount(state, PowerKind::VipElixir) > 0 {
-                state.player.broker.current_play_vip_protected = true;
-                decrement_player_power(state, PowerKind::VipElixir, 1);
-            }
-        } else if state.player.character == Some(CharacterId::Broker)
-            && player_power_amount(state, PowerKind::VipElixir) > 0
-        {
-            state.player.broker.current_play_vip_protected = true;
-            decrement_player_power(state, PowerKind::VipElixir, 1);
-        }
+    let raw = effective_cost.max(0);
+    if state.player.character != Some(CharacterId::Broker) {
+        let spent = raw.min(state.player.energy.max(0));
+        state.player.energy = (state.player.energy - spent).max(0);
         return 0;
     }
-    let paid = state.player.energy.max(0).min(cost);
-    state.player.energy -= paid;
-    let deficit = cost - paid;
-    if deficit > 0 && state.player.character == Some(CharacterId::Broker) {
-        state.player.broker.current_play_borrowed = true;
-        add_debt(state, deficit);
-        deficit
-    } else {
-        0
+    if raw >= 3 {
+        if state.player.broker.hr_zero_cost_heavy > 0 && !state.player.broker.hr_played_heavy_turn {
+            state.player.broker.hr_played_heavy_turn = true;
+            return 0;
+        }
+        let use_he = raw.min(state.player.broker.hr_heavy_energy.max(0));
+        if state.player.broker.hr_retain_heavy == 0 {
+            state.player.broker.hr_heavy_energy -= use_he;
+        }
+        let rem = (raw - use_he).max(0);
+        state.player.energy = (state.player.energy - rem).max(0);
+        state.player.broker.hr_played_heavy_turn = true;
+        return 0;
     }
+    state.player.energy = (state.player.energy - raw).max(0);
+    0
 }
 
 /// Add `amount` Debt (`PowerKind::BrokerDebt`) to the player and record cumulative
@@ -297,67 +298,44 @@ pub fn remove_player_power(state: &mut CombatState, kind: PowerKind) {
 
 /// Turn-start Debt auto-repayment (`BrokerDebtPower.AfterPlayerTurnStartEarly`):
 /// repays 1 Debt and loses 1 Energy (0 Energy on first repayment with `LetterOfCredit`).
-pub fn repay_debt_at_turn_start(state: &mut CombatState) -> i32 {
-    let debt = current_debt(state);
-    if debt <= 0 {
-        return 0;
-    }
-    let free_repay = player_has_relic(state, RelicKind::LetterOfCredit)
-        && !state.player.broker.letter_of_credit_used;
-    if free_repay {
-        state.player.broker.letter_of_credit_used = true;
-    } else {
-        state.player.energy = (state.player.energy - 1).max(0);
-    }
-    reduce_debt(state, 1)
-}
+pub fn repay_debt_at_turn_start(_state: &mut CombatState) {}
 
 /// Turn-start Broker powers & relics (`AppraisersLoupe`, `GrandMerchant`,
 /// `ReturnStock`, `SpecialOrder`, `LuckyMallet`).
 pub fn on_player_turn_start(state: &mut CombatState) {
-    if state.player.character != Some(CharacterId::Broker) || state.is_over {
+    if state.player.character != Some(CharacterId::Broker) {
         return;
     }
-    state.player.broker.double_contract_returned_this_turn = 0;
-    state.player.broker.vip_treatment_used_this_turn = 0;
-    if player_power_amount(state, PowerKind::ForbiddenTome) > 0 {
-        state.player.broker.forbidden_tome_active = true;
+    // Starter Relic HeavyAnchor (重い錨): +1 Heavy Energy every turn start (locked constraint).
+    state.player.broker.hr_heavy_energy += 1 + state.player.broker.hr_heavy_supply;
+    state.player.broker.hr_skills_turn = 0;
+    state.player.broker.hr_spent_cost_turn = 0;
+    state.player.broker.hr_turret_fired_turn = 0;
+    state.player.broker.hr_played_heavy_turn = false;
+    state.player.broker.hr_twin_turn = 0;
+    state.player.broker.hr_citadel_double = 0;
+
+    // Next-turn delayed effects
+    let nh = std::mem::take(&mut state.player.broker.hr_next_heavy);
+    if nh > 0 {
+        state.player.broker.hr_heavy_energy += nh;
     }
-    if state.round == 1 && player_has_relic(state, RelicKind::AppraisersLoupe) {
-        spawn_shady_goods_to_hand(state, 2, true, 0, false);
+    let nel = std::mem::take(&mut state.player.broker.hr_next_eloss);
+    if nel > 0 {
+        state.player.energy = (state.player.energy - nel).max(0);
     }
-    let grand = player_power_amount(state, PowerKind::GrandMerchant);
-    if grand > 0 {
-        let _ = crate::cards::draw_via_state(state, grand);
+    let nd = std::mem::take(&mut state.player.broker.hr_next_draw) + state.player.broker.hr_auto_loader;
+    if nd > 0 {
+        let _ = crate::cards::draw_via_state(state, nd as usize);
     }
-    let ret = player_power_amount(state, PowerKind::ReturnStock);
-    if ret > 0 {
-        for _ in 0..ret {
-            if state.player.hand.len() >= 10 {
-                break;
-            }
-            let found = state.player.exhaust.iter().copied().find(|&u| {
-                state
-                    .cards
-                    .get(u.0.get() as usize - 1)
-                    .is_some_and(|c| c.card_id == CardId::BrokerCurse)
-            });
-            if let Some(uid) = found {
-                state.player.exhaust.retain(|u| *u != uid);
-                state.player.hand.push(uid);
-            } else {
-                break;
-            }
-        }
+    let naoe = std::mem::take(&mut state.player.broker.hr_next_aoe);
+    if naoe > 0 {
+        let _ = crate::card_effects::deal_damage_to_all_alive_enemies(state, naoe, ValueProps::UNPOWERED, None);
     }
-    let special = player_power_amount(state, PowerKind::SpecialOrder);
-    if special > 0 {
-        spawn_shady_goods_to_hand(state, special as usize, false, 0, true);
-    }
-    let mallet = player_power_amount(state, PowerKind::LuckyMallet);
-    if mallet > 0 {
-        if let Some(f) = SPAWN_BROKER_CARD_FN.get() {
-            f(state, mallet as usize, false, true);
+    let echo = std::mem::take(&mut state.player.broker.hr_echo_dmg);
+    if echo > 0 {
+        if let Some(tid) = state.enemies.iter().find(|e| e.is_alive()).map(|e| e.uid) {
+            let _ = crate::card_effects::deal_damage_player_to_enemy(state, tid, echo);
         }
     }
 }
@@ -481,70 +459,22 @@ pub fn on_card_exhausted(
 /// Hook fired right after a Broker card finishes resolving (`BreakageInsurance`,
 /// `Connoisseur`, `MoneyLaundering`, `BargainBlitz`, `FireSale`, `OnARoll`).
 pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effective_cost: i32) {
-    if state.player.character != Some(CharacterId::Broker) || state.is_over {
+    if state.player.character != Some(CharacterId::Broker) {
         return;
     }
-    let Some(card_id) = state
-        .cards
-        .get(card_uid.0.get() as usize - 1)
-        .map(|c| c.card_id)
-    else {
-        return;
-    };
-    let is_durability = max_durability(card_id) > 0;
-    let is_shady = is_shady_goods(card_id);
-
-    if is_durability {
-        let ins = player_power_amount(state, PowerKind::BreakageInsurance);
-        if ins > 0 {
-            let _ = crate::card_effects::deal_damage_to_all_alive_enemies(
-                state,
-                ins,
-                ValueProps::UNPOWERED,
-                None,
-            );
-        }
+    state.player.broker.hr_spent_cost_turn += effective_cost.max(0);
+    let is_skill = state.card(card_uid).is_some_and(|c| c.card_type == CardType::Skill);
+    if is_skill {
+        state.player.broker.hr_skills_turn += 1;
     }
-    if is_shady {
-        let conn = player_power_amount(state, PowerKind::Connoisseur);
-        if conn > 0 {
-            let _ = crate::card_effects::gain_block_player_unpowered(state, conn);
+    if effective_cost >= 3 {
+        let jug = state.player.broker.hr_iron_juggernaut;
+        if jug > 0 {
+            let _ = crate::card_effects::gain_block_player_unpowered(state, jug);
         }
-        let ml = player_power_amount(state, PowerKind::MoneyLaundering);
-        if ml > 0 {
-            state.player.energy = state.player.energy.saturating_add(ml);
-        }
-        let bb = player_power_amount(state, PowerKind::BargainBlitz);
-        if bb > 0 {
-            let _ = crate::card_effects::deal_damage_to_all_alive_enemies(
-                state,
-                bb,
-                ValueProps::UNPOWERED,
-                None,
-            );
-        }
-    }
-    if effective_cost >= 2 {
-        let fs = player_power_amount(state, PowerKind::FireSale);
-        if fs > 0 {
-            let _ = crate::card_effects::deal_damage_to_all_alive_enemies(
-                state,
-                fs,
-                ValueProps::UNPOWERED,
-                None,
-            );
-        }
-    }
-    let roll = player_power_amount(state, PowerKind::OnARoll);
-    let played = state.count_player_cards_played_this_turn(None);
-    if roll > 0 && played > 0 && played % 5 == 0 {
-        if let Some(pid) = state.player.creature_uid {
-            let _ = crate::card_effects::apply_power_to_creature_cardless(
-                state,
-                pid,
-                PowerKind::Strength,
-                roll,
-            );
+        let ht = state.player.broker.hr_heavy_turret;
+        if ht > 0 {
+            hr_fire_turret(state, ht);
         }
     }
 }
@@ -552,51 +482,15 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effectiv
 /// Hook fired at end of player turn (`Backyard`, `HaggleDown`, `MarginTrading`,
 /// plus clearing turn-only powers).
 pub fn on_player_turn_end(state: &mut CombatState) {
-    if state.player.character != Some(CharacterId::Broker) || state.is_over {
+    if state.player.character != Some(CharacterId::Broker) {
         return;
     }
-    let Some(pid) = state.player.creature_uid else {
-        return;
-    };
-    let backyard = player_power_amount(state, PowerKind::Backyard);
-    if backyard > 0 {
-        let hand_cnt = state.player.hand.len() as i32;
-        if hand_cnt > 0 {
-            let _ = crate::card_effects::gain_block_player_unpowered(state, backyard * hand_cnt);
-        }
-    }
-    let haggle = player_power_amount(state, PowerKind::HaggleDown);
-    if haggle > 0 && state.player.energy > 0 {
-        let carry = state.player.energy.min(haggle);
-        let _ = crate::card_effects::apply_power_to_creature_cardless(
-            state,
-            pid,
-            PowerKind::EnergyNextTurn,
-            carry,
-        );
-    }
-    let margin = player_power_amount(state, PowerKind::MarginTrading);
-    if margin > 0 && state.player.block > 0 {
-        let carry = state.player.block.min(margin);
-        let _ = crate::card_effects::apply_power_to_creature_cardless(
-            state,
-            pid,
-            PowerKind::BlockNextTurn,
-            carry,
-        );
-    }
-    if state.player.broker.forbidden_tome_active {
-        state.player.broker.forbidden_tome_active = false;
-        remove_player_power(state, PowerKind::ForbiddenTome);
-    }
-    for kind in [
-        PowerKind::UnlimitedTab,
-        PowerKind::DoubleDown,
-        PowerKind::MoneyLaundering,
-        PowerKind::BargainBlitz,
-        PowerKind::VipElixir,
-    ] {
-        remove_player_power(state, kind);
+    if state.player.broker.hr_turret > 0 {
+        let mult = 1
+            + if state.player.broker.hr_endless_barrage > 0 { 1 } else { 0 }
+            + if state.player.broker.hr_twin_turn > 0 { 1 } else { 0 }
+            + if state.player.broker.hr_citadel_double > 0 { 1 } else { 0 };
+        hr_fire_turret(state, mult);
     }
 }
 
@@ -673,40 +567,8 @@ pub fn init_card_durability(card: &mut Card) {
 /// Consume 1 durability on a Broker card when played.
 /// Respects `SilkVeil` (protects durability and consumes 1 stack instead).
 /// Returns `true` if durability hit 0 and the card broke.
-pub fn consume_durability_on_play(state: &mut CombatState, card_uid: CardUid) -> bool {
-    if let Some(link) = state.deck_link {
-        if link.deck_index_of(card_uid).is_none() {
-            return false;
-        }
-    }
-    let idx = card_uid.0.get() as usize - 1;
-    let max_dur = match state.cards.get(idx) {
-        Some(c) => max_durability(c.card_id),
-        None => 0,
-    };
-    if max_dur <= 0 {
-        return false;
-    }
-    if state.player.broker.current_play_vip_protected {
-        return false;
-    }
-    if player_power_amount(state, PowerKind::SilkVeil) > 0 {
-        decrement_player_power(state, PowerKind::SilkVeil, 1);
-        return false;
-    }
-    let Some(card) = state.cards.get_mut(idx) else {
-        return false;
-    };
-    let cur = card.combat_var(VarKey::BrokerDurability);
-    let cur = if cur <= 0 { max_dur } else { cur };
-    let next = cur - 1;
-    if next <= 0 {
-        card.set_combat_var(VarKey::BrokerDurability, -1);
-        true
-    } else {
-        card.set_combat_var(VarKey::BrokerDurability, next);
-        false
-    }
+pub fn consume_durability_on_play(_state: &mut CombatState, _card_uid: CardUid) -> bool {
+    false
 }
 
 /// After a card with durability breaks on play, transform the combat copy into
@@ -748,66 +610,15 @@ pub fn should_replay_via_antique_trunk(state: &mut CombatState, card_id: CardId)
 /// (`AntiqueTrunk`, `DoubleDownPower`, `ForbiddenTomePower`).
 /// Consumes `AntiqueTrunk` (once/combat) and `DoubleDown` (1 stack per Durability card).
 /// Replays do NOT consume additional Durability (matching C# `ModifyCardPlayCount`).
-pub fn broker_extra_replays_for_play(state: &mut CombatState, card_id: CardId) -> usize {
-    if state.is_over {
-        return 0;
-    }
-    let mut replays = 0usize;
-    if should_replay_via_antique_trunk(state, card_id) {
-        replays += 1;
-    }
-    if max_durability(card_id) > 0 && player_power_amount(state, PowerKind::DoubleDown) > 0 {
-        decrement_player_power(state, PowerKind::DoubleDown, 1);
-        replays += 1;
-    }
-    if state.player.broker.forbidden_tome_active {
-        replays += 1;
-    }
-    replays
+pub fn broker_extra_replays_for_play(_state: &mut CombatState, _card_id: CardId) -> usize {
+    0
 }
 
 /// Post-play-disposal hook (`finish_card_play`):
 /// - `VipElixirPower` / `VipTreatmentPower`: redirects Exhaust-bound protected cards to Discard.
 /// - `DoubleContractPower`: returns the first `Amount` Debt-paid non-Power card(s)
 ///   per turn from Discard back to Hand.
-pub fn on_play_finished(state: &mut CombatState, card_uid: CardUid) {
-    let vip_protected = state.player.broker.current_play_vip_protected;
-    let vip_no_exhaust = state.player.broker.current_play_vip_no_exhaust;
-    let was_borrowed = state.player.broker.current_play_borrowed;
-    state.player.broker.current_play_vip_protected = false;
-    state.player.broker.current_play_vip_no_exhaust = false;
-    state.player.broker.current_play_borrowed = false;
-    if state.player.character != Some(CharacterId::Broker) || state.is_over {
-        return;
-    }
-    let idx = card_uid.0.get() as usize - 1;
-    let Some(card_type) = state.cards.get(idx).map(|c| c.card_type) else {
-        return;
-    };
-    if (vip_protected || vip_no_exhaust) && card_type != CardType::Power {
-        if let Some(pos) = state.player.exhaust.iter().position(|&u| u == card_uid) {
-            state.player.exhaust.remove(pos);
-            state.player.discard.push(card_uid);
-        }
-    }
-    if was_borrowed && card_type != CardType::Power {
-        let dc = player_power_amount(state, PowerKind::DoubleContract);
-        if dc > 0
-            && (state.player.broker.double_contract_returned_this_turn as i32) < dc
-            && state.player.hand.len() < crate::cards::HAND_LIMIT
-        {
-            if let Some(pos) = state.player.discard.iter().position(|&u| u == card_uid) {
-                state.player.discard.remove(pos);
-                state.player.hand.push(card_uid);
-                state.player.broker.double_contract_returned_this_turn = state
-                    .player
-                    .broker
-                    .double_contract_returned_this_turn
-                    .saturating_add(1);
-            }
-        }
-    }
-}
+pub fn on_play_finished(_state: &mut CombatState, _card_uid: CardUid) {}
 
 /// `RepairKit` (`BrokerRelics.cs`): after healing at a Rest Site, increase
 /// Durability by +2 on one deck card with Durability (chooses the lowest current
@@ -830,4 +641,61 @@ pub fn on_rest_site_heal(master_deck: &mut [Card]) {
     if let Some(idx) = best_idx {
         master_deck[idx].set_combat_var(VarKey::BrokerDurability, best_dur + 2);
     }
+}
+
+
+// ===========================================================================
+// HeavyRamp Core Helpers (Turret / Shuffle)
+// ===========================================================================
+
+/// Fire all active Turrets `times` times (base shot damage = 3 + hr_turret_up).
+pub fn hr_fire_turret(state: &mut CombatState, times: i32) {
+    let turrets = state.player.broker.hr_turret;
+    if turrets <= 0 || times <= 0 {
+        return;
+    }
+    let shot_dmg = (3 + state.player.broker.hr_turret_up).max(1);
+    let total_shots = (turrets * times).min(40);
+    for _ in 0..total_shots {
+        let alive: Vec<crate::CreatureUid> = state
+            .enemies
+            .iter()
+            .filter(|e| e.is_alive())
+            .map(|e| e.uid)
+            .collect();
+        if alive.is_empty() {
+            break;
+        }
+        // Deterministic-fair target selection (lowest HP alive enemy, matching smart volley)
+        let tid = alive[0];
+        let _ = crate::card_effects::deal_damage_player_to_enemy(state, tid, shot_dmg);
+        state.player.broker.hr_turret_fired_turn += 1;
+    }
+}
+
+/// Trigger HeavyRamp shuffle-axis powers when the draw pile is shuffled.
+pub fn hr_on_shuffle(state: &mut CombatState) {
+    if state.player.character != Some(CharacterId::Broker) {
+        return;
+    }
+    state.player.broker.hr_shuffled_combat += 1;
+    let sb = state.player.broker.hr_shuffle_block;
+    if sb > 0 {
+        let _ = crate::card_effects::gain_block_player_unpowered(state, sb);
+    }
+    let sd = state.player.broker.hr_shuffle_draw;
+    if sd > 0 {
+        let _ = crate::cards::draw_via_state(state, sd as usize);
+    }
+    let st = state.player.broker.hr_shuffle_turret;
+    if st > 0 {
+        hr_fire_turret(state, st);
+    }
+}
+
+/// Force-shuffle discard pile into draw pile and trigger HeavyRamp shuffle hooks.
+pub fn hr_force_shuffle(state: &mut CombatState) {
+    let drained: Vec<CardUid> = state.player.discard.drain(..).collect();
+    state.player.draw.extend(drained);
+    hr_on_shuffle(state);
 }

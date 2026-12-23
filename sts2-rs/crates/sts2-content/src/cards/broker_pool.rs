@@ -220,6 +220,6 @@ pub fn starter_deck() -> Vec<CardSpec> {
     deck.extend(std::iter::repeat_n(specs::strike_broker(), 4));
     deck.extend(std::iter::repeat_n(specs::defend_broker(), 4));
     deck.push(specs::junk_dagger());
-    deck.push(specs::tattered_shield());
+    deck.push(specs::junk_dagger());
     deck
 }
