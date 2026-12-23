@@ -508,16 +508,16 @@ fn apply_power_all_enemies(state: &mut CombatState, kind: PowerKind, amt: i32) {
     if amt <= 0 {{
         return;
     }}
-    let mut buf = [CreatureUid(0); 16];
+    let mut buf = [None; 16];
     let mut n = 0usize;
     for &u in &state.enemy_uids {{
         if n < 16 && sts2_core::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0) {{
-            buf[n] = u;
+            buf[n] = Some(u);
             n += 1;
         }}
     }}
-    for &u in &buf[..n] {{
-        let _ = card_effects::apply_power_to_creature_cardless(state, u, kind, amt);
+    for u in buf[..n].iter().flatten() {{
+        let _ = card_effects::apply_power_to_creature_cardless(state, *u, kind, amt);
     }}
 }}
 

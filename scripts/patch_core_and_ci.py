@@ -260,12 +260,12 @@ pub fn hr_fire_turret(state: &mut CombatState, times: i32) {
     }
     let shot_dmg = (3 + state.player.broker.hr_turret_up).max(1);
     let total_shots = (turrets * times).min(48);
-    let mut alive_buf = [crate::CreatureUid(0); 16];
+    let mut alive_buf = [None; 16];
     for _ in 0..total_shots {
         let mut n = 0usize;
         for &u in &state.enemy_uids {
             if n < 16 && crate::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0) {
-                alive_buf[n] = u;
+                alive_buf[n] = Some(u);
                 n += 1;
             }
         }
@@ -277,8 +277,10 @@ pub fn hr_fire_turret(state: &mut CombatState, times: i32) {
         } else {
             state.rng.next_int_exclusive(0, n as i32) as usize
         };
-        deal_unpowered_enemy_damage(state, alive_buf[idx], shot_dmg);
-        state.player.broker.hr_turret_fired_turn += 1;
+        if let Some(tid) = alive_buf[idx] {
+            deal_unpowered_enemy_damage(state, tid, shot_dmg);
+            state.player.broker.hr_turret_fired_turn += 1;
+        }
     }
     let eb = state.player.broker.hr_endless_barrage;
     if eb > 0 {
