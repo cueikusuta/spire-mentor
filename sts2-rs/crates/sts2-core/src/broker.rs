@@ -326,7 +326,7 @@ pub fn on_player_turn_start(state: &mut CombatState) {
     }
     let nd = std::mem::take(&mut state.player.broker.hr_next_draw) + state.player.broker.hr_auto_loader;
     if nd > 0 {
-        let _ = crate::cards::draw_via_state(state, nd as usize);
+        let _ = crate::cards::draw_via_state(state, nd);
     }
     let naoe = std::mem::take(&mut state.player.broker.hr_next_aoe);
     if naoe > 0 {
@@ -334,7 +334,12 @@ pub fn on_player_turn_start(state: &mut CombatState) {
     }
     let echo = std::mem::take(&mut state.player.broker.hr_echo_dmg);
     if echo > 0 {
-        if let Some(tid) = state.enemies.iter().find(|e| e.is_alive()).map(|e| e.uid) {
+        if let Some(tid) = state
+            .enemy_uids
+            .iter()
+            .copied()
+            .find(|&u| crate::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0))
+        {
             let _ = crate::card_effects::deal_damage_player_to_enemy(state, tid, echo);
         }
     }
@@ -463,7 +468,10 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effectiv
         return;
     }
     state.player.broker.hr_spent_cost_turn += effective_cost.max(0);
-    let is_skill = state.card(card_uid).is_some_and(|c| c.card_type == CardType::Skill);
+    let is_skill = state
+        .cards
+        .get(card_uid.0.get() as usize - 1)
+        .is_some_and(|c| c.card_type == CardType::Skill);
     if is_skill {
         state.player.broker.hr_skills_turn += 1;
     }
@@ -658,16 +666,16 @@ pub fn hr_fire_turret(state: &mut CombatState, times: i32) {
     let total_shots = (turrets * times).min(40);
     for _ in 0..total_shots {
         let alive: Vec<crate::CreatureUid> = state
-            .enemies
+            .enemy_uids
             .iter()
-            .filter(|e| e.is_alive())
-            .map(|e| e.uid)
+            .copied()
+            .filter(|&u| crate::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0))
             .collect();
         if alive.is_empty() {
             break;
         }
-        // Deterministic-fair target selection (lowest HP alive enemy, matching smart volley)
-        let tid = alive[0];
+        let idx = state.rng.next_int_exclusive(0, alive.len() as i32) as usize;
+        let tid = alive[idx];
         let _ = crate::card_effects::deal_damage_player_to_enemy(state, tid, shot_dmg);
         state.player.broker.hr_turret_fired_turn += 1;
     }
@@ -685,7 +693,7 @@ pub fn hr_on_shuffle(state: &mut CombatState) {
     }
     let sd = state.player.broker.hr_shuffle_draw;
     if sd > 0 {
-        let _ = crate::cards::draw_via_state(state, sd as usize);
+        let _ = crate::cards::draw_via_state(state, sd);
     }
     let st = state.player.broker.hr_shuffle_turret;
     if st > 0 {

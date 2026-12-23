@@ -369,7 +369,7 @@ def gen_card_arm(cid, c):
         lines.append(f"deal_aoe(state, dmg + bonus, cid);")
     elif cls == "ExecutionCannon":
         lines.append(f"let bonus = if let Some(t) = tid {{")
-        lines.append(f"    let half = state.enemies.iter().find(|e| e.uid == t).is_some_and(|e| e.hp * 2 <= e.max_hp);")
+        lines.append(f"    let half = sts2_core::creature_by_id(&state.creatures, t.0).is_some_and(|e| e.current_hp * 2 <= e.max_hp);")
         lines.append(f"    if half {{ if upg {{ 14 }} else {{ 10 }} }} else {{ 0 }}")
         lines.append(f"}} else {{ 0 }};")
         lines.append(f"deal_single(state, tid, dmg + bonus);")
@@ -395,14 +395,15 @@ def gen_card_arm(cid, c):
     elif cls == "RiskyBrace":
         lines.append(f"card_effects::gain_block_player(state, blk);")
         lines.append(f"state.player.broker.hr_heavy_energy += 1;")
-        lines.append(f"let pid = state.player.uid;")
+        lines.append(f"let pid = state.player.creature_uid;")
         lines.append(f"let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Vulnerable, 1);")
     elif cls == "EmergencyOverdrive":
         lines.append(f"state.player.energy += if upg {{ 3 }} else {{ 2 }};")
         lines.append(f"state.player.broker.hr_heavy_energy += 1;")
         lines.append(f"state.player.broker.hr_next_eloss += 1;")
     elif cls == "BloodBoiler":
-        lines.append(f"state.player.hp = (state.player.hp - 3).max(1);")
+        lines.append(f"let pid = state.player.creature_uid;")
+        lines.append(f"if let Some(p) = state.creatures.iter_mut().find(|c| c.id == pid.0) {{ p.current_hp = (p.current_hp - 3).max(1); }}")
         lines.append(f"state.player.broker.hr_heavy_energy += if upg {{ 3 }} else {{ 2 }};")
         lines.append(f"let _ = draw_via_state(state, 1);")
     elif cls == "DiscardCycle":
@@ -488,10 +489,10 @@ def gen_card_arm(cid, c):
             else:
                 lines.append(f"apply_power_target(state, tid, PowerKind::Weak, {cweak});")
         if c["str"] > 0:
-            lines.append(f"let pid = state.player.uid;")
+            lines.append(f"let pid = state.player.creature_uid;")
             lines.append(f"let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Strength, {cstr});")
         if c["dex"] > 0:
-            lines.append(f"let pid = state.player.uid;")
+            lines.append(f"let pid = state.player.creature_uid;")
             lines.append(f"let _ = card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Dexterity, {cdex});")
 
         # Heavy Energy gain
@@ -546,17 +547,25 @@ pub mod specs;
 
 use sts2_core::broker::{{hr_fire_turret, hr_force_shuffle}};
 use sts2_core::card_effects::{{self, EffectResult, PlayCardFn}};
-use sts2_core::cards::{{draw_via_state, CardId, VarKey}};
+use sts2_core::cards::{{draw_via_state, CardId}};
 use sts2_core::hooks::ValueProps;
 use sts2_core::{{CombatState, CreatureUid, PowerKind}};
 
 use crate::cards::broker_pool::BROKER_SPECS;
 
+fn first_alive_enemy(state: &CombatState) -> Option<CreatureUid> {{
+    state
+        .enemy_uids
+        .iter()
+        .copied()
+        .find(|&u| sts2_core::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0))
+}}
+
 fn deal_single(state: &mut CombatState, target: Option<CreatureUid>, base_dmg: i32) {{
     if base_dmg <= 0 {{
         return;
     }}
-    let tid = target.or_else(|| state.enemies.iter().find(|e| e.is_alive()).map(|e| e.uid));
+    let tid = target.or_else(|| first_alive_enemy(state));
     if let Some(t) = tid {{
         let _ = card_effects::deal_damage_player_to_enemy(state, t, base_dmg);
     }}
@@ -573,7 +582,7 @@ fn apply_power_target(state: &mut CombatState, target: Option<CreatureUid>, kind
     if amt <= 0 {{
         return;
     }}
-    let tid = target.or_else(|| state.enemies.iter().find(|e| e.is_alive()).map(|e| e.uid));
+    let tid = target.or_else(|| first_alive_enemy(state));
     if let Some(t) = tid {{
         let _ = card_effects::apply_power_to_creature_cardless(state, t, kind, amt);
     }}
@@ -583,7 +592,12 @@ fn apply_power_all_enemies(state: &mut CombatState, kind: PowerKind, amt: i32) {
     if amt <= 0 {{
         return;
     }}
-    let uids: Vec<CreatureUid> = state.enemies.iter().filter(|e| e.is_alive()).map(|e| e.uid).collect();
+    let uids: Vec<CreatureUid> = state
+        .enemy_uids
+        .iter()
+        .copied()
+        .filter(|&u| sts2_core::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0))
+        .collect();
     for u in uids {{
         let _ = card_effects::apply_power_to_creature_cardless(state, u, kind, amt);
     }}
@@ -601,23 +615,22 @@ fn discard_random_hand(state: &mut CombatState, count: usize) {{
 pub fn spawn_shady_goods_to_hand(_state: &mut CombatState, _count: usize) {{}}
 
 fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> EffectResult {{
-    let Some(card_uid) = state.playing_card else {{
-        return Ok(());
+    let Some(card_uid) = state.resolving_card else {{
+        return EffectResult::Resolved;
     }};
-    let Some(card) = state.card(card_uid) else {{
-        return Ok(());
+    let (cid, upg, dmg, blk) = {{
+        let Some(card) = state.cards.get(card_uid.0.get() as usize - 1) else {{
+            return EffectResult::Resolved;
+        }};
+        (card.card_id, card.upgraded, card.base_damage, card.base_block)
     }};
-    let cid = card.card_id;
-    let upg = card.upgraded;
-    let dmg = card.var(VarKey::Damage).unwrap_or(0);
-    let blk = card.var(VarKey::Block).unwrap_or(0);
     let tid = target;
 
     match cid {{
 {chr(10).join(gen_card_arm(cid, c) for cid, c in cid_to_hr.items())}
         _ => {{}}
     }}
-    Ok(())
+    EffectResult::Resolved
 }}
 
 pub fn install_pool() {{
