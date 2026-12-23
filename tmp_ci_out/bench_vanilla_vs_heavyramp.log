@@ -1,5 +1,0 @@
-=== FAIR HEAD-TO-HEAD BENCHMARK (identical seeds 1..=64, A0, Heuristic+MCTS 100/200) ===
-[Ironclad  A0 sims=100/200] n=64 ( 34.0s) | ok=64/64 | Act1= 65.6% | Act2= 17.2% | Win=  1.6% | relics=8.2 | steps=338
-[Silent    A0 sims=100/200] n=64 ( 39.4s) | ok=64/64 | Act1= 17.2% | Act2=  1.6% | Win=  0.0% | relics=4.8 | steps=305
-[Defect    A0 sims=100/200] n=64 ( 54.5s) | ok=64/64 | Act1= 76.6% | Act2= 23.4% | Win=  1.6% | relics=8.7 | steps=412
-[Broker    A0 sims=100/200] n=64 ( 21.9s) | ok=64/64 | Act1= 76.6% | Act2= 18.8% | Win=  0.0% | relics=8.0 | steps=343

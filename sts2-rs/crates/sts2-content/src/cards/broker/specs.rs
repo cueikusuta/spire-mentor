@@ -1,6 +1,4 @@
-//! Auto-generated HeavyRamp Mod CardSpecs & Upgrade deltas (83 live cards mapped to Broker slots).
-//! Ground truth: `StS2-HeavyRamp/HeavyRamp/HeavyRampCode/Cards/HeavyRampCards.cs`.
-
+//! Auto-generated HeavyRamp Mod CardSpecs & Upgrade deltas (83 live cards).
 use sts2_core::cards::{CardId, CardType, TargetType};
 use crate::cards::types::{CardKeywords, CardRarity, CardSpec, CardUpgradeDelta};
 
@@ -60,14 +58,9 @@ pub const fn tattered_shield() -> CardSpec {
     CardSpec {
         id: CardId::TatteredShield,
         name: "UNUSED_TATTEREDSHIELD",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -76,14 +69,9 @@ pub const fn broker_curse() -> CardSpec {
     CardSpec {
         id: CardId::BrokerCurse,
         name: "UNUSED_BROKERCURSE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1452,14 +1440,9 @@ pub const fn black_card() -> CardSpec {
     CardSpec {
         id: CardId::BlackCard,
         name: "UNUSED_BLACKCARD",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1468,14 +1451,9 @@ pub const fn masterpiece() -> CardSpec {
     CardSpec {
         id: CardId::Masterpiece,
         name: "UNUSED_MASTERPIECE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1484,14 +1462,9 @@ pub const fn pocket_watch() -> CardSpec {
     CardSpec {
         id: CardId::PocketWatch,
         name: "UNUSED_POCKETWATCH",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1500,14 +1473,9 @@ pub const fn blood_dagger() -> CardSpec {
     CardSpec {
         id: CardId::BloodDagger,
         name: "UNUSED_BLOODDAGGER",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1516,14 +1484,9 @@ pub const fn mirror_shield() -> CardSpec {
     CardSpec {
         id: CardId::MirrorShield,
         name: "UNUSED_MIRRORSHIELD",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1532,14 +1495,9 @@ pub const fn heavy_weight() -> CardSpec {
     CardSpec {
         id: CardId::HeavyWeight,
         name: "UNUSED_HEAVYWEIGHT",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1548,14 +1506,9 @@ pub const fn polishing_cloth() -> CardSpec {
     CardSpec {
         id: CardId::PolishingCloth,
         name: "UNUSED_POLISHINGCLOTH",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1564,14 +1517,9 @@ pub const fn bookmark() -> CardSpec {
     CardSpec {
         id: CardId::Bookmark,
         name: "UNUSED_BOOKMARK",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1580,14 +1528,9 @@ pub const fn throwing_knife() -> CardSpec {
     CardSpec {
         id: CardId::ThrowingKnife,
         name: "UNUSED_THROWINGKNIFE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1596,14 +1539,9 @@ pub const fn amulet() -> CardSpec {
     CardSpec {
         id: CardId::Amulet,
         name: "UNUSED_AMULET",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1612,14 +1550,9 @@ pub const fn price_tag() -> CardSpec {
     CardSpec {
         id: CardId::PriceTag,
         name: "UNUSED_PRICETAG",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1628,14 +1561,9 @@ pub const fn receipt() -> CardSpec {
     CardSpec {
         id: CardId::Receipt,
         name: "UNUSED_RECEIPT",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1644,14 +1572,9 @@ pub const fn firecracker() -> CardSpec {
     CardSpec {
         id: CardId::Firecracker,
         name: "UNUSED_FIRECRACKER",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1660,14 +1583,9 @@ pub const fn incense_wood() -> CardSpec {
     CardSpec {
         id: CardId::IncenseWood,
         name: "UNUSED_INCENSEWOOD",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1676,14 +1594,9 @@ pub const fn balance_scale() -> CardSpec {
     CardSpec {
         id: CardId::BalanceScale,
         name: "UNUSED_BALANCESCALE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1692,14 +1605,9 @@ pub const fn hourglass() -> CardSpec {
     CardSpec {
         id: CardId::Hourglass,
         name: "UNUSED_HOURGLASS",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1708,14 +1616,9 @@ pub const fn triple_needles() -> CardSpec {
     CardSpec {
         id: CardId::TripleNeedles,
         name: "UNUSED_TRIPLENEEDLES",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1724,14 +1627,9 @@ pub const fn chime() -> CardSpec {
     CardSpec {
         id: CardId::Chime,
         name: "UNUSED_CHIME",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1740,14 +1638,9 @@ pub const fn brass_shield() -> CardSpec {
     CardSpec {
         id: CardId::BrassShield,
         name: "UNUSED_BRASSSHIELD",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1756,14 +1649,9 @@ pub const fn forged_deed() -> CardSpec {
     CardSpec {
         id: CardId::ForgedDeed,
         name: "UNUSED_FORGEDDEED",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1772,14 +1660,9 @@ pub const fn skull_urn() -> CardSpec {
     CardSpec {
         id: CardId::SkullUrn,
         name: "UNUSED_SKULLURN",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1788,14 +1671,9 @@ pub const fn treasure_chest() -> CardSpec {
     CardSpec {
         id: CardId::TreasureChest,
         name: "UNUSED_TREASURECHEST",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1804,14 +1682,9 @@ pub const fn lost_crown() -> CardSpec {
     CardSpec {
         id: CardId::LostCrown,
         name: "UNUSED_LOSTCROWN",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1820,14 +1693,9 @@ pub const fn guardian_statue() -> CardSpec {
     CardSpec {
         id: CardId::GuardianStatue,
         name: "UNUSED_GUARDIANSTATUE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1836,14 +1704,9 @@ pub const fn powder_keg() -> CardSpec {
     CardSpec {
         id: CardId::PowderKeg,
         name: "UNUSED_POWDERKEG",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1852,14 +1715,9 @@ pub const fn heavy_hammer() -> CardSpec {
     CardSpec {
         id: CardId::HeavyHammer,
         name: "UNUSED_HEAVYHAMMER",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1868,14 +1726,9 @@ pub const fn scapegoat_doll() -> CardSpec {
     CardSpec {
         id: CardId::ScapegoatDoll,
         name: "UNUSED_SCAPEGOATDOLL",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1884,14 +1737,9 @@ pub const fn lucky_mallet() -> CardSpec {
     CardSpec {
         id: CardId::LuckyMallet,
         name: "UNUSED_LUCKYMALLET",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1900,14 +1748,9 @@ pub const fn guillotine() -> CardSpec {
     CardSpec {
         id: CardId::Guillotine,
         name: "UNUSED_GUILLOTINE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1916,14 +1759,9 @@ pub const fn chain_bomb() -> CardSpec {
     CardSpec {
         id: CardId::ChainBomb,
         name: "UNUSED_CHAINBOMB",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1932,14 +1770,9 @@ pub const fn forbidden_tome() -> CardSpec {
     CardSpec {
         id: CardId::ForbiddenTome,
         name: "UNUSED_FORBIDDENTOME",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 
@@ -1948,14 +1781,9 @@ pub const fn kaleidoscope() -> CardSpec {
     CardSpec {
         id: CardId::Kaleidoscope,
         name: "UNUSED_KALEIDOSCOPE",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
-        rarity: CardRarity::Token,
-        base_damage: 0,
-        base_block: 0,
-        keywords: CardKeywords::NONE,
-        ..CardSpec::base()
+        cost: 1, card_type: CardType::Skill, target_type: TargetType::Self_,
+        rarity: CardRarity::Token, base_damage: 0, base_block: 0,
+        keywords: CardKeywords::NONE, ..CardSpec::base()
     }
 }
 

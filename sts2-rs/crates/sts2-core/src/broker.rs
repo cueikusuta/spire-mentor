@@ -45,21 +45,30 @@ pub struct BrokerCombatState {
     pub current_play_vip_no_exhaust: bool,
     /// Total Debt gained during this combat (used by `MassCollection`).
     pub debt_gained_this_combat: u16,
-    // --- HeavyRamp combat state ---
+    // --- HeavyRamp combat state (all 28 powers) ---
     pub hr_heavy_energy: i32,
     pub hr_heavy_supply: i32,
+    pub hr_fortress_block: i32,
     pub hr_turret: i32,
     pub hr_turret_up: i32,
+    pub hr_turret_supply: i32,
+    pub hr_momentum_wheel: i32,
     pub hr_shuffle_block: i32,
     pub hr_shuffle_draw: i32,
+    pub hr_shuffle_damage: i32,
+    pub hr_shuffle_strength: i32,
     pub hr_shuffle_turret: i32,
+    pub hr_iron_plating: i32,
     pub hr_zero_cost_heavy: i32,
     pub hr_heavy_turret: i32,
+    pub hr_heavy_first_play: i32,
+    pub hr_echo_strike: i32,
     pub hr_retain_heavy: i32,
     pub hr_counter_turret: i32,
     pub hr_scrap_reactor: i32,
     pub hr_endless_barrage: i32,
     pub hr_iron_juggernaut: i32,
+    pub hr_twin_engine: i32,
     pub hr_auto_loader: i32,
     pub hr_twin_turn: i32,
     pub hr_citadel_double: i32,
@@ -308,12 +317,17 @@ pub fn on_player_turn_start(state: &mut CombatState) {
     }
     // Starter Relic HeavyAnchor (重い錨): +1 Heavy Energy every turn start (locked constraint).
     state.player.broker.hr_heavy_energy += 1 + state.player.broker.hr_heavy_supply;
+    state.player.broker.hr_turret += state.player.broker.hr_turret_supply;
     state.player.broker.hr_skills_turn = 0;
     state.player.broker.hr_spent_cost_turn = 0;
     state.player.broker.hr_turret_fired_turn = 0;
     state.player.broker.hr_played_heavy_turn = false;
     state.player.broker.hr_twin_turn = 0;
-    state.player.broker.hr_citadel_double = 0;
+
+    let fb = state.player.broker.hr_fortress_block;
+    if fb > 0 {
+        let _ = crate::card_effects::gain_block_player_unpowered(state, fb);
+    }
 
     // Next-turn delayed effects
     let nh = std::mem::take(&mut state.player.broker.hr_next_heavy);
@@ -467,7 +481,8 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effectiv
     if state.player.character != Some(CharacterId::Broker) {
         return;
     }
-    state.player.broker.hr_spent_cost_turn += effective_cost.max(0);
+    let raw_cost = effective_cost.max(0);
+    state.player.broker.hr_spent_cost_turn += raw_cost;
     let is_skill = state
         .cards
         .get(card_uid.0.get() as usize - 1)
@@ -475,10 +490,14 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effectiv
     if is_skill {
         state.player.broker.hr_skills_turn += 1;
     }
-    if effective_cost >= 3 {
-        let jug = state.player.broker.hr_iron_juggernaut;
-        if jug > 0 {
-            let _ = crate::card_effects::gain_block_player_unpowered(state, jug);
+    let jug = state.player.broker.hr_iron_juggernaut;
+    if jug > 0 && raw_cost > 0 {
+        let _ = crate::card_effects::gain_block_player_unpowered(state, raw_cost * jug);
+    }
+    if raw_cost >= 3 {
+        let hfp = state.player.broker.hr_heavy_first_play;
+        if hfp > 0 && !state.player.broker.hr_played_heavy_turn {
+            let _ = crate::cards::draw_via_state(state, hfp);
         }
         let ht = state.player.broker.hr_heavy_turret;
         if ht > 0 {
@@ -493,13 +512,22 @@ pub fn on_player_turn_end(state: &mut CombatState) {
     if state.player.character != Some(CharacterId::Broker) {
         return;
     }
+    let ip = state.player.broker.hr_iron_plating;
+    if ip > 0 {
+        let _ = crate::card_effects::gain_block_player_unpowered(state, ip);
+    }
+    let te = state.player.broker.hr_twin_engine;
+    if te > 0 && state.player.energy > 0 {
+        state.player.broker.hr_heavy_energy += state.player.energy * te;
+    }
     if state.player.broker.hr_turret > 0 {
-        let mult = 1
-            + if state.player.broker.hr_endless_barrage > 0 { 1 } else { 0 }
-            + if state.player.broker.hr_twin_turn > 0 { 1 } else { 0 }
-            + if state.player.broker.hr_citadel_double > 0 { 1 } else { 0 };
+        let mult = 1 + if state.player.broker.hr_twin_turn > 0 { 1 } else { 0 };
         hr_fire_turret(state, mult);
     }
+    if state.player.broker.hr_citadel_double > 0 {
+        state.player.broker.hr_citadel_double -= 1;
+    }
+    state.player.broker.hr_counter_turret = 0;
 }
 
 /// Max durability for Broker cards that have durability (`MaxDurability > 0` in C#).
@@ -575,9 +603,7 @@ pub fn init_card_durability(card: &mut Card) {
 /// Consume 1 durability on a Broker card when played.
 /// Respects `SilkVeil` (protects durability and consumes 1 stack instead).
 /// Returns `true` if durability hit 0 and the card broke.
-pub fn consume_durability_on_play(_state: &mut CombatState, _card_uid: CardUid) -> bool {
-    false
-}
+pub fn consume_durability_on_play(_state: &mut CombatState, _card_uid: CardUid) -> bool { false }
 
 /// After a card with durability breaks on play, transform the combat copy into
 /// `BrokerCurse` (matching `BrokerCard.cs:346-354`).
@@ -618,9 +644,7 @@ pub fn should_replay_via_antique_trunk(state: &mut CombatState, card_id: CardId)
 /// (`AntiqueTrunk`, `DoubleDownPower`, `ForbiddenTomePower`).
 /// Consumes `AntiqueTrunk` (once/combat) and `DoubleDown` (1 stack per Durability card).
 /// Replays do NOT consume additional Durability (matching C# `ModifyCardPlayCount`).
-pub fn broker_extra_replays_for_play(_state: &mut CombatState, _card_id: CardId) -> usize {
-    0
-}
+pub fn broker_extra_replays_for_play(_state: &mut CombatState, _card_id: CardId) -> usize { 0 }
 
 /// Post-play-disposal hook (`finish_card_play`):
 /// - `VipElixirPower` / `VipTreatmentPower`: redirects Exhaust-bound protected cards to Discard.
@@ -653,43 +677,87 @@ pub fn on_rest_site_heal(master_deck: &mut [Card]) {
 
 
 // ===========================================================================
-// HeavyRamp Core Helpers (Turret / Shuffle)
+// HeavyRamp Core Helpers v2 (Zero-Alloc, Unpowered Turret, Full Shuffle/Discard)
 // ===========================================================================
 
-/// Fire all active Turrets `times` times (base shot damage = 3 + hr_turret_up).
+/// Apply unpowered damage directly to an enemy (block absorbs first, no Strength/Vulnerable).
+/// Matches C# `CreatureCmd.Damage(..., ValueProp.Unpowered, ...)`.
+#[inline]
+fn deal_unpowered_enemy_damage(state: &mut CombatState, tid: crate::CreatureUid, dmg: i32) {
+    if dmg <= 0 {
+        return;
+    }
+    if let Some(c) = state.creatures.iter_mut().find(|c| c.id == tid.0) {
+        if c.current_hp <= 0 {
+            return;
+        }
+        let blocked = dmg.min(c.block.max(0));
+        c.block -= blocked;
+        let hp_loss = dmg - blocked;
+        if hp_loss > 0 {
+            c.current_hp = (c.current_hp - hp_loss).max(0);
+        }
+    }
+}
+
+/// Fire all active Turrets `times` times (base shot damage = 3 + hr_turret_up, ValueProp.Unpowered).
+/// Zero heap allocations; applies `EndlessBarragePower` scaling per volley.
 pub fn hr_fire_turret(state: &mut CombatState, times: i32) {
     let turrets = state.player.broker.hr_turret;
     if turrets <= 0 || times <= 0 {
         return;
     }
     let shot_dmg = (3 + state.player.broker.hr_turret_up).max(1);
-    let total_shots = (turrets * times).min(40);
+    let total_shots = (turrets * times).min(48);
+    let mut alive_buf = [crate::CreatureUid(0); 16];
     for _ in 0..total_shots {
-        let alive: Vec<crate::CreatureUid> = state
-            .enemy_uids
-            .iter()
-            .copied()
-            .filter(|&u| crate::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0))
-            .collect();
-        if alive.is_empty() {
+        let mut n = 0usize;
+        for &u in &state.enemy_uids {
+            if n < 16 && crate::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0) {
+                alive_buf[n] = u;
+                n += 1;
+            }
+        }
+        if n == 0 {
             break;
         }
-        let idx = state.rng.next_int_exclusive(0, alive.len() as i32) as usize;
-        let tid = alive[idx];
-        let _ = crate::card_effects::deal_damage_player_to_enemy(state, tid, shot_dmg);
+        let idx = if n == 1 {
+            0
+        } else {
+            state.rng.next_int_exclusive(0, n as i32) as usize
+        };
+        deal_unpowered_enemy_damage(state, alive_buf[idx], shot_dmg);
         state.player.broker.hr_turret_fired_turn += 1;
+    }
+    let eb = state.player.broker.hr_endless_barrage;
+    if eb > 0 {
+        state.player.broker.hr_turret_up += eb;
     }
 }
 
-/// Trigger HeavyRamp shuffle-axis powers when the draw pile is shuffled.
+/// Trigger all HeavyRamp shuffle-axis powers when the draw pile is shuffled.
 pub fn hr_on_shuffle(state: &mut CombatState) {
     if state.player.character != Some(CharacterId::Broker) {
         return;
     }
     state.player.broker.hr_shuffled_combat += 1;
+    let mw = state.player.broker.hr_momentum_wheel;
+    if mw > 0 {
+        state.player.broker.hr_heavy_energy += mw;
+    }
     let sb = state.player.broker.hr_shuffle_block;
     if sb > 0 {
         let _ = crate::card_effects::gain_block_player_unpowered(state, sb);
+    }
+    let sdmg = state.player.broker.hr_shuffle_damage;
+    if sdmg > 0 {
+        let _ = crate::card_effects::deal_damage_to_all_alive_enemies(state, sdmg, ValueProps::UNPOWERED, None);
+    }
+    let sstr = state.player.broker.hr_shuffle_strength;
+    if sstr > 0 {
+        if let Some(pid) = state.player.creature_uid {
+            let _ = crate::card_effects::apply_power_to_creature_cardless(state, pid, PowerKind::Strength, sstr);
+        }
     }
     let sd = state.player.broker.hr_shuffle_draw;
     if sd > 0 {
@@ -701,9 +769,21 @@ pub fn hr_on_shuffle(state: &mut CombatState) {
     }
 }
 
-/// Force-shuffle discard pile into draw pile and trigger HeavyRamp shuffle hooks.
+/// Trigger ScrapReactorPower on card discard (Block + AoE unpowered damage).
+#[inline]
+pub fn hr_on_discard(state: &mut CombatState) {
+    if state.player.character != Some(CharacterId::Broker) {
+        return;
+    }
+    let sr = state.player.broker.hr_scrap_reactor;
+    if sr > 0 {
+        let _ = crate::card_effects::gain_block_player_unpowered(state, sr);
+        let _ = crate::card_effects::deal_damage_to_all_alive_enemies(state, sr, ValueProps::UNPOWERED, None);
+    }
+}
+
+/// Zero-allocation force-shuffle discard pile into draw pile + trigger HeavyRamp shuffle hooks.
 pub fn hr_force_shuffle(state: &mut CombatState) {
-    let drained: Vec<CardUid> = state.player.discard.drain(..).collect();
-    state.player.draw.extend(drained);
+    state.player.draw.append(&mut state.player.discard);
     hr_on_shuffle(state);
 }

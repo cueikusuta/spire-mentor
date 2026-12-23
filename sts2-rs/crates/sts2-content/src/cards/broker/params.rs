@@ -1,4 +1,4 @@
-//! HeavyRamp Mod card metadata & name lookup table.
+//! HeavyRamp Mod card metadata, names, and axis classification.
 use sts2_core::cards::CardId;
 
 #[must_use]
@@ -180,3 +180,9 @@ pub fn heavyramp_card_jpn(id: CardId) -> Option<&'static str> {
         _ => None,
     }
 }
+
+pub fn is_hr_heavy_gen(id: CardId) -> bool { matches!(id, CardId::SwingBell | CardId::Restock | CardId::Shakedown | CardId::Installment | CardId::QuickRush | CardId::Stocktaking | CardId::SupplyRoute | CardId::RustyFlurry | CardId::SilkVeil | CardId::Connoisseur | CardId::ExtraTab | CardId::ReturnStock | CardId::CurseReturn | CardId::MasterRepair | CardId::EarlyRepayment | CardId::OnARoll | CardId::UnlimitedTab | CardId::MoneyLaundering) }
+pub fn is_hr_heavy_payoff(id: CardId) -> bool { matches!(id, CardId::JunkDagger | CardId::SwingBell | CardId::GlassKnife | CardId::MassSeizure | CardId::StockSort | CardId::SupplyRoute | CardId::RoughHandling | CardId::Sorting | CardId::CompoundInterest | CardId::WriteOff | CardId::Futures | CardId::ChainOfCurses | CardId::EarlyRepayment | CardId::JointLiability | CardId::JunkStorm | CardId::ClosedToday | CardId::Backyard | CardId::NightFlight | CardId::MoneyLaundering | CardId::MarginTrading) }
+pub fn is_hr_turret_gen(id: CardId) -> bool { matches!(id, CardId::Shakedown | CardId::Stocktaking | CardId::PolishUp | CardId::Layaway | CardId::BargainBlitz | CardId::Sorting | CardId::CompoundInterest | CardId::ChainOfCurses | CardId::JointLiability | CardId::OnARoll | CardId::Backyard | CardId::NightFlight | CardId::FlipOver | CardId::CurseBurst | CardId::Extravaganza | CardId::Imitation | CardId::GrandMerchant | CardId::LastShot | CardId::ScatterShot | CardId::NightParade | CardId::ReturnToSender | CardId::CashAdvance | CardId::FireSale | CardId::SpecialOrder | CardId::Tsukumogami) }
+pub fn is_hr_turret_payoff(id: CardId) -> bool { matches!(id, CardId::Stocktaking | CardId::Replica | CardId::CompoundInterest | CardId::CurseBurst | CardId::NightParade | CardId::MarginTrading | CardId::SpecialOrder | CardId::VipTreatment) }
+pub fn is_hr_shuffle_axis(id: CardId) -> bool { matches!(id, CardId::SawBlade | CardId::Installment | CardId::HushMoney | CardId::TripleLoan | CardId::Patchwork | CardId::BulkPurchase | CardId::Deposit | CardId::PawnRedemption | CardId::Overflow | CardId::MassCollection | CardId::JunkStorm | CardId::NightFlight | CardId::FireSale) }

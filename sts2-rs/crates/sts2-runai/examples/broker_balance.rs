@@ -232,81 +232,23 @@ fn pair_key(a: CardId, b: CardId) -> (CardId, CardId) {
 }
 
 fn is_shady_gen(id: CardId) -> bool {
-    matches!(
-        id,
-        CardId::SupplyRoute
-            | CardId::TrickBox
-            | CardId::ClearanceSale
-            | CardId::BulkPurchase
-            | CardId::Backyard
-            | CardId::Extravaganza
-            | CardId::SpecialOrder
-            | CardId::PreOpen
-            | CardId::OnARoll
-    )
+    sts2_content::cards::broker::params::is_hr_turret_gen(id)
 }
 
 fn is_shady_payoff(id: CardId) -> bool {
-    matches!(
-        id,
-        CardId::Connoisseur
-            | CardId::MoneyLaundering
-            | CardId::BargainBlitz
-            | CardId::Replica
-            | CardId::Tsukumogami
-            | CardId::FireSale
-            | CardId::GrandMerchant
-    )
+    sts2_content::cards::broker::params::is_hr_turret_payoff(id)
 }
 
 fn is_debt_gen(id: CardId) -> bool {
-    matches!(
-        id,
-        CardId::LoanStrike
-            | CardId::Installment
-            | CardId::HushMoney
-            | CardId::TripleLoan
-            | CardId::ExtraTab
-            | CardId::CashAdvance
-            | CardId::UnlimitedTab
-            | CardId::JointLiability
-            | CardId::DoubleContract
-            | CardId::BlackDeal
-    )
+    sts2_content::cards::broker::params::is_hr_heavy_gen(id)
 }
 
 fn is_debt_payoff(id: CardId) -> bool {
-    matches!(
-        id,
-        CardId::CompoundInterest
-            | CardId::MarginTrading
-            | CardId::HiddenLedger
-            | CardId::NightFlight
-            | CardId::MassCollection
-            | CardId::EarlyRepayment
-            | CardId::WriteOff
-            | CardId::CashOut
-    )
+    sts2_content::cards::broker::params::is_hr_heavy_payoff(id)
 }
 
 fn is_curse_or_exhaust_payoff(id: CardId) -> bool {
-    matches!(
-        id,
-        CardId::CurseBurst
-            | CardId::ChainOfCurses
-            | CardId::CurseReturn
-            | CardId::Patchwork
-            | CardId::ReturnStock
-            | CardId::PawnRedemption
-            | CardId::ReturnToSender
-            | CardId::RipOff
-            | CardId::Sorting
-            | CardId::WardOff
-            | CardId::Stocktaking
-            | CardId::StockSort
-            | CardId::StopLoss
-            | CardId::FlipOver
-    )
+    sts2_content::cards::broker::params::is_hr_shuffle_axis(id)
 }
 
 fn is_durability_payoff(id: CardId) -> bool {
