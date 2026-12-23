@@ -1,6 +1,9 @@
 name: HeavyRamp Balance & ML Benchmark
 
 on:
+  push:
+    branches:
+      - feat/heavyramp-sim
   workflow_dispatch:
     inputs:
       bench_runs:
@@ -50,12 +53,12 @@ jobs:
         working-directory: sts2-rs
         run: |
           mkdir -p ../bench_out
-          ./target/release/examples/broker_balance bench ${{ inputs.bench_runs }} ${{ inputs.sims }} | tee ../bench_out/bench_vanilla_vs_heavyramp.log
+          ./target/release/examples/broker_balance bench ${{ inputs.bench_runs || '64' }} ${{ inputs.sims || '100' }} | tee ../bench_out/bench_vanilla_vs_heavyramp.log
 
       - name: Run HeavyRamp ML Policy Optimization & Card Win-Rate Analysis
         working-directory: sts2-rs
         run: |
-          ./target/release/examples/broker_balance ml ${{ inputs.ml_train }} ${{ inputs.ml_eval }} ${{ inputs.sims }} 0.20 skip_vanilla | tee ../bench_out/ml_heavyramp.log
+          ./target/release/examples/broker_balance ml ${{ inputs.ml_train || '256' }} ${{ inputs.ml_eval || '256' }} ${{ inputs.sims || '100' }} 0.20 skip_vanilla | tee ../bench_out/ml_heavyramp.log
           cp -r broker_balance_out ../bench_out/ 2>/dev/null || true
 
       - name: Upload Benchmark Artifacts
