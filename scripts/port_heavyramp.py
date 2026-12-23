@@ -304,7 +304,7 @@ def gen_card_arm(cid, c):
         lines.append("let bonus = tur * (if upg { 4 } else { 3 });")
         lines.append("card_effects::gain_block_player(state, blk + bonus);")
     elif cls == "DeckPeekGuard":
-        lines.append("let top_heavy = state.player.draw.last().and_then(|u| state.cards.get(u.0.get() as usize - 1)).is_some_and(|c| c.base_cost >= 3);")
+        lines.append("let top_heavy = state.player.draw.last().and_then(|u| state.cards.get(u.0.get() as usize - 1)).is_some_and(|c| c.base_cost() >= 3);")
         lines.append("let extra = if top_heavy { if upg { 10 } else { 7 } } else { 0 };")
         lines.append("card_effects::gain_block_player(state, blk + extra);")
     elif cls == "OverloadSalvo":

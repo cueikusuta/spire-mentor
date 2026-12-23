@@ -158,7 +158,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::CashOut => {
             // DeckPeekGuard (DeckPeekGuard)
-            let top_heavy = state.player.draw.last().and_then(|u| state.cards.get(u.0.get() as usize - 1)).is_some_and(|c| c.base_cost >= 3);
+            let top_heavy = state.player.draw.last().and_then(|u| state.cards.get(u.0.get() as usize - 1)).is_some_and(|c| c.base_cost() >= 3);
             let extra = if top_heavy { if upg { 10 } else { 7 } } else { 0 };
             card_effects::gain_block_player(state, blk + extra);
         }
