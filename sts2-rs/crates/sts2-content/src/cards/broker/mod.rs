@@ -697,7 +697,7 @@ fn roll_shady_goods_entries(
                 eligible[pick]
             } else {
                 let roll =
-                    (state.rng.next_int_exclusive(0, 1_000_000) as f64 / 1_000_000.0) * total_w;
+                    (f64::from(state.rng.next_int_exclusive(0, 1_000_000)) / 1_000_000.0) * total_w;
                 let mut acc = 0.0f64;
                 let mut found = *eligible.last().unwrap_or(&0);
                 for (i, &idx) in eligible.iter().enumerate() {
@@ -947,7 +947,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             base_dmg += state.combat_log.cards_exhausted_this_turn as i32 * extra;
         }
         CardId::MassCollection => {
-            base_dmg += state.player.broker.debt_gained_this_combat as i32 * extra;
+            base_dmg += i32::from(state.player.broker.debt_gained_this_combat) * extra;
         }
         CardId::Patchwork => {
             // C# `BrokerCombatTracker.CountCursesInAllCombatPiles`: Hand + Draw + Discard + Exhaust + Play.
@@ -969,7 +969,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             base_dmg += curse_cnt * extra;
         }
         CardId::JunkStorm => {
-            base_dmg += state.player.broker.shady_goods_generated_this_combat as i32 * extra;
+            base_dmg += i32::from(state.player.broker.shady_goods_generated_this_combat) * extra;
         }
         CardId::NightFlight => {
             let d = current_debt(state);
@@ -1052,19 +1052,19 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     .is_some_and(|c| c.current_hp > 0)
                 {
                     if vuln > 0 {
-                        let _ = apply_power_to_enemy(state, tid, PowerKind::Vulnerable, vuln);
+                        apply_power_to_enemy(state, tid, PowerKind::Vulnerable, vuln);
                     }
                     if weak > 0 {
-                        let _ = apply_power_to_enemy(state, tid, PowerKind::Weak, weak);
+                        apply_power_to_enemy(state, tid, PowerKind::Weak, weak);
                     }
                 }
             }
         } else if let Some(tid) = target.or_else(|| random_alive_enemy(state)) {
             if vuln > 0 {
-                let _ = apply_power_to_enemy(state, tid, PowerKind::Vulnerable, vuln);
+                apply_power_to_enemy(state, tid, PowerKind::Vulnerable, vuln);
             }
             if weak > 0 {
-                let _ = apply_power_to_enemy(state, tid, PowerKind::Weak, weak);
+                apply_power_to_enemy(state, tid, PowerKind::Weak, weak);
             }
         }
     }
@@ -1133,14 +1133,14 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::Backyard => apply_self_power(state, PowerKind::Backyard, effect.max(1)),
         CardId::SupplyRoute => apply_self_power(state, PowerKind::SupplyRoute, effect.max(1)),
         CardId::BreakageInsurance => {
-            apply_self_power(state, PowerKind::BreakageInsurance, effect.max(1))
+            apply_self_power(state, PowerKind::BreakageInsurance, effect.max(1));
         }
         CardId::Connoisseur => apply_self_power(state, PowerKind::Connoisseur, effect.max(1)),
         CardId::ChainOfCurses => apply_self_power(state, PowerKind::ChainOfCurses, effect.max(1)),
         CardId::CurseBurst => apply_self_power(state, PowerKind::CurseBurst, effect.max(1)),
         CardId::DoubleContract => apply_self_power(state, PowerKind::DoubleContract, effect.max(1)),
         CardId::CompoundInterest => {
-            apply_self_power(state, PowerKind::CompoundInterest, effect.max(1))
+            apply_self_power(state, PowerKind::CompoundInterest, effect.max(1));
         }
         CardId::HiddenLedger => apply_self_power(state, PowerKind::HiddenLedger, effect.max(1)),
         CardId::GrandMerchant => apply_self_power(state, PowerKind::GrandMerchant, effect.max(1)),
@@ -1377,7 +1377,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             open_hand_exhaust_choice(state, 1, None);
         }
         CardId::Sorting | CardId::PocketWatch => {
-            let cnt = p.exhaust_count.max(1).min(u8::MAX as i32) as u8;
+            let cnt = p.exhaust_count.max(1).min(i32::from(u8::MAX)) as u8;
             let post = (draw > 0).then_some(sts2_core::PostChoiceEffect::DrawCards(draw));
             open_hand_exhaust_choice(state, cnt, post);
         }
@@ -1637,7 +1637,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             );
         }
         CardId::Replica | CardId::Imitation => {
-            let copies = draw.max(1).min(u8::MAX as i32) as u8;
+            let copies = draw.max(1).min(i32::from(u8::MAX)) as u8;
             let options = hand_choice_options(state, |c| {
                 card_id == CardId::Imitation || broker::is_shady_goods(c.card_id)
             });
@@ -1755,10 +1755,8 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 }
             }
         }
-        CardId::GlassKnife | CardId::NightParade | CardId::WriteOff => {
-            if draw > 0 {
-                let _ = draw_via_state(state, draw);
-            }
+        CardId::GlassKnife | CardId::NightParade | CardId::WriteOff if draw > 0 => {
+            let _ = draw_via_state(state, draw);
         }
         _ => {}
     }
