@@ -1277,14 +1277,13 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::DrainPower => 40,
 
         // ── Broker rollout-coverage pass (117 cards: pool + starters + curse + ShadyGoods) ──
-        // -20: energy / free draw / cost-reduction / cycle engine (14)
+        // -20: energy / free draw / cost-reduction / cycle engine (13)
         CardId::BlackDeal
-        | CardId::CashAdvance
+        | CardId::CashOut
         | CardId::ExtraTab
         | CardId::UnlimitedTab
         | CardId::PreOpen
         | CardId::Extravaganza
-        | CardId::StockSort
         | CardId::Sorting
         | CardId::Stocktaking
         | CardId::PocketWatch
@@ -1292,8 +1291,9 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::PriceTag
         | CardId::Hourglass
         | CardId::Bookmark => -20,
-        // -12: ShadyGoods / Replica / DoubleDown / setup buffs (15)
-        CardId::BargainBlitz
+        // -12: Debt clear / ShadyGoods / Replica / DoubleDown / setup buffs (16)
+        CardId::NightFlight
+        | CardId::BargainBlitz
         | CardId::Replica
         | CardId::Imitation
         | CardId::DoubleDown
@@ -1324,12 +1324,13 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::FireSale
         | CardId::MarginTrading
         | CardId::Tsukumogami => -5,
-        // 0: powers cost >= 2 (7)
+        // 0: high-cost powers (8)
         CardId::OnARoll
         | CardId::GrandMerchant
         | CardId::SpecialOrder
         | CardId::VipTreatment
         | CardId::BlackCard
+        | CardId::CashAdvance
         | CardId::LostCrown
         | CardId::LuckyMallet => 0,
         // 12: block & tactical utility skills (22)
@@ -1353,14 +1354,13 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::MoneyLaundering
         | CardId::FlipOver
         | CardId::ReturnToSender
-        | CardId::CashOut
+        | CardId::StockSort
         | CardId::CashIn => 12,
-        // 25: free & high-efficiency attacks (11)
+        // 25: free & high-efficiency attacks (10)
         CardId::GlassKnife
         | CardId::QuickRush
         | CardId::BulkPurchase
         | CardId::CurseReturn
-        | CardId::ScatterShot
         | CardId::ThrowingKnife
         | CardId::Firecracker
         | CardId::JunkDagger
@@ -1395,10 +1395,10 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::HeavyHammer
         | CardId::Guillotine
         | CardId::ChainBomb => 36,
-        // 48: finishers / turn-enders (3)
+        // 48: finishers / X-cost & debt-capping turn-enders (3)
         CardId::AllIn
         | CardId::LastShot
-        | CardId::NightFlight => 48,
+        | CardId::ScatterShot => 48,
         // 55: basics (2)
         CardId::StrikeBroker
         | CardId::DefendBroker => 55,

@@ -8,50 +8,367 @@ pub mod specs;
 
 use sts2_core::broker::{
     self, add_debt, current_debt, debt_limit, max_durability, reduce_debt,
-    spawn_shady_goods_to_hand, SHADY_GOODS_IDS,
+    spawn_shady_goods_to_hand, spawn_shady_goods_to_hand_roll_budget, MASTER_REPAIR_CONSUMED,
 };
 use sts2_core::card_effects::{
     self, apply_power_to_creature_cardless, apply_power_to_enemy, deal_damage_player_to_enemy,
-    deal_damage_to_all_alive_enemies, exhaust_card_uid, gain_block_player,
-    gain_block_player_unpowered, spawn_card_into_hand, EffectResult, PlayCardFn,
+    deal_damage_to_all_alive_enemies, exhaust_card_uid, gain_block_player, spawn_card_into_hand,
+    EffectResult, PlayCardFn,
 };
 use sts2_core::cards::{draw_via_state, CardId, CardType, VarKey};
-use sts2_core::hooks::ValueProps;
+use sts2_core::hooks::{self, BlockCtx, CreatureRef, ValueProps};
 use sts2_core::{CardUid, CombatState, CreatureUid, PowerKind};
 
 use crate::cards::broker_pool::{BROKER_POOL_IDS, BROKER_SPECS};
 use crate::cards::spec_index::card_pod_from_id;
+use crate::cards::types::CardKeywords;
 
-/// Callback installed into `sts2-core::broker` to spawn random Shady Goods into hand.
+// ---------------------------------------------------------------------------
+// Hybrid situational weighted Shady Goods roll (mirrors C# `ShadyGoodsFactory`)
+// ---------------------------------------------------------------------------
+
+const ROLE_UTILITY: u8 = 0;
+const ROLE_ATTACK: u8 = 1 << 0;
+const ROLE_BLOCK: u8 = 1 << 1;
+const ROLE_AOE: u8 = 1 << 2;
+const ROLE_PURE_BLOCK: u8 = 1 << 3;
+
+#[derive(Clone, Copy)]
+enum ShadyCond {
+    None,
+    CurseOrStatusInHand,
+    CurseInHand,
+    DebtAtLeast2,
+    MultipleEnemies,
+    EnergyAtLeast3,
+    EnergyAtLeast4,
+}
+
+#[derive(Clone, Copy)]
+struct ShadyEntry {
+    id: CardId,
+    cost: i32,
+    role: u8,
+    base_dmg: i32,
+    upg_dmg: i32,
+    hits: i32,
+    strips_block: bool,
+    random_target: bool,
+    dup_mul: f64,
+    def_lethal_mul: f64,
+    cond: ShadyCond,
+}
+
+const SHADY_ENTRIES: [ShadyEntry; 30] = [
+    // [0-cost, 11 cards]
+    ShadyEntry { id: CardId::PocketWatch, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::CurseOrStatusInHand },
+    ShadyEntry { id: CardId::BloodDagger, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::MirrorShield, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::HeavyWeight, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::PolishingCloth, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.00, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::Bookmark, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.00, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::ThrowingKnife, cost: 0, role: ROLE_ATTACK, base_dmg: 6, upg_dmg: 8, hits: 1, strips_block: false, random_target: false, dup_mul: 0.85, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::Amulet, cost: 0, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.85, def_lethal_mul: 2.2, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::PriceTag, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 1.00, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::Receipt, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::DebtAtLeast2 },
+    ShadyEntry { id: CardId::Firecracker, cost: 0, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 4, upg_dmg: 6, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::MultipleEnemies },
+    // [1-cost, 7 cards]
+    ShadyEntry { id: CardId::IncenseWood, cost: 1, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::CurseInHand },
+    ShadyEntry { id: CardId::BalanceScale, cost: 1, role: ROLE_ATTACK | ROLE_BLOCK, base_dmg: 7, upg_dmg: 9, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 2.2, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::Hourglass, cost: 1, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::TripleNeedles, cost: 1, role: ROLE_ATTACK, base_dmg: 4, upg_dmg: 5, hits: 3, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::Chime, cost: 1, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 10, upg_dmg: 12, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::BrassShield, cost: 1, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 2.2, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::ForgedDeed, cost: 1, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    // [2-cost, 8 cards]
+    ShadyEntry { id: CardId::SkullUrn, cost: 2, role: ROLE_ATTACK, base_dmg: 5, upg_dmg: 6, hits: 4, strips_block: false, random_target: true, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::TreasureChest, cost: 2, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::LostCrown, cost: 2, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::GuardianStatue, cost: 2, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.35, def_lethal_mul: 2.8, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::PowderKeg, cost: 2, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 20, upg_dmg: 23, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::HeavyHammer, cost: 2, role: ROLE_ATTACK, base_dmg: 14, upg_dmg: 16, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::ScapegoatDoll, cost: 2, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 2.8, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::LuckyMallet, cost: 2, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    // [3-cost, 3 cards]
+    ShadyEntry { id: CardId::Guillotine, cost: 3, role: ROLE_ATTACK, base_dmg: 32, upg_dmg: 42, hits: 1, strips_block: true, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::ChainBomb, cost: 3, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 24, upg_dmg: 28, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry { id: CardId::ForbiddenTome, cost: 3, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.00, def_lethal_mul: 1.0, cond: ShadyCond::EnergyAtLeast3 },
+    // [4-cost, 1 card]
+    ShadyEntry { id: CardId::Kaleidoscope, cost: 4, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::EnergyAtLeast4 },
+];
+
+const CARD_INDEX_DECAY: [f64; 4] = [1.0, 0.55, 0.30, 0.15];
+
+fn hand_has_curse_or_status(state: &CombatState) -> bool {
+    state.player.hand.iter().any(|&uid| {
+        state
+            .cards
+            .get((uid.0.get() as usize).saturating_sub(1))
+            .is_some_and(|c| matches!(c.card_type, CardType::Curse | CardType::Status))
+    })
+}
+
+fn hand_has_curse(state: &CombatState) -> bool {
+    state.player.hand.iter().any(|&uid| {
+        state
+            .cards
+            .get((uid.0.get() as usize).saturating_sub(1))
+            .is_some_and(|c| c.card_type == CardType::Curse)
+    })
+}
+
+fn hand_has_upgradable(state: &CombatState) -> bool {
+    state.player.hand.iter().any(|&uid| {
+        state
+            .cards
+            .get((uid.0.get() as usize).saturating_sub(1))
+            .is_some_and(|c| !c.upgraded && c.card_type != CardType::Status)
+    })
+}
+
+fn shady_cond_ok(state: &CombatState, cond: ShadyCond, living_enemies: usize) -> bool {
+    match cond {
+        ShadyCond::None => true,
+        ShadyCond::CurseOrStatusInHand => hand_has_curse_or_status(state),
+        ShadyCond::CurseInHand => hand_has_curse(state),
+        ShadyCond::DebtAtLeast2 => current_debt(state) >= 2,
+        ShadyCond::MultipleEnemies => living_enemies >= 2,
+        ShadyCond::EnergyAtLeast3 => state.player.energy >= 3,
+        ShadyCond::EnergyAtLeast4 => state.player.energy >= 4,
+    }
+}
+
+fn enemy_intent_summary(state: &CombatState) -> (bool, bool) {
+    let mut any_attack = false;
+    let mut any_intent_known = false;
+    let mut total_incoming = 0i32;
+    for &uid in &state.enemy_uids {
+        let Some(c) = sts2_core::creature_by_id(&state.creatures, uid.0) else {
+            continue;
+        };
+        if c.current_hp <= 0 {
+            continue;
+        }
+        if let Some(intent) = c.intent {
+            any_intent_known = true;
+            let dmg = intent.damage();
+            if dmg > 0 {
+                any_attack = true;
+                total_incoming = total_incoming.saturating_add(dmg.saturating_mul(i32::from(intent.hits())));
+            }
+        }
+    }
+    if !any_intent_known {
+        any_attack = true;
+    }
+    let eff_hp = state.player.current_hp + state.player.block;
+    let incoming_lethal = eff_hp > 0 && total_incoming >= eff_hp;
+    (any_attack, incoming_lethal)
+}
+
+fn can_entry_score_lethal(
+    state: &CombatState,
+    entry: &ShadyEntry,
+    energy_budget: i32,
+    upgraded: bool,
+    cost_discount: i32,
+    living_enemies: usize,
+) -> bool {
+    let base_dmg = if upgraded && entry.upg_dmg > 0 {
+        entry.upg_dmg
+    } else {
+        entry.base_dmg
+    };
+    if (entry.role & ROLE_ATTACK) == 0 || base_dmg <= 0 {
+        return false;
+    }
+    if (entry.cost - cost_discount.max(0)).max(0) > energy_budget {
+        return false;
+    }
+    if entry.random_target && living_enemies > 1 {
+        return false;
+    }
+    let strength = broker::player_power_amount(state, PowerKind::Strength);
+    let vigor = broker::player_power_amount(state, PowerKind::Vigor).max(0);
+    let per_hit = (base_dmg + strength).max(0);
+    for &uid in &state.enemy_uids {
+        let Some(e) = sts2_core::creature_by_id(&state.creatures, uid.0) else {
+            continue;
+        };
+        if e.current_hp <= 0 {
+            continue;
+        }
+        let vuln = e.powers.iter().any(|puid| {
+            state
+                .powers
+                .iter()
+                .any(|p| p.id == puid.0 && p.kind == PowerKind::Vulnerable && p.amount > 0)
+        });
+        let raw = per_hit * entry.hits + vigor;
+        let total_dmg = if vuln { (raw * 3) / 2 } else { raw };
+        let eff_hp = e.current_hp + if entry.strips_block { 0 } else { e.block };
+        if eff_hp > 0 && total_dmg >= eff_hp {
+            return true;
+        }
+    }
+    false
+}
+
+fn roll_shady_goods_entries(
+    state: &mut CombatState,
+    count: usize,
+    upgraded: bool,
+    cost_discount: i32,
+) -> smallvec::SmallVec<[CardId; 8]> {
+    let mut rolled = smallvec::SmallVec::with_capacity(count);
+    let living = living_enemy_count(state);
+    let energy_budget = state.player.energy.max(0);
+    let (any_attack, incoming_lethal) = enemy_intent_summary(state);
+    let has_curse_or_status = hand_has_curse_or_status(state);
+    let has_debt2 = current_debt(state) >= 2;
+    let has_upg_hand = hand_has_upgradable(state);
+    let mut picked_counts = [0u8; 30];
+
+    for card_index in 0..count {
+        let max_cost = if card_index == 0 {
+            Some(energy_budget)
+        } else {
+            None
+        };
+        let mut eligible: smallvec::SmallVec<[usize; 30]> = smallvec::SmallVec::new();
+        for (idx, e) in SHADY_ENTRIES.iter().enumerate() {
+            let eff_c = (e.cost - cost_discount.max(0)).max(0);
+            if max_cost.is_some_and(|cap| eff_c > cap) {
+                continue;
+            }
+            if !shady_cond_ok(state, e.cond, living) {
+                continue;
+            }
+            if !any_attack && (e.role & ROLE_PURE_BLOCK) != 0 {
+                continue;
+            }
+            eligible.push(idx);
+        }
+        if eligible.is_empty() {
+            for (idx, e) in SHADY_ENTRIES.iter().enumerate() {
+                let eff_c = (e.cost - cost_discount.max(0)).max(0);
+                if max_cost.is_none_or(|cap| eff_c <= cap) && shady_cond_ok(state, e.cond, living) {
+                    eligible.push(idx);
+                }
+            }
+        }
+        if eligible.is_empty() {
+            for (idx, e) in SHADY_ENTRIES.iter().enumerate() {
+                if e.cost == 0 && matches!(e.cond, ShadyCond::None) {
+                    eligible.push(idx);
+                }
+            }
+        }
+        if eligible.is_empty() {
+            break;
+        }
+        let chosen_idx = if eligible.len() == 1 {
+            eligible[0]
+        } else {
+            let decay = CARD_INDEX_DECAY[card_index.min(CARD_INDEX_DECAY.len() - 1)];
+            let mut weights: smallvec::SmallVec<[f64; 30]> = smallvec::SmallVec::new();
+            let mut total_w = 0.0f64;
+            for &idx in &eligible {
+                let e = &SHADY_ENTRIES[idx];
+                let eff_c = (e.cost - cost_discount.max(0)).max(0);
+                let unplayable = eff_c > energy_budget;
+                let mut w = if (e.role & (ROLE_ATTACK | ROLE_BLOCK)) != 0 {
+                    2.2
+                } else {
+                    1.0
+                };
+                if !unplayable {
+                    let is_aoe_boost = living >= 2 && (e.role & ROLE_AOE) != 0;
+                    if is_aoe_boost {
+                        w *= 2.5;
+                    }
+                    if can_entry_score_lethal(state, e, energy_budget, upgraded, cost_discount, living)
+                    {
+                        w *= if is_aoe_boost { 1.5 } else { 3.5 };
+                    }
+                    if incoming_lethal && (e.role & ROLE_BLOCK) != 0 && e.def_lethal_mul > 1.0 {
+                        w *= e.def_lethal_mul;
+                    }
+                    if has_curse_or_status {
+                        if e.id == CardId::PocketWatch {
+                            w *= 1.8;
+                        } else if e.id == CardId::IncenseWood {
+                            w *= 1.5;
+                        }
+                    }
+                    if has_debt2 {
+                        if e.id == CardId::Receipt {
+                            w *= 1.8;
+                        } else if e.id == CardId::ForgedDeed {
+                            w *= 1.5;
+                        }
+                    }
+                }
+                if e.id == CardId::PolishingCloth && !has_upg_hand {
+                    w *= 0.20;
+                }
+                if w > 1.0 {
+                    w = 1.0 + (w - 1.0) * decay;
+                }
+                if unplayable {
+                    w *= 0.25;
+                }
+                let prev = picked_counts[idx];
+                if prev > 0 {
+                    w *= e.dup_mul.powi(i32::from(prev));
+                }
+                weights.push(w);
+                total_w += w;
+            }
+            if total_w <= 0.0 {
+                let pick = state.rng.next_int_exclusive(0, eligible.len() as i32) as usize;
+                eligible[pick]
+            } else {
+                let roll = (state.rng.next_int_exclusive(0, 1_000_000) as f64 / 1_000_000.0)
+                    * total_w;
+                let mut acc = 0.0f64;
+                let mut found = *eligible.last().unwrap_or(&0);
+                for (i, &idx) in eligible.iter().enumerate() {
+                    if weights[i] <= 0.0 {
+                        continue;
+                    }
+                    acc += weights[i];
+                    if roll <= acc {
+                        found = idx;
+                        break;
+                    }
+                }
+                found
+            }
+        };
+        picked_counts[chosen_idx] = picked_counts[chosen_idx].saturating_add(1);
+        rolled.push(SHADY_ENTRIES[chosen_idx].id);
+    }
+    rolled
+}
+
+/// Callback installed into `sts2-core::broker` to spawn random Shady Goods into hand
+/// using C# `ShadyGoodsFactory`'s hybrid situational weighted roll.
 fn spawn_shady_callback(
     state: &mut CombatState,
     count: usize,
     upgraded: bool,
     cost_discount: i32,
     add_retain: bool,
+    roll_discount_only: bool,
 ) {
-    let n = SHADY_GOODS_IDS.len();
-    if n == 0 {
-        return;
-    }
-    for _ in 0..count {
+    let rolled = roll_shady_goods_entries(state, count, upgraded, cost_discount);
+    for cid in rolled {
         if state.is_over {
             break;
         }
-        let idx = state.rng.next_int_exclusive(0, n as i32) as usize;
-        let mut cid = SHADY_GOODS_IDS[idx];
-        // C# `Kaleidoscope` only appears when current energy >= 4.
-        if cid == CardId::Kaleidoscope && state.player.energy < 4 && n > 1 {
-            let alt = state.rng.next_int_exclusive(0, (n - 1) as i32) as usize;
-            cid = SHADY_GOODS_IDS
-                .iter()
-                .copied()
-                .filter(|&id| id != CardId::Kaleidoscope)
-                .nth(alt)
-                .unwrap_or(SHADY_GOODS_IDS[0]);
-        }
         if let Some(mut card) = card_pod_from_id(cid, upgraded) {
-            if cost_discount > 0 {
+            if cost_discount > 0 && !roll_discount_only {
                 let cur = card.local_cost();
                 if cur > 0 {
                     if cur <= cost_discount {
@@ -67,69 +384,30 @@ fn spawn_shady_callback(
                     .unwrap_or_else(|| card_effects::registry_keyword_override(card.card_id));
                 card.keyword_override = Some(base.with(sts2_core::cards::KeywordOverride::RETAIN));
             }
-            apply_tsukumogami_enchantment(state, &mut card);
+            // Note: `BlankNote` and `Tsukumogami` fire automatically in `spawn_card_into_hand`
+            // via `broker::on_card_entered_hand`.
             let _ = spawn_card_into_hand(state, card);
         }
     }
 }
 
-/// `TsukumogamiPower` (`BrokerRarePowers.cs:89-155`): when a Shady Goods card is
-/// generated without an enchantment, apply a weighted random eligible enchantment.
-fn apply_tsukumogami_enchantment(state: &mut CombatState, card: &mut sts2_core::cards::Card) {
-    if sts2_core::broker::player_power_amount(state, PowerKind::Tsukumogami) <= 0
-        || !card.enchantments.is_empty()
-    {
-        return;
-    }
-    use sts2_core::cards::{CardType, EnchantmentId, KeywordOverride};
-    let kw = card
-        .keyword_override
-        .unwrap_or_else(|| card_effects::registry_keyword_override(card.card_id));
-    let is_retain = kw.contains(KeywordOverride::RETAIN);
-    let is_exhaust = kw.contains(KeywordOverride::EXHAUST);
-    let gains_block = card.base_block > 0;
-    let is_attack = card.card_type == CardType::Attack;
-    let is_power = card.card_type == CardType::Power;
-    let is_targeted = crate::cards::spec_index::spec_for_card_id(card.card_id)
-        .is_some_and(|s| s.target_type == sts2_core::cards::TargetType::Enemy);
-    let choices: [(EnchantmentId, i32, i32, bool); 11] = [
-        (EnchantmentId::Adroit, 3, 4, true),
-        (EnchantmentId::Swift, 1, 4, true),
-        (EnchantmentId::Sown, 1, 4, true),
-        (EnchantmentId::Glam, 1, 4, true),
-        (EnchantmentId::Steady, 1, 4, !is_retain),
-        (EnchantmentId::Sharp, 3, 4, is_attack),
-        (EnchantmentId::Vigorous, 5, 4, is_attack),
-        (EnchantmentId::Nimble, 3, 4, gains_block),
-        (EnchantmentId::Inky, 1, 4, is_targeted && !is_power),
-        (EnchantmentId::Instinct, 1, 1, is_attack),
-        (EnchantmentId::SoulsPower, 1, 1, is_exhaust),
-    ];
-    let total_weight: i32 = choices.iter().filter(|c| c.3).map(|c| c.2).sum();
-    if total_weight <= 0 {
-        return;
-    }
-    let mut roll = state.rng.next_int_exclusive(0, total_weight);
-    for &(eid, amt, w, ok) in &choices {
-        if !ok {
-            continue;
-        }
-        if roll < w {
-            card.add_enchantment(eid, amt);
-            break;
-        }
-        roll -= w;
-    }
-}
-
 /// Callback installed into `sts2-core::broker` to spawn random Broker reward cards into hand.
+/// Excludes `CanBeGeneratedInCombat => false` cards (`AllIn`, `MasterRepair`, and all
+/// 11 durability reward cards, matching C# `BrokerCard.cs:54`).
 fn spawn_broker_card_callback(
     state: &mut CombatState,
     count: usize,
     upgraded: bool,
     zero_cost_this_turn: bool,
 ) {
-    let n = BROKER_POOL_IDS.len();
+    let eligible: smallvec::SmallVec<[CardId; 80]> = BROKER_POOL_IDS
+        .iter()
+        .copied()
+        .filter(|&cid| {
+            !matches!(cid, CardId::AllIn | CardId::MasterRepair) && max_durability(cid) == 0
+        })
+        .collect();
+    let n = eligible.len();
     if n == 0 {
         return;
     }
@@ -138,9 +416,15 @@ fn spawn_broker_card_callback(
             break;
         }
         let idx = state.rng.next_int_exclusive(0, n as i32) as usize;
-        let cid = BROKER_POOL_IDS[idx];
+        let cid = eligible[idx];
         if let Some(mut card) = card_pod_from_id(cid, upgraded) {
-            if zero_cost_this_turn && card.local_cost() > 0 {
+            let is_x_cost = card.base_cost() < 0
+                && !matches!(card.card_type, CardType::Curse | CardType::Status);
+            if zero_cost_this_turn
+                && !is_x_cost
+                && !card_effects::card_unplayable_inst(&card)
+                && card.local_cost() > 0
+            {
                 card.set_to_free_this_turn();
             }
             let _ = spawn_card_into_hand(state, card);
@@ -172,6 +456,25 @@ fn living_enemy_count(state: &CombatState) -> usize {
         .iter()
         .filter(|&&u| {
             sts2_core::creature_by_id(&state.creatures, u.0).is_some_and(|c| c.current_hp > 0)
+        })
+        .count()
+}
+
+/// Count living non-Minion enemies (for `AllIn` Fatal check).
+fn living_non_minion_enemy_count(state: &CombatState) -> usize {
+    state
+        .enemy_uids
+        .iter()
+        .filter(|&&u| {
+            sts2_core::creature_by_id(&state.creatures, u.0).is_some_and(|c| {
+                c.current_hp > 0
+                    && !c.powers.iter().any(|puid| {
+                        state
+                            .powers
+                            .iter()
+                            .any(|p| p.id == puid.0 && p.kind == PowerKind::Minion)
+                    })
+            })
         })
         .count()
 }
@@ -242,7 +545,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
     let Some(card_uid) = state.resolving_card else {
         return EffectResult::Resolved;
     };
-    let (card_id, card_type, upgraded, mut base_dmg, base_blk, eff_cost) = {
+    let (card_id, card_type, upgraded, mut base_dmg, base_blk, x_spent) = {
         let Some(c) = state.cards.get(card_uid.0.get() as usize - 1) else {
             return EffectResult::Resolved;
         };
@@ -252,7 +555,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             c.upgraded,
             c.base_damage,
             c.base_block,
-            c.local_cost().max(0),
+            c.energy_spent.max(0),
         )
     };
 
@@ -271,6 +574,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
     let pid = state.player.creature_uid;
 
     let before_living = living_enemy_count(state);
+    let before_non_minion = living_non_minion_enemy_count(state);
     match card_id {
         CardId::RipOff => {
             base_dmg += state.combat_log.cards_exhausted_this_turn as i32 * extra;
@@ -279,36 +583,34 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             base_dmg += state.player.broker.debt_gained_this_combat as i32 * extra;
         }
         CardId::Patchwork => {
+            // C# `BrokerCombatTracker.CountCursesInAllCombatPiles`: Hand + Draw + Discard + Exhaust + Play.
             let curse_cnt = state
                 .player
                 .hand
                 .iter()
                 .chain(state.player.draw.iter())
                 .chain(state.player.discard.iter())
+                .chain(state.player.exhaust.iter())
+                .chain(state.player.play.iter())
                 .filter(|&&uid| {
                     state
                         .cards
-                        .get(uid.0.get() as usize - 1)
+                        .get((uid.0.get() as usize).saturating_sub(1))
                         .is_some_and(|c| c.card_type == CardType::Curse)
                 })
                 .count() as i32;
             base_dmg += curse_cnt * extra;
         }
         CardId::JunkStorm => {
-            let shady_cnt = state
-                .cards
-                .iter()
-                .filter(|c| broker::is_shady_goods(c.card_id))
-                .count() as i32;
-            base_dmg += shady_cnt * extra;
+            base_dmg += state.player.broker.shady_goods_generated_this_combat as i32 * extra;
         }
         CardId::NightFlight => {
             let d = current_debt(state);
-            base_dmg = d * extra;
             let _ = reduce_debt(state, d);
         }
         CardId::ScatterShot => {
-            hits = eff_cost + fill_debt(state);
+            // C# `ScatterShot`: X-cost (`c.energy_spent`) + Debt gained filling to cap.
+            hits = x_spent + fill_debt(state);
         }
         CardId::Guillotine => {
             if let Some(tid) = target {
@@ -320,15 +622,9 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         _ => {}
     }
 
-    let durable = max_durability(card_id) > 0;
-    let rough_pct = if durable {
-        broker::player_power_amount(state, PowerKind::RoughHandling).max(0)
-    } else {
-        0
-    };
-    if rough_pct > 0 {
-        base_dmg = base_dmg * (100 + rough_pct) / 100;
-    }
+    // Note: `RoughHandling` multiplicative scaling is applied in `sts2-core::hooks`
+    // (`modify_damage_multiplicative` / `modify_block_multiplicative`) so it composes
+    // after Strength/Vigor/Dexterity and checks `card_has_durability`.
 
     if card_type == CardType::Attack && hits > 0 && base_dmg > 0 {
         let is_random = matches!(card_id, CardId::ScatterShot | CardId::SkullUrn);
@@ -354,18 +650,29 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
     }
 
     let kills = before_living.saturating_sub(living_enemy_count(state)) as i32;
+    let fatal_kills = before_non_minion.saturating_sub(living_non_minion_enemy_count(state)) as i32;
 
     if base_blk > 0 {
-        let blk = if rough_pct > 0 {
-            base_blk * (100 + rough_pct) / 100
-        } else {
-            base_blk
-        };
-        let _ = gain_block_player(state, blk);
+        let _ = gain_block_player(state, base_blk);
     }
     if next_blk > 0 {
         if let Some(pid) = pid {
-            let _ = apply_power_to_creature_cardless(state, pid, PowerKind::BlockNextTurn, next_blk);
+            // C# `Installment` / `GuardSlash`: run `next_blk` through `Hook.ModifyBlock`
+            // (Dexterity / Frail / RoughHandling) before applying `BlockNextTurnPower`.
+            let block_ctx = BlockCtx {
+                target: CreatureRef::Player,
+                props: ValueProps::MOVE,
+                card_source: Some(card_uid),
+            };
+            let modified_blk = hooks::modify_block(state, next_blk, &block_ctx);
+            if modified_blk > 0 {
+                let _ = apply_power_to_creature_cardless(
+                    state,
+                    pid,
+                    PowerKind::BlockNextTurn,
+                    modified_blk,
+                );
+            }
         }
     }
 
@@ -401,7 +708,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
     }
 
     match card_id {
-        CardId::AllIn if kills > 0 => {
+        CardId::AllIn if fatal_kills > 0 => {
             state.combat_log.extra_card_rewards_this_combat = state
                 .combat_log
                 .extra_card_rewards_this_combat
@@ -439,9 +746,18 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::UnlimitedTab => apply_self_power(state, PowerKind::UnlimitedTab, 1),
         CardId::BlackCard => apply_self_power(state, PowerKind::BlackCard, 1),
         CardId::Tsukumogami => apply_self_power(state, PowerKind::Tsukumogami, 1),
-        CardId::RoughHandling => apply_self_power(state, PowerKind::RoughHandling, effect.max(100)),
+        CardId::RoughHandling => apply_self_power(state, PowerKind::RoughHandling, effect.max(50)),
         CardId::FireSale => apply_self_power(state, PowerKind::FireSale, effect.max(1)),
-        CardId::SpecialOrder => apply_self_power(state, PowerKind::SpecialOrder, 1),
+        CardId::SpecialOrder => {
+            if upgraded {
+                state.player.broker.special_order_upgraded = state
+                    .player
+                    .broker
+                    .special_order_upgraded
+                    .saturating_add(1);
+            }
+            apply_self_power(state, PowerKind::SpecialOrder, 1);
+        }
         CardId::ReturnStock => {
             if draw > 0 {
                 let _ = draw_via_state(state, draw);
@@ -462,7 +778,12 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::HiddenLedger => apply_self_power(state, PowerKind::HiddenLedger, effect.max(1)),
         CardId::GrandMerchant => apply_self_power(state, PowerKind::GrandMerchant, effect.max(1)),
-        CardId::OnARoll => apply_self_power(state, PowerKind::OnARoll, effect.max(1)),
+        CardId::OnARoll => {
+            if broker::player_power_amount(state, PowerKind::OnARoll) == 0 {
+                state.player.broker.on_a_roll_ignore_current = true;
+            }
+            apply_self_power(state, PowerKind::OnARoll, effect.max(1));
+        }
         CardId::VipTreatment => {
             if sts2_core::broker::player_power_amount(state, PowerKind::VipTreatment) == 0 {
                 state.player.broker.vip_treatment_used_this_turn = u8::MAX;
@@ -473,23 +794,34 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::HaggleDown => apply_self_power(state, PowerKind::HaggleDown, effect.max(1)),
 
         CardId::BulkPurchase => {
-            let best_uid = state
-                .player
-                .hand
-                .iter()
-                .copied()
-                .filter_map(|uid| {
-                    let c = state.cards.get(uid.0.get() as usize - 1)?;
-                    if c.card_id == CardId::ScatterShot {
-                        return None;
+            // C# `BulkPurchase`: player chooses 1 hand card to reduce cost by 1 this combat
+            // (filtering reducible non-X cards when any exist).
+            let mut options = hand_choice_options(state, |c| {
+                let is_x = c.base_cost() < 0
+                    && !matches!(c.card_type, CardType::Curse | CardType::Status);
+                !is_x && c.local_cost() > 0
+            });
+            if options.is_empty() {
+                options = hand_choice_options(state, |_| true);
+            }
+            match options.len() {
+                0 => {}
+                1 => {
+                    if let Some(uid) = options[0].card_uid {
+                        state.add_card_cost_this_combat(uid, -1);
                     }
-                    let lc = c.local_cost();
-                    (lc > 0).then_some((lc, uid))
-                })
-                .max_by_key(|&(lc, _)| lc)
-                .map(|(_, uid)| uid);
-            if let Some(uid) = best_uid {
-                state.add_card_cost_this_combat(uid, -1);
+                }
+                _ => {
+                    state.open_hand_choice(sts2_core::PendingChoice {
+                        kind: sts2_core::ChoiceKind::UpgradeInHand,
+                        options,
+                        min_select: 1,
+                        max_select: 1,
+                        can_skip: false,
+                        post_effect: Some(sts2_core::PostChoiceEffect::BrokerBulkPurchaseDiscount),
+                        picked: smallvec::SmallVec::new(),
+                    });
+                }
             }
         }
         CardId::Masterpiece
@@ -501,9 +833,19 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         | CardId::Safety => {
             let upg_goods =
                 card_id == CardId::Masterpiece || (card_id == CardId::TrickBox && upgraded);
-            let discount = i32::from(card_id == CardId::TrickBox);
             if draw > 0 {
-                spawn_shady_goods_to_hand(state, draw as usize, upg_goods, discount, false);
+                if card_id == CardId::TrickBox {
+                    // C# `TrickBox`: bias roll with `costDiscount: 1`, then apply -1 ONCE below.
+                    spawn_shady_goods_to_hand_roll_budget(
+                        state,
+                        draw as usize,
+                        upg_goods,
+                        1,
+                        false,
+                    );
+                } else {
+                    spawn_shady_goods_to_hand(state, draw as usize, upg_goods, 0, false);
+                }
             }
             if card_id == CardId::TrickBox {
                 for &uid in &state.player.hand {
@@ -529,7 +871,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::Extravaganza => {
-            let slots = 10usize.saturating_sub(state.player.hand.len());
+            let slots = sts2_core::cards::HAND_LIMIT.saturating_sub(state.player.hand.len());
             if slots > 0 {
                 spawn_shady_goods_to_hand(state, slots, false, 0, false);
             }
@@ -570,33 +912,49 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::ForbiddenTome => apply_self_power(state, PowerKind::ForbiddenTome, 1),
-        CardId::LuckyMallet => apply_self_power(state, PowerKind::LuckyMallet, draw.max(1)),
+        CardId::LuckyMallet => {
+            let stacks = draw.max(1);
+            if upgraded {
+                state.player.broker.lucky_mallet_upgraded = state
+                    .player
+                    .broker
+                    .lucky_mallet_upgraded
+                    .saturating_add(stacks as u8);
+            }
+            apply_self_power(state, PowerKind::LuckyMallet, stacks);
+        }
         CardId::Kaleidoscope => {
-            apply_self_power(state, PowerKind::KaleidoscopeFree, 1);
+            // C# `Kaleidoscope` (`ShadyGoodsCards.cs:1100-1135`):
+            // exclude Kaleidoscope, MasterRepair, Durability cards, Curse/Status, Unplayable;
+            // make generated non-X cards cost 0 for this combat and strip Exhaust.
             let count = draw.max(1) as usize;
             let all_ids = CardId::all();
             let n = all_ids.len();
             if n > 0 {
                 let mut spawned = 0usize;
                 let mut attempts = 0usize;
-                while spawned < count && attempts < count * 16 && !state.is_over {
+                while spawned < count && attempts < count * 32 && !state.is_over {
                     attempts += 1;
                     let idx = state.rng.next_int_exclusive(0, n as i32) as usize;
                     let cid = all_ids[idx];
                     if matches!(
                         cid,
                         CardId::Kaleidoscope | CardId::MasterRepair | CardId::BrokerCurse
-                    ) {
+                    ) || max_durability(cid) > 0
+                    {
                         continue;
                     }
                     if let Some(mut c) = card_pod_from_id(cid, false) {
-                        if matches!(
+                        if !matches!(
                             c.card_type,
-                            sts2_core::cards::CardType::Curse | sts2_core::cards::CardType::Status
-                        ) {
+                            CardType::Attack | CardType::Skill | CardType::Power
+                        ) || card_effects::card_unplayable_inst(&c)
+                        {
                             continue;
                         }
-                        c.cost = sts2_core::CardEnergyCost::new(0);
+                        if c.base_cost() >= 0 {
+                            c.set_to_free_this_combat();
+                        }
                         let base = c
                             .keyword_override
                             .unwrap_or_else(|| card_effects::registry_keyword_override(c.card_id));
@@ -615,7 +973,9 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
             for &uid in state.player.hand.iter().skip(before) {
                 if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
-                    if c.local_cost() > 0 {
+                    let is_x = c.base_cost() < 0
+                        && !matches!(c.card_type, CardType::Curse | CardType::Status);
+                    if !is_x && !card_effects::card_unplayable_inst(c) && c.local_cost() > 0 {
                         c.set_to_free_this_turn();
                     }
                 }
@@ -628,13 +988,17 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 let _ = exhaust_card_uid(state, uid);
             }
             while !state.player.discard.is_empty()
-                && state.player.hand.len() < 10
+                && state.player.hand.len() < sts2_core::cards::HAND_LIMIT
                 && !state.is_over
             {
                 let len = state.player.discard.len();
                 let idx = state.rng.next_int_exclusive(0, len as i32) as usize;
                 let uid = state.player.discard.remove(idx);
+                if upgraded {
+                    let _ = sts2_core::card_effects::upgrade_card_uid(state, uid);
+                }
                 state.player.hand.push(uid);
+                broker::on_card_entered_hand(state, uid);
             }
         }
         CardId::StockSort => {
@@ -653,7 +1017,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::WardOff | CardId::Stocktaking | CardId::IncenseWood => {
             let targets: Vec<sts2_core::CardUid> = if card_id == CardId::Stocktaking {
-                state
+                let curses: Vec<CardUid> = state
                     .player
                     .draw
                     .iter()
@@ -664,19 +1028,33 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                             .get(uid.0.get() as usize - 1)
                             .is_some_and(|c| c.card_type == CardType::Curse)
                     })
-                    .take(1)
-                    .collect()
-            } else {
-                let iter = state.player.hand.iter().copied().filter(|&uid| {
-                    state
-                        .cards
-                        .get(uid.0.get() as usize - 1)
-                        .is_some_and(|c| c.card_type == CardType::Curse)
-                });
-                if card_id == CardId::IncenseWood {
-                    iter.collect()
+                    .collect();
+                if curses.is_empty() {
+                    Vec::new()
                 } else {
-                    iter.take(1).collect()
+                    let idx = state.rng.next_int_exclusive(0, curses.len() as i32) as usize;
+                    vec![curses[idx]]
+                }
+            } else {
+                let curses: Vec<CardUid> = state
+                    .player
+                    .hand
+                    .iter()
+                    .copied()
+                    .filter(|&uid| {
+                        state
+                            .cards
+                            .get(uid.0.get() as usize - 1)
+                            .is_some_and(|c| c.card_type == CardType::Curse)
+                    })
+                    .collect();
+                if card_id == CardId::IncenseWood {
+                    curses
+                } else if curses.is_empty() {
+                    Vec::new()
+                } else {
+                    let idx = state.rng.next_int_exclusive(0, curses.len() as i32) as usize;
+                    vec![curses[idx]]
                 }
             };
             for uid in targets {
@@ -691,9 +1069,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::PawnRedemption => {
-            // C# UncommonCardsPart2.cs PawnRedemption: return a random BrokerCurse
-            // from Exhaust pile to Hand (if hand has room).
-            if state.player.hand.len() < 10 {
+            if state.player.hand.len() < sts2_core::cards::HAND_LIMIT {
                 let curses: Vec<usize> = state
                     .player
                     .exhaust
@@ -717,7 +1093,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::ReturnToSender => {
             for pile_idx in 0..3 {
-                while state.player.hand.len() < 10 {
+                while state.player.hand.len() < sts2_core::cards::HAND_LIMIT {
                     let pile = match pile_idx {
                         0 => &mut state.player.exhaust,
                         1 => &mut state.player.discard,
@@ -736,27 +1112,36 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::ClearanceSale => {
-            for _ in 0..10 {
-                if state.player.hand.len() >= 10 || state.is_over {
+            // C# `ClearanceSale` (`UncommonCardsPart1.cs:204-225`): draw until a non-Curse
+            // card is drawn (handling `RoyalDuVu` auto-exhausting a drawn Curse).
+            for _ in 0..50 {
+                if state.player.hand.len() >= sts2_core::cards::HAND_LIMIT || state.is_over {
                     break;
                 }
-                let before = state.player.hand.len();
+                if state.player.draw.is_empty() && state.player.discard.is_empty() {
+                    break;
+                }
+                let before_hand = state.player.hand.len();
+                let before_exhaust = state.player.exhaust.len();
                 let _ = draw_via_state(state, 1);
-                if state.player.hand.len() == before {
-                    break;
-                }
-                let drawn = state.player.hand[before];
-                let is_curse = state
-                    .cards
-                    .get(drawn.0.get() as usize - 1)
-                    .is_some_and(|c| c.card_id == CardId::BrokerCurse);
-                if !is_curse {
+                if state.player.hand.len() > before_hand {
+                    let drawn = state.player.hand[before_hand];
+                    let is_curse = state
+                        .cards
+                        .get((drawn.0.get() as usize).saturating_sub(1))
+                        .is_some_and(|c| c.card_type == CardType::Curse);
+                    if !is_curse {
+                        break;
+                    }
+                } else if state.player.exhaust.len() <= before_exhaust {
                     break;
                 }
             }
         }
         CardId::PolishUp => {
-            let options = hand_choice_options(state, |c| !c.upgraded && c.card_id != CardId::BrokerCurse);
+            // C# `BrokerCurse.cs:87-94`: unupgraded `BrokerCurse` IS upgradable to `BrokerCurse+`.
+            let options =
+                hand_choice_options(state, |c| !c.upgraded && c.card_type != CardType::Status);
             match options.len() {
                 0 => {}
                 1 => {
@@ -782,7 +1167,8 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     let _ = sts2_core::card_effects::upgrade_card_uid(state, uid);
                 }
             } else {
-                let options = hand_choice_options(state, |c| !c.upgraded && c.card_id != CardId::BrokerCurse);
+                let options =
+                    hand_choice_options(state, |c| !c.upgraded && c.card_type != CardType::Status);
                 match options.len() {
                     0 => {}
                     1 => {
@@ -903,6 +1289,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                                 let _ = exhaust_card_uid(state, uid);
                                 for _ in 0..copies {
                                     let mut copy = base_clone.create_clone();
+                                    broker::strip_durability_for_combat_copy(&mut copy);
                                     let base_kw = copy.keyword_override.unwrap_or_else(|| {
                                         card_effects::registry_keyword_override(copy.card_id)
                                     });
@@ -932,9 +1319,16 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::MasterRepair => {
             let rep = p.repair.max(2) + i32::from(upgraded);
-            // C# `MasterRepair` (`名匠の修理`): player chooses which durability card to repair.
-            // Expose all in-combat durability cards as a native MCTS choice (no hardcoded
-            // priority) so the AI can choose to let a card break into `BrokerCurse` when desired.
+            // C# `MasterRepair` (`オイル缶`): permanently removes itself from master deck.
+            if let Some(c) = state.cards.get_mut(card_uid.0.get() as usize - 1) {
+                if state
+                    .deck_link
+                    .is_none_or(|link| link.deck_index_of(card_uid).is_some())
+                {
+                    c.set_combat_var(VarKey::BrokerDurability, MASTER_REPAIR_CONSUMED);
+                }
+            }
+            // Include all non-broken durability cards (including unplayed ones whose var == 0).
             let mut options: Vec<sts2_core::ChoiceOption> = Vec::new();
             for &uid in state
                 .player
@@ -944,8 +1338,11 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 .chain(state.player.discard.iter())
                 .chain(state.player.exhaust.iter())
             {
+                if !broker::card_has_durability(state, uid) {
+                    continue;
+                }
                 if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
-                    if max_durability(c.card_id) > 0 && c.combat_var(VarKey::BrokerDurability) > 0 {
+                    if c.combat_var(VarKey::BrokerDurability) != -1 {
                         let source_pile = if state.player.hand.contains(&uid) {
                             sts2_core::cards::PileKind::Hand
                         } else if state.player.draw.contains(&uid) {
@@ -969,8 +1366,10 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 1 => {
                     if let Some(uid) = options[0].card_uid {
                         if let Some(c) = state.cards.iter_mut().find(|c| c.uid == uid) {
+                            let max_d = max_durability(c.card_id);
                             let cur = c.combat_var(VarKey::BrokerDurability);
-                            c.set_combat_var(VarKey::BrokerDurability, cur + rep);
+                            let eff = if cur <= 0 { max_d } else { cur };
+                            c.set_combat_var(VarKey::BrokerDurability, (eff + rep).max(1));
                         }
                     }
                 }
@@ -992,9 +1391,6 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 let _ = draw_via_state(state, draw);
             }
         }
-        CardId::FranticEscape => {
-            let _ = gain_block_player_unpowered(state, 0);
-        }
         _ => {}
     }
 
@@ -1011,62 +1407,260 @@ fn apply_self_power(state: &mut CombatState, kind: PowerKind, amount: i32) {
     }
 }
 
-/// Register all 117 Broker single-player cards and spawn callbacks into the engine.
+/// Register all 117 Broker single-player cards, spawn callbacks, and keyword
+/// registries automatically derived from `BROKER_SPECS` (eliminating drift).
 pub fn install_pool() {
     broker::register_spawn_callbacks(spawn_shady_callback, spawn_broker_card_callback);
 
-    for spec in BROKER_SPECS {
-        card_effects::register(spec().id, play_broker_card as PlayCardFn);
+    for spec_fn in BROKER_SPECS {
+        let spec = spec_fn();
+        card_effects::register(spec.id, play_broker_card as PlayCardFn);
+        if spec.keywords.contains(CardKeywords::EXHAUST) {
+            card_effects::register_card_exhausts(spec.id);
+        }
+        if spec.keywords.contains(CardKeywords::RETAIN) {
+            card_effects::register_card_retain(spec.id);
+        }
+        if spec.keywords.contains(CardKeywords::ETHEREAL) {
+            card_effects::register_card_ethereal(spec.id);
+        }
+        if spec.keywords.contains(CardKeywords::UNPLAYABLE) {
+            card_effects::register_card_unplayable(spec.id);
+        }
+        if spec.keywords.contains(CardKeywords::INNATE) {
+            card_effects::register_card_innate(spec.id);
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU32;
+    use sts2_core::broker::{
+        add_debt, broker_effective_cost_override, can_pay_card_energy, current_debt,
+        on_enemy_turn_end, on_player_turn_end, on_player_turn_start_after_draw,
+        player_power_amount, repay_debt_at_turn_start, spend_card_energy_or_borrow,
+    };
+    use sts2_core::card_effects::{
+        apply_power_to_creature_cardless, card_ethereal_inst, card_exhausts_inst,
+        card_innate_inst, card_retain_inst, exhaust_card_uid, spawn_card_into_hand,
+    };
+    use sts2_core::cards::{CardId, VarKey};
+    use sts2_core::potions::CharacterId;
+    use sts2_core::{apply, Action, ChoiceKind, CombatPhase, CombatState, MonsterKind, PowerKind, Relic, RelicKind};
+
+    use crate::cards::spec_index::card_pod_from_id;
+
+    fn make_combat() -> CombatState {
+        crate::cards::dispatch::ensure_installed();
+        let mut state = CombatState::default();
+        state.player.character = Some(CharacterId::Broker);
+        state.player.max_hp = 75;
+        state.player.current_hp = 75;
+        state.player.energy = 3;
+        state.player.max_energy = 3;
+        state.round = 1;
+        state.phase = CombatPhase::PlayerPlayPhase;
+        let pid = state.init_player_creature();
+        let _ = state.spawn_enemy(MonsterKind::Nibbit);
+        for c in state.creatures.iter_mut() {
+            if c.id != pid.0 {
+                c.max_hp = 100;
+                c.current_hp = 100;
+            }
+        }
+        state
     }
 
-    for &id in &[
-        CardId::CashIn,
-        CardId::FlipOver,
-        CardId::PawnRedemption,
-        CardId::ReturnToSender,
-        CardId::MasterRepair,
-        CardId::Replica,
-        CardId::Imitation,
-        CardId::Extravaganza,
-        CardId::AllIn,
-        CardId::UnlimitedTab,
-        CardId::PocketWatch,
-        CardId::BloodDagger,
-        CardId::MirrorShield,
-        CardId::HeavyWeight,
-        CardId::PolishingCloth,
-        CardId::Bookmark,
-        CardId::ThrowingKnife,
-        CardId::Amulet,
-        CardId::PriceTag,
-        CardId::Receipt,
-        CardId::Firecracker,
-        CardId::IncenseWood,
-        CardId::BalanceScale,
-        CardId::Hourglass,
-        CardId::TripleNeedles,
-        CardId::Chime,
-        CardId::BrassShield,
-        CardId::ForgedDeed,
-        CardId::SkullUrn,
-        CardId::TreasureChest,
-        CardId::LostCrown,
-        CardId::GuardianStatue,
-        CardId::PowderKeg,
-        CardId::HeavyHammer,
-        CardId::ScapegoatDoll,
-        CardId::LuckyMallet,
-        CardId::Guillotine,
-        CardId::ChainBomb,
-        CardId::ForbiddenTome,
-        CardId::Kaleidoscope,
-    ] {
-        card_effects::register_card_exhausts(id);
+    fn enemy_hp(state: &CombatState) -> i32 {
+        let pid = state.player.creature_uid.unwrap().0;
+        state.creatures.iter().find(|c| c.id != pid).unwrap().current_hp
     }
 
-    for &id in &[CardId::KeepStrike, CardId::Replica, CardId::Safety] {
-        card_effects::register_card_retain(id);
+    fn add_power(state: &mut CombatState, kind: PowerKind, amount: i32) {
+        let pid = state.player.creature_uid.unwrap();
+        let _ = apply_power_to_creature_cardless(state, pid, kind, amount);
     }
-    card_effects::register_card_ethereal(CardId::Extravaganza);
-    card_effects::register_card_unplayable(CardId::BrokerCurse);
+
+    fn add_relic(state: &mut CombatState, kind: RelicKind) {
+        let next_id = NonZeroU32::new(state.relics.len() as u32 + 1).unwrap();
+        state.relics.push(Relic::new(next_id, kind));
+    }
+
+    #[test]
+    fn broker_audit_upgrades_and_keywords() {
+        crate::cards::dispatch::ensure_installed();
+        // N1 + #9 + N6: upgrade deltas actually apply
+        assert_eq!(card_pod_from_id(CardId::StrikeBroker, true).unwrap().base_damage, 9);
+        assert_eq!(card_pod_from_id(CardId::HiddenLedger, true).unwrap().base_cost(), 0);
+        assert!(card_innate_inst(&card_pod_from_id(CardId::SupplyRoute, true).unwrap()));
+        assert!(card_innate_inst(&card_pod_from_id(CardId::Backyard, true).unwrap()));
+        assert!(card_exhausts_inst(&card_pod_from_id(CardId::StockSort, false).unwrap()));
+        assert!(!card_exhausts_inst(&card_pod_from_id(CardId::StockSort, true).unwrap()));
+        let ft_u = card_pod_from_id(CardId::ForbiddenTome, true).unwrap();
+        assert!(!card_ethereal_inst(&ft_u) && card_exhausts_inst(&ft_u));
+        let ex_u = card_pod_from_id(CardId::Extravaganza, true).unwrap();
+        assert!(!card_ethereal_inst(&ex_u) && card_exhausts_inst(&ex_u));
+
+        // #8 + N12: zero drift between specs.rs and registry
+        for id in [CardId::SilkVeil, CardId::StockSort, CardId::RustyFlurry, CardId::PreOpen] {
+            assert!(card_exhausts_inst(&card_pod_from_id(id, false).unwrap()), "{id:?}");
+        }
+        for id in [CardId::Replica, CardId::PawnRedemption, CardId::CashIn, CardId::LostCrown, CardId::LuckyMallet] {
+            assert!(!card_exhausts_inst(&card_pod_from_id(id, false).unwrap()), "{id:?}");
+        }
+        assert!(card_retain_inst(&card_pod_from_id(CardId::Futures, false).unwrap()));
+        assert!(!card_retain_inst(&card_pod_from_id(CardId::Safety, false).unwrap()));
+        assert!(card_ethereal_inst(&card_pod_from_id(CardId::ForbiddenTome, false).unwrap()));
+        assert!(card_ethereal_inst(&card_pod_from_id(CardId::Kaleidoscope, false).unwrap()));
+    }
+
+    #[test]
+    fn broker_audit_debt_rules_and_double_contract() {
+        let mut cs = make_combat();
+        let strike = card_pod_from_id(CardId::StrikeBroker, false).unwrap();
+        let cash_adv = card_pod_from_id(CardId::CashAdvance, false).unwrap();
+        let loan = card_pod_from_id(CardId::LoanStrike, false).unwrap();
+
+        cs.player.energy = 1;
+        // #1: non-Debt card cannot borrow
+        assert!(!can_pay_card_energy(&cs, &strike, 2));
+        // #2: IDebtCard can borrow across cap when debt < limit, spending 0E and adding full cost
+        add_debt(&mut cs, 4);
+        assert!(can_pay_card_energy(&cs, &cash_adv, 5));
+        let borrowed = spend_card_energy_or_borrow(&mut cs, &cash_adv, 5);
+        assert_eq!(borrowed, 5);
+        assert_eq!(cs.player.energy, 1);
+        assert_eq!(current_debt(&cs), 9);
+        assert!(!can_pay_card_energy(&cs, &loan, 2));
+
+        // #4: FreeDebt only applies to HasDebt cards
+        let mut cs2 = make_combat();
+        add_power(&mut cs2, PowerKind::FreeDebt, 1);
+        assert_eq!(broker_effective_cost_override(&cs2, &strike, 1), 1);
+        assert_eq!(broker_effective_cost_override(&cs2, &loan, 2), 0);
+
+        // #7: PawnTicket x HiddenLedger draws 2 cards
+        let mut cs3 = make_combat();
+        add_relic(&mut cs3, RelicKind::PawnTicket);
+        add_power(&mut cs3, PowerKind::HiddenLedger, 1);
+        for _ in 0..4 {
+            let _ = cs3.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        }
+        add_debt(&mut cs3, 3);
+        let hand_before = cs3.player.hand.len();
+        let dec = repay_debt_at_turn_start(&mut cs3);
+        assert_eq!(dec, 2);
+        assert_eq!(cs3.player.hand.len(), hand_before + 2);
+
+        // N2: DoubleContract returns Debt-paid card to Hand E2E via apply(PlayCard)
+        let mut cs4 = make_combat();
+        add_power(&mut cs4, PowerKind::DoubleContract, 1);
+        cs4.player.energy = 1;
+        let loan_uid = spawn_card_into_hand(&mut cs4, card_pod_from_id(CardId::LoanStrike, false).unwrap());
+        let _ = apply(&mut cs4, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert_eq!(cs4.player.energy, 1);
+        assert_eq!(current_debt(&cs4), 2);
+        assert!(cs4.player.hand.contains(&loan_uid));
+    }
+
+    #[test]
+    fn broker_audit_e2e_mechanics() {
+        // N2: VipTreatment suppresses Exhaust without firing BlackBrazier
+        let mut cs = make_combat();
+        add_relic(&mut cs, RelicKind::BlackBrazier);
+        add_power(&mut cs, PowerKind::VipTreatment, 1);
+        let po = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::PreOpen, false).unwrap());
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: None });
+        assert!(cs.player.discard.contains(&po));
+        assert!(!cs.player.exhaust.contains(&po));
+        assert_eq!(cs.relics[0].counter, 0);
+
+        // N3: BrokerCurse exhaust gives +1E ONLY (no draw)
+        let mut cs2 = make_combat();
+        for _ in 0..3 {
+            let _ = cs2.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        }
+        cs2.player.energy = 0;
+        let bc = spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let _ = exhaust_card_uid(&mut cs2, bc);
+        assert_eq!(cs2.player.energy, 1);
+        assert_eq!(cs2.player.hand.len(), 0);
+
+        // N4: ScatterShot X-cost
+        let mut cs3 = make_combat();
+        cs3.player.energy = 3;
+        let _ = spawn_card_into_hand(&mut cs3, card_pod_from_id(CardId::ScatterShot, false).unwrap());
+        let _ = apply(&mut cs3, Action::PlayCard { hand_index: 0, target: None });
+        assert_eq!(cs3.player.energy, 0);
+        assert_eq!(current_debt(&cs3), 5);
+        assert_eq!(enemy_hp(&cs3), 68);
+
+        // N8: Broken RustyFlurry (EXHAUST) transforms to BrokerCurse and goes to HAND
+        let mut cs4 = make_combat();
+        let mut rf = card_pod_from_id(CardId::RustyFlurry, false).unwrap();
+        rf.set_combat_var(VarKey::BrokerDurability, 1);
+        let rf_uid = spawn_card_into_hand(&mut cs4, rf);
+        let _ = apply(&mut cs4, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert!(cs4.player.hand.contains(&rf_uid));
+        assert_eq!(cs4.cards[rf_uid.0.get() as usize - 1].card_id, CardId::BrokerCurse);
+
+        // #3: MarginTrading fires on enemy turn end only
+        let mut cs5 = make_combat();
+        add_power(&mut cs5, PowerKind::MarginTrading, 4);
+        cs5.player.block = 10;
+        on_player_turn_end(&mut cs5);
+        assert_eq!(player_power_amount(&cs5, PowerKind::BlockNextTurn), 0);
+        cs5.player.block = 3;
+        on_enemy_turn_end(&mut cs5);
+        assert_eq!(player_power_amount(&cs5, PowerKind::BlockNextTurn), 3);
+
+        // N9 + N13 + N16 + N20 + #6 + N15
+        let mut cs6 = make_combat();
+        let c1 = spawn_card_into_hand(&mut cs6, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let _ = exhaust_card_uid(&mut cs6, c1);
+        let _ = spawn_card_into_hand(&mut cs6, card_pod_from_id(CardId::Patchwork, false).unwrap());
+        let _ = apply(&mut cs6, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert_eq!(enemy_hp(&cs6), 89);
+
+        let mut cs7 = make_combat();
+        add_power(&mut cs7, PowerKind::Strength, 4);
+        add_power(&mut cs7, PowerKind::RoughHandling, 50);
+        let _ = spawn_card_into_hand(&mut cs7, card_pod_from_id(CardId::JunkDagger, false).unwrap());
+        let _ = apply(&mut cs7, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert_eq!(enemy_hp(&cs7), 76);
+
+        let mut cs8 = make_combat();
+        let d1 = spawn_card_into_hand(&mut cs8, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        cs8.player.hand.retain(|u| *u != d1);
+        cs8.player.discard.push(d1);
+        let _ = spawn_card_into_hand(&mut cs8, card_pod_from_id(CardId::FlipOver, true).unwrap());
+        let _ = apply(&mut cs8, Action::PlayCard { hand_index: 0, target: None });
+        assert!(cs8.player.hand.contains(&d1) && cs8.cards[d1.0.get() as usize - 1].upgraded);
+
+        let mut cs9 = make_combat();
+        let _ = spawn_card_into_hand(&mut cs9, card_pod_from_id(CardId::LoanStrike, false).unwrap());
+        let _ = spawn_card_into_hand(&mut cs9, card_pod_from_id(CardId::TripleLoan, false).unwrap());
+        let _ = spawn_card_into_hand(&mut cs9, card_pod_from_id(CardId::BulkPurchase, false).unwrap());
+        let _ = apply(&mut cs9, Action::PlayCard { hand_index: 2, target: Some(0) });
+        assert_eq!(cs9.pending_choice.as_ref().map(|p| p.kind), Some(ChoiceKind::UpgradeInHand));
+        let _ = apply(&mut cs9, Action::ResolveChoice { selection: smallvec::smallvec![0] });
+        assert_eq!(cs9.cards[0].local_cost(), 1);
+
+        let mut cs10 = make_combat();
+        let _ = spawn_card_into_hand(&mut cs10, card_pod_from_id(CardId::SpecialOrder, true).unwrap());
+        let _ = apply(&mut cs10, Action::PlayCard { hand_index: 0, target: None });
+        let _ = spawn_card_into_hand(&mut cs10, card_pod_from_id(CardId::LuckyMallet, true).unwrap());
+        let _ = apply(&mut cs10, Action::PlayCard { hand_index: 0, target: None });
+        cs10.player.hand.clear();
+        on_player_turn_start_after_draw(&mut cs10);
+        assert_eq!(cs10.player.hand.len(), 2);
+        for &uid in &cs10.player.hand {
+            let c = &cs10.cards[uid.0.get() as usize - 1];
+            assert!(c.upgraded);
+            assert_eq!(sts2_core::broker::max_durability(c.card_id), 0);
+            assert!(!matches!(c.card_id, CardId::AllIn | CardId::MasterRepair));
+        }
+    }
 }

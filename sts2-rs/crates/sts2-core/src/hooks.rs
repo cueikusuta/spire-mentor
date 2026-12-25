@@ -4429,6 +4429,21 @@ fn power_modify_damage_multiplicative(
                 DamageMul::ONE
             }
         }
+        PowerKind::RoughHandling => {
+            // Broker Mod `RoughHandlingPower` (オーバードライブ):
+            // `if dealer != Owner || props.HasFlag(ValueProp.Unpowered) || !HasDurability return 1m;`
+            if owner == Some(ctx.dealer)
+                && ctx.props.is_powered()
+                && power.amount > 0
+                && state
+                    .resolving_card
+                    .is_some_and(|uid| crate::broker::card_has_durability(state, uid))
+            {
+                DamageMul::new(100 + i64::from(power.amount), 100)
+            } else {
+                DamageMul::ONE
+            }
+        }
         PowerKind::Slow => {
             // C# `SlowPower.ModifyDamageMultiplicative`
             // (decompiled MegaCrit.Sts2.Core.Models.Powers/SlowPower.cs:32-43):
@@ -5225,6 +5240,21 @@ fn power_modify_block_multiplicative(
                 DamageMul::ONE
             }
         }
+        PowerKind::RoughHandling => {
+            // Broker Mod `RoughHandlingPower.ModifyBlockMultiplicative`:
+            if owner == Some(ctx.target)
+                && ctx.props.is_powered()
+                && power.amount > 0
+                && ctx
+                    .card_source
+                    .or(state.resolving_card)
+                    .is_some_and(|uid| crate::broker::card_has_durability(state, uid))
+            {
+                DamageMul::new(100 + i64::from(power.amount), 100)
+            } else {
+                DamageMul::ONE
+            }
+        }
         PowerKind::Unmovable => {
             // Bead `sts2-rs-xk9yo`: C# `UnmovablePower.ModifyBlockMultiplicative`
             // (UnmovablePower.cs). Doubles block when:
@@ -5838,6 +5868,11 @@ pub fn modify_hand_draw(state: &CombatState, listener: ListenerRef, _ctx: &HandD
         // owning player — draw `Amount` MORE cards each turn while the Counter
         // buff exists. Additive fold contributes `+amount`. Necrobinder Demesne.
         PowerKind::Demesne if owner_of_listener(state, listener) == Some(CreatureRef::Player) => {
+            power.amount
+        }
+        PowerKind::GrandMerchant
+            if owner_of_listener(state, listener) == Some(CreatureRef::Player) =>
+        {
             power.amount
         }
         // v0.113.0 `EnnuiPower.ModifyHandDraw`: `count + Amount`.
@@ -11398,6 +11433,7 @@ const MODIFY_DAMAGE_MULTIPLICATIVE_KINDS: crate::PowerKindSet = crate::PowerKind
     PowerKind::Weak,
     PowerKind::DoubleDamage,
     PowerKind::BreakageInsurance,
+    PowerKind::RoughHandling,
     PowerKind::Slow,
     PowerKind::Shrink,
     PowerKind::Lethality,
@@ -14051,6 +14087,7 @@ const MODIFY_BLOCK_KINDS: crate::PowerKindSet = crate::PowerKindSet::from_kinds(
     PowerKind::Fasten,
     PowerKind::Stretch,
     PowerKind::Frail,
+    PowerKind::RoughHandling,
     PowerKind::Unmovable,
     PowerKind::NoBlock,
     PowerKind::Shadowmeld,
@@ -14066,6 +14103,7 @@ const MODIFY_BLOCK_UNPOWERED_ARMS: crate::PowerKindSet = MODIFY_BLOCK_KINDS.with
     PowerKind::Dexterity,
     PowerKind::Fasten,
     PowerKind::Stretch,
+    PowerKind::RoughHandling,
     PowerKind::Frail,
     PowerKind::NoBlock,
 ]);
@@ -14075,6 +14113,7 @@ const MODIFY_BLOCK_UNPOWERED_ARMS: crate::PowerKindSet = MODIFY_BLOCK_KINDS.with
 /// these; every other kind falls to `_ => 0`.
 const MODIFY_BLOCK_ADDITIVE_ARMS: crate::PowerKindSet = MODIFY_BLOCK_KINDS.without(&[
     PowerKind::Frail,
+    PowerKind::RoughHandling,
     PowerKind::Unmovable,
     PowerKind::NoBlock,
     PowerKind::Shadowmeld,
@@ -14625,6 +14664,7 @@ const MODIFY_HAND_DRAW_KINDS: crate::PowerKindSet = crate::PowerKindSet::from_ki
     PowerKind::Ennui,
     PowerKind::Amnesia,
     PowerKind::Demesne,
+    PowerKind::GrandMerchant,
     PowerKind::MindRot,
     PowerKind::Tyranny,
     PowerKind::DrawCardsNextTurn,

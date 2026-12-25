@@ -2939,6 +2939,7 @@ mod tests {
                 CharacterId::Necrobinder => assert_eq!(expected_relic, RelicId::BoundPhylactery),
                 CharacterId::Regent => assert_eq!(expected_relic, RelicId::DivineRight),
                 CharacterId::Fool => assert_eq!(expected_relic, RelicId::SongBow),
+                CharacterId::Broker => assert_eq!(expected_relic, RelicId::DuVuDoll),
             }
         }
     }

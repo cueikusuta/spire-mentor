@@ -1225,7 +1225,7 @@ pub const fn scatter_shot() -> CardSpec {
     CardSpec {
         id: CardId::ScatterShot,
         name: "SCATTER_SHOT",
-        cost: 0,
+        cost: -1,
         card_type: CardType::Attack,
         target_type: TargetType::Random,
         rarity: CardRarity::Rare,
@@ -1950,7 +1950,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::VipTreatment => Some(CardUpgradeDelta { cost: Some(2), base_damage: None, base_block: None, keywords: None }),
         CardId::SupplyRoute => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::INNATE) }),
         CardId::Backyard => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::INNATE) }),
-        CardId::ForbiddenTome => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::NONE) }),
+        CardId::ForbiddenTome => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: None, keywords: Some(CardKeywords::EXHAUST) }),
         CardId::UnlimitedTab => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),
         _ => None,
     }

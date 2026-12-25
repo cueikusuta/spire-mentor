@@ -59,26 +59,34 @@ fn test_debt_mechanics() {
     state.player.energy = 1;
     let _ = state.init_player_creature();
 
+    let mut strike = Card::pod_defaults();
+    strike.card_id = CardId::StrikeBroker;
+    let mut triple_loan = Card::pod_defaults();
+    triple_loan.card_id = CardId::TripleLoan;
+
     assert_eq!(current_debt(&state), 0);
     assert_eq!(available_borrowing_capacity(&state), BASE_DEBT_LIMIT);
-    assert!(can_pay_card_energy(&state, 6), "1E + 5 Debt = 6E");
-    assert!(!can_pay_card_energy(&state, 7), "cannot exceed Debt cap 5");
+    assert!(!can_pay_card_energy(&state, &strike, 2), "non-Debt card cannot borrow Debt");
+    assert!(can_pay_card_energy(&state, &triple_loan, 3), "IDebtCard can borrow when debt < cap");
 
-    // Spend 3E when only 1E available -> 0E left, 2 Debt
-    spend_card_energy_or_borrow(&mut state, 3);
-    assert_eq!(state.player.energy, 0);
-    assert_eq!(current_debt(&state), 2);
-    assert_eq!(available_borrowing_capacity(&state), 3);
+    // Spend 3-cost IDebtCard when only 1E available -> C# spends 0E and adds full 3 Debt
+    let borrowed = spend_card_energy_or_borrow(&mut state, &triple_loan, 3);
+    assert_eq!(borrowed, 3);
+    assert_eq!(state.player.energy, 1, "Debt payment spends 0 Energy");
+    assert_eq!(current_debt(&state), 3);
+    assert_eq!(available_borrowing_capacity(&state), 2);
 
-    // Next turn: refill 3E, C# DebtPower repays 1 per turn (losing 1E) -> 2E left, 1 Debt
+    // Next turn: refill 3E, C# DebtPower repays 1 per turn (losing 1E) -> 2E left, 2 Debt
     state.player.energy = 3;
     let repaid = repay_debt_at_turn_start(&mut state);
     assert_eq!(repaid, 1);
     assert_eq!(state.player.energy, 2);
-    assert_eq!(current_debt(&state), 1);
+    assert_eq!(current_debt(&state), 2);
 
-    // 5 more Debt (total 6 -> add 4 to reach 5) + 3E turn start -> repays 1, leaves 2E and 4 Debt
-    add_debt(&mut state, 4);
+    // Add 3 Debt to reach cap 5 -> IDebtCard blocked when debt >= cap
+    add_debt(&mut state, 3);
+    state.player.energy = 1;
+    assert!(!can_pay_card_energy(&state, &triple_loan, 3), "blocked when debt >= cap");
     state.player.energy = 3;
     let repaid2 = repay_debt_at_turn_start(&mut state);
     assert_eq!(repaid2, 1);

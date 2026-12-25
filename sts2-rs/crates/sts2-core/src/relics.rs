@@ -729,6 +729,8 @@ impl RelicId {
                 | Self::DivineDestiny
                 | Self::SongBow
                 | Self::Storyteller
+                | Self::DuVuDoll
+                | Self::RoyalDuVu
         )
     }
 
@@ -745,6 +747,7 @@ impl RelicId {
             Self::BoundPhylactery => Some(Self::PhylacteryUnbound),
             Self::DivineRight => Some(Self::DivineDestiny),
             Self::SongBow => Some(Self::Storyteller),
+            Self::DuVuDoll => Some(Self::RoyalDuVu),
             _ => None,
         }
     }

@@ -4597,6 +4597,7 @@ impl RunState {
                     let version = self.game_version;
                     for c in &mut self.master_deck {
                         if c.card_id == target_id && c.is_upgradable() && c.upgrade_for(version) {
+                            crate::broker::restore_durability_on_permanent_upgrade(c);
                             return RestSiteActionOutcome::SmithUpgraded { card_id: target_id };
                         }
                     }

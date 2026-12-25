@@ -1007,8 +1007,9 @@ pub fn upgrade_delta(card_id: CardId) -> Option<CardUpgradeDelta> {
             base_block: None,
             keywords: Some(CardKeywords::NONE),
         }),
-        // v0.113.0 Fool cards: `crate::cards::fool::specs::upgrade_delta`.
-        _ => super::fool::specs::upgrade_delta(card_id),
+        // Broker Mod cards + v0.113.0 Fool cards.
+        _ => super::broker::specs::upgrade_delta_for(card_id)
+            .or_else(|| super::fool::specs::upgrade_delta(card_id)),
     }
 }
 

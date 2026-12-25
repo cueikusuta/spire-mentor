@@ -4762,12 +4762,28 @@ fn listener_archaic_tooth(rs: &mut RunState) -> EffectResult {
     // (CardCmd.cs:402,427-436) — the old in-place `card_id` rewrite kept the
     // slot, so the next combat's shuffle differed (act23 Defect 1013,
     // Necrobinder 1010/1013, Regent 1011), and left the starter's stats.
-    let Some((idx, target)) = rs
-        .master_deck
-        .iter()
-        .enumerate()
-        .find_map(|(i, c)| mapping(c.card_id).map(|t| (i, t)))
-    else {
+    let picked = if rs.character_id == sts2_core::potions::CharacterId::Broker {
+        rs.master_deck
+            .iter()
+            .position(|c| c.card_id == CardId::JunkDagger)
+            .or_else(|| {
+                rs.master_deck
+                    .iter()
+                    .position(|c| c.card_id == CardId::StrikeBroker)
+            })
+            .or_else(|| {
+                rs.master_deck
+                    .iter()
+                    .position(|c| c.card_id == CardId::DefendBroker)
+            })
+            .map(|i| (i, CardId::Masterpiece))
+    } else {
+        rs.master_deck
+            .iter()
+            .enumerate()
+            .find_map(|(i, c)| mapping(c.card_id).map(|t| (i, t)))
+    };
+    let Some((idx, target)) = picked else {
         return EffectResult::Resolved;
     };
     let original = rs.master_deck[idx];

@@ -1994,13 +1994,14 @@ pub fn random_ancient_card_for_dusty_tome(
     // Quadcast, and (v0.113.0, The Fool) DivineShot. Excluded from the
     // DustyTome Ancient candidate list. DivineShot is only in the Fool's
     // pool, so listing it changes nothing on the earlier builds.
-    const TRANSCENDENCE_CARDS: [CardId; 6] = [
+    const TRANSCENDENCE_CARDS: [CardId; 7] = [
         CardId::Break,
         CardId::Suppress,
         CardId::Protector,
         CardId::MeteorShower,
         CardId::Quadcast,
         CardId::DivineShot,
+        CardId::Masterpiece,
     ];
     sample_card(rs, Some(character), |s| {
         s.rarity == CardRarity::Ancient && !TRANSCENDENCE_CARDS.contains(&s.id)
@@ -2375,6 +2376,7 @@ pub fn card_pod_from_id(card_id: CardId, upgraded: bool) -> Option<sts2_core::ca
         map
     });
     let mut card = *index.get(&card_id)?;
+    sts2_core::broker::init_card_durability(&mut card);
     card.upgraded = upgraded;
     if upgraded {
         apply_spec_upgrade(&mut card);

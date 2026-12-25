@@ -104,10 +104,18 @@ fn test_catalog_counts() {
 
 fn test_debt_caps_and_hooks() {
     let mut state = make_test_combat();
+    let strike = make_card(CardId::StrikeBroker);
+    let loan = make_card(CardId::LoanStrike);
+    let cash_adv = make_card(CardId::CashAdvance);
     assert_eq!(debt_limit(&state), BASE_DEBT_LIMIT);
     assert_eq!(available_borrowing_capacity(&state), 5);
-    assert!(can_pay_card_energy(&state, 8));
-    assert!(!can_pay_card_energy(&state, 9));
+    assert!(!can_pay_card_energy(&state, &strike, 4), "non-Debt card cannot borrow");
+    assert!(can_pay_card_energy(&state, &cash_adv, 5), "IDebtCard can borrow when debt < cap");
+    add_debt(&mut state, 4);
+    assert!(can_pay_card_energy(&state, &cash_adv, 5), "IDebtCard can cross cap from 4/5");
+    add_debt(&mut state, 1);
+    assert!(!can_pay_card_energy(&state, &cash_adv, 5), "IDebtCard blocked at 5/5");
+    sts2_core::broker::remove_player_power(&mut state, PowerKind::BrokerDebt);
 
     // LetterOfCredit (+3 -> 8)
     add_relic(&mut state, RelicKind::LetterOfCredit);
@@ -125,13 +133,14 @@ fn test_debt_caps_and_hooks() {
     add_player_power(&mut state, PowerKind::UnlimitedTab, 1);
     assert_eq!(debt_limit(&state), 999);
 
-    // Cost overrides: FreeDebt & VipTreatment
+    // Cost overrides: FreeDebt (only Debt cards!) & VipTreatment (any card)
     let mut s2 = make_test_combat();
     add_player_power(&mut s2, PowerKind::FreeDebt, 1);
-    assert_eq!(broker_effective_cost_override(&s2, 3), 0);
+    assert_eq!(broker_effective_cost_override(&s2, &strike, 3), 3, "FreeDebt ignores non-Debt cards");
+    assert_eq!(broker_effective_cost_override(&s2, &loan, 2), 0, "FreeDebt zeroes IDebtCard");
     let mut s3 = make_test_combat();
     add_player_power(&mut s3, PowerKind::VipTreatment, 1);
-    assert_eq!(broker_effective_cost_override(&s3, 2), 0);
+    assert_eq!(broker_effective_cost_override(&s3, &strike, 2), 0);
 
     // Borrow + CompoundInterest (+Str) + 1-per-turn repay + LetterOfCredit free repay + PawnTicket draw
     let mut s4 = make_test_combat();
@@ -142,9 +151,11 @@ fn test_debt_caps_and_hooks() {
         let _ = s4.add_card_to_draw_pile(make_card(CardId::StrikeBroker));
     }
     s4.player.energy = 1;
-    let borrowed = spend_card_energy_or_borrow(&mut s4, 3);
-    assert_eq!(borrowed, 2);
-    assert_eq!(current_debt(&s4), 2);
+    let triple_loan = make_card(CardId::TripleLoan);
+    let borrowed = spend_card_energy_or_borrow(&mut s4, &triple_loan, 3);
+    assert_eq!(borrowed, 3, "Debt payment borrows full 3 cost");
+    assert_eq!(s4.player.energy, 1, "Debt payment spends 0 Energy");
+    assert_eq!(current_debt(&s4), 3);
     assert_eq!(
         player_power_amount(&s4, PowerKind::Strength),
         0,
@@ -158,7 +169,7 @@ fn test_debt_caps_and_hooks() {
     let repaid = repay_debt_at_turn_start(&mut s4);
     assert_eq!(repaid, 1);
     assert_eq!(s4.player.energy, 3, "LetterOfCredit waives energy loss on 1st repay");
-    assert_eq!(current_debt(&s4), 1);
+    assert_eq!(current_debt(&s4), 2);
     assert_eq!(s4.player.hand.len(), hand_before + 1, "PawnTicket draws 1 on debt decrease");
     assert_eq!(
         player_power_amount(&s4, PowerKind::Strength),
@@ -166,14 +177,17 @@ fn test_debt_caps_and_hooks() {
         "CompoundInterest(2) grants +2 Str on 1 debt reduced"
     );
 
-    // Turn 3: normal repayment costs 1E, CompoundInterest +2 more Str (=4)
+    // Turn 3: with HiddenLedger(1), 1 repayment triggers extra -1 debt => 2 reduction events => PawnTicket draws 2!
+    add_player_power(&mut s4, PowerKind::HiddenLedger, 1);
     s4.round = 3;
     s4.player.energy = 3;
+    let hand_before2 = s4.player.hand.len();
     let repaid2 = repay_debt_at_turn_start(&mut s4);
-    assert_eq!(repaid2, 1);
+    assert_eq!(repaid2, 2, "1 repay + 1 HiddenLedger extra = 2 total decreased");
     assert_eq!(s4.player.energy, 2);
     assert_eq!(current_debt(&s4), 0);
-    assert_eq!(player_power_amount(&s4, PowerKind::Strength), 4);
+    assert_eq!(s4.player.hand.len(), hand_before2 + 2, "PawnTicket draws 2 when HiddenLedger also reduces debt");
+    assert_eq!(player_power_amount(&s4, PowerKind::Strength), 6);
 
     println!("[PASS] debt_caps_and_hooks");
 }
@@ -218,12 +232,13 @@ fn test_durability_curse_and_shady_goods() {
     assert_eq!(s3.player.hand.len(), 2, "1 + SupplyRoute(1) = 2 Shady Goods");
     assert_eq!(player_block(&s3), 2, "BlankNote grants 1 block per Shady Good added");
 
-    // FireSale AOE on cost >= 2
+    // FireSale AOE on actual spent cost >= 2
     let mut s4 = make_test_combat();
     add_player_power(&mut s4, PowerKind::FireSale, 6);
     let cuid = spawn_card_into_hand(&mut s4, make_card(CardId::StrikeBroker));
-    on_after_card_played(&mut s4, cuid, 2);
-    assert_eq!(enemy_hp(&s4), 94, "FireSale(6) deals 6 AOE damage on cost >= 2 play");
+    s4.player.broker.current_play_spent_cost = 2;
+    on_after_card_played(&mut s4, cuid, false);
+    assert_eq!(enemy_hp(&s4), 94, "FireSale(6) deals 6 AOE damage on spent cost >= 2 play");
 
     // Turn start & turn end hooks execute cleanly without panic
     add_player_power(&mut s4, PowerKind::Backyard, 1);
@@ -363,12 +378,13 @@ fn test_five_parity_fixes() {
     {
         let mut cs = make_test_combat();
         add_relic(&mut cs, RelicKind::AntiqueTrunk);
+        let ls_uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs, make_card(CardId::LastShot));
         assert!(
-            sts2_core::broker::should_replay_via_antique_trunk(&mut cs, CardId::LastShot),
+            sts2_core::broker::should_replay_via_antique_trunk(&mut cs, ls_uid),
             "AntiqueTrunk must trigger on first Durability card"
         );
         assert!(
-            !sts2_core::broker::should_replay_via_antique_trunk(&mut cs, CardId::LastShot),
+            !sts2_core::broker::should_replay_via_antique_trunk(&mut cs, ls_uid),
             "AntiqueTrunk must only trigger once per combat"
         );
         // DoubleContract returns first Debt-paid card from Discard to Hand
@@ -381,10 +397,10 @@ fn test_five_parity_fixes() {
             );
         }
         cs.player.energy = 0;
-        let borrowed = sts2_core::broker::spend_card_energy_or_borrow(&mut cs, 1);
-        assert_eq!(borrowed, 1);
-        let card = make_card(CardId::StrikeBroker);
-        let uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs, card);
+        let loan = make_card(CardId::LoanStrike);
+        let borrowed = sts2_core::broker::spend_card_energy_or_borrow(&mut cs, &loan, 2);
+        assert_eq!(borrowed, 2);
+        let uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs, loan);
         cs.player.hand.retain(|u| *u != uid);
         cs.player.discard.push(uid);
         sts2_core::broker::on_play_finished(&mut cs, uid);
@@ -426,26 +442,29 @@ fn test_five_parity_fixes() {
         sts2_core::broker::on_card_drawn(&mut cs, curse_uid);
         assert!(cs.player.broker.royal_duvu_used, "RoyalDuVu must mark itself used");
         assert!(cs.player.exhaust.contains(&curse_uid), "RoyalDuVu must exhaust first drawn Curse");
-        // BrokerCurse exhaust must grant +1 Energy AND draw 1 card (+2 draw from RoyalDuVu = 3 cards drawn)
+        // BrokerCurse exhaust grants +1 Energy ONLY (C# BrokerCurse.cs:71-80 does NOT draw)
         assert_eq!(cs.player.energy, 4, "BrokerCurse exhaust must grant +1 Energy");
-        assert_eq!(cs.player.hand.len(), 3, "RoyalDuVu (+2) + BrokerCurse exhaust (+1) must draw 3 cards");
+        assert_eq!(cs.player.hand.len(), 2, "RoyalDuVu draws 2 cards (BrokerCurse exhaust does NOT draw)");
 
         // DoubleDown replays Durability card +1 time and decrements stack
         let mut cs2 = make_test_combat();
         add_player_power(&mut cs2, PowerKind::DoubleDown, 2);
-        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs2, CardId::StrikeBroker), 0);
-        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs2, CardId::JunkDagger), 1);
+        let st_uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs2, make_card(CardId::StrikeBroker));
+        let jd_uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs2, make_card(CardId::JunkDagger));
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs2, st_uid), 0);
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs2, jd_uid), 1);
         assert_eq!(sts2_core::broker::player_power_amount(&cs2, PowerKind::DoubleDown), 1);
 
         // ForbiddenTome activates NEXT turn and clears at end of THAT turn
         let mut cs3 = make_test_combat();
         add_player_power(&mut cs3, PowerKind::ForbiddenTome, 1);
-        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs3, CardId::StrikeBroker), 0);
+        let s3_uid = sts2_core::card_effects::spawn_card_into_hand(&mut cs3, make_card(CardId::StrikeBroker));
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs3, s3_uid), 0);
         sts2_core::broker::on_player_turn_end(&mut cs3);
         assert_eq!(sts2_core::broker::player_power_amount(&cs3, PowerKind::ForbiddenTome), 1, "ForbiddenTome must persist to next turn");
         sts2_core::broker::on_player_turn_start(&mut cs3);
         assert!(cs3.player.broker.forbidden_tome_active);
-        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs3, CardId::StrikeBroker), 1);
+        assert_eq!(sts2_core::broker::broker_extra_replays_for_play(&mut cs3, s3_uid), 1);
         sts2_core::broker::on_player_turn_end(&mut cs3);
         assert!(!cs3.player.broker.forbidden_tome_active);
         assert_eq!(sts2_core::broker::player_power_amount(&cs3, PowerKind::ForbiddenTome), 0);
@@ -454,8 +473,9 @@ fn test_five_parity_fixes() {
         let mut cs4 = make_test_combat();
         add_player_power(&mut cs4, PowerKind::VipTreatment, 2);
         cs4.player.cards_played_this_turn[0] = 1;
-        assert_eq!(sts2_core::broker::broker_effective_cost_override(&cs4, 2), 0);
-        let _ = sts2_core::broker::spend_card_energy_or_borrow(&mut cs4, 2);
+        let pw_card = make_card(CardId::PocketWatch);
+        assert_eq!(sts2_core::broker::broker_effective_cost_override(&cs4, &pw_card, 2), 0);
+        let _ = sts2_core::broker::spend_card_energy_or_borrow(&mut cs4, &pw_card, 2);
         assert!(cs4.player.broker.current_play_vip_no_exhaust);
         let shady = make_card(CardId::PocketWatch);
         let suid = sts2_core::card_effects::spawn_card_into_hand(&mut cs4, shady);
@@ -750,6 +770,168 @@ fn test_wave2_choices_and_combat_eval() {
     println!("[PASS] wave2_choices_and_combat_eval (5/5)");
 }
 
+fn test_audit_e2e_regressions() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
+    use sts2_core::card_effects::{
+        card_ethereal_inst, card_exhausts_inst, card_innate_inst, card_retain_inst,
+    };
+    use sts2_core::{apply, Action, ChoiceKind};
+
+    // 1. N1 + #9 + N6: Upgrade deltas actually apply to Broker PODs!
+    {
+        let strike_u = card_pod_from_id(CardId::StrikeBroker, true).unwrap();
+        assert_eq!(strike_u.base_damage, 9, "StrikeBroker+ must deal 9");
+        let hl_u = card_pod_from_id(CardId::HiddenLedger, true).unwrap();
+        assert_eq!(hl_u.base_cost(), 0, "HiddenLedger+ must cost 0");
+        let sr_u = card_pod_from_id(CardId::SupplyRoute, true).unwrap();
+        assert!(card_innate_inst(&sr_u), "SupplyRoute+ must be INNATE");
+        let ss_b = card_pod_from_id(CardId::StockSort, false).unwrap();
+        let ss_u = card_pod_from_id(CardId::StockSort, true).unwrap();
+        assert!(card_exhausts_inst(&ss_b), "StockSort base must EXHAUST");
+        assert!(!card_exhausts_inst(&ss_u), "StockSort+ must drop EXHAUST");
+        let ft_b = card_pod_from_id(CardId::ForbiddenTome, false).unwrap();
+        let ft_u = card_pod_from_id(CardId::ForbiddenTome, true).unwrap();
+        assert!(card_ethereal_inst(&ft_b) && card_exhausts_inst(&ft_b));
+        assert!(!card_ethereal_inst(&ft_u) && card_exhausts_inst(&ft_u), "ForbiddenTome+ drops ETHEREAL but keeps EXHAUST");
+        let ex_b = card_pod_from_id(CardId::Extravaganza, false).unwrap();
+        let ex_u = card_pod_from_id(CardId::Extravaganza, true).unwrap();
+        assert!(card_ethereal_inst(&ex_b) && card_exhausts_inst(&ex_b));
+        assert!(!card_ethereal_inst(&ex_u) && card_exhausts_inst(&ex_u), "Extravaganza+ drops ETHEREAL but keeps EXHAUST");
+    }
+
+    // 2. #8 + N12: Keyword registrations match specs.rs with zero drift
+    {
+        for id in [CardId::SilkVeil, CardId::StockSort, CardId::RustyFlurry, CardId::PreOpen] {
+            let c = card_pod_from_id(id, false).unwrap();
+            assert!(card_exhausts_inst(&c), "{id:?} must exhaust");
+        }
+        for id in [CardId::Replica, CardId::PawnRedemption, CardId::CashIn, CardId::LostCrown, CardId::LuckyMallet] {
+            let c = card_pod_from_id(id, false).unwrap();
+            assert!(!card_exhausts_inst(&c), "{id:?} must NOT exhaust");
+        }
+        assert!(card_retain_inst(&card_pod_from_id(CardId::Futures, false).unwrap()));
+        assert!(!card_retain_inst(&card_pod_from_id(CardId::Safety, false).unwrap()));
+        assert!(card_ethereal_inst(&card_pod_from_id(CardId::Kaleidoscope, false).unwrap()));
+    }
+
+    // 3. N2: E2E play_card with DoubleContract & VipTreatment (no-exhaust + no BlackBrazier trigger)
+    {
+        let mut cs = make_test_combat();
+        add_player_power(&mut cs, PowerKind::DoubleContract, 1);
+        cs.player.energy = 1;
+        let loan_uid = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::LoanStrike, false).unwrap());
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert_eq!(cs.player.energy, 1, "Debt-paid LoanStrike spends 0E");
+        assert_eq!(current_debt(&cs), 2, "Debt-paid LoanStrike adds full 2 Debt");
+        assert!(cs.player.hand.contains(&loan_uid), "DoubleContract must return Debt-paid LoanStrike to Hand E2E");
+
+        // VipTreatment prevents PreOpen from exhausting and does NOT bump BlackBrazier
+        let mut cs2 = make_test_combat();
+        add_relic(&mut cs2, RelicKind::BlackBrazier);
+        add_player_power(&mut cs2, PowerKind::VipTreatment, 1);
+        let po_uid = spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::PreOpen, false).unwrap());
+        let _ = apply(&mut cs2, Action::PlayCard { hand_index: 0, target: None });
+        assert!(cs2.player.discard.contains(&po_uid), "VipTreatment must route PreOpen to Discard E2E");
+        assert!(!cs2.player.exhaust.contains(&po_uid), "VipTreatment must prevent PreOpen from Exhausting");
+        assert_eq!(cs2.relics[0].counter, 0, "BlackBrazier must NOT increment when Exhaust was prevented");
+    }
+
+    // 4. N8: Broken durability card (including EXHAUST RustyFlurry) transforms to BrokerCurse and goes to HAND
+    {
+        let mut cs = make_test_combat();
+        let mut rf = card_pod_from_id(CardId::RustyFlurry, false).unwrap();
+        rf.set_combat_var(VarKey::BrokerDurability, 1);
+        let rf_uid = spawn_card_into_hand(&mut cs, rf);
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert!(cs.player.hand.contains(&rf_uid), "Broken RustyFlurry must go to Hand, not Exhaust");
+        assert_eq!(cs.cards[rf_uid.0.get() as usize - 1].card_id, CardId::BrokerCurse);
+        assert!(!cs.player.exhaust.contains(&rf_uid));
+    }
+
+    // 5. N4: ScatterShot is X-cost (drains Energy X + fills Debt to cap)
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 3;
+        let _ss = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::ScatterShot, false).unwrap());
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: None });
+        assert_eq!(cs.player.energy, 0, "ScatterShot must drain all Energy X");
+        assert_eq!(current_debt(&cs), 5, "ScatterShot must fill Debt to cap");
+        // 3 (X) + 5 (Debt) = 8 hits x 4 dmg = 32 dmg => 100 - 32 = 68 HP
+        assert_eq!(enemy_hp(&cs), 68, "ScatterShot must deal (X + gainedDebt) * 4 damage");
+    }
+
+    // 6. #3: MarginTrading fires on enemy turn end, NOT player turn end
+    {
+        let mut cs = make_test_combat();
+        add_player_power(&mut cs, PowerKind::MarginTrading, 4);
+        cs.player.block = 10;
+        on_player_turn_end(&mut cs);
+        assert_eq!(player_power_amount(&cs, PowerKind::BlockNextTurn), 0, "MarginTrading must NOT fire at player turn end");
+        cs.player.block = 3; // after enemy attack
+        sts2_core::broker::on_enemy_turn_end(&mut cs);
+        assert_eq!(player_power_amount(&cs, PowerKind::BlockNextTurn), 3, "MarginTrading must carry post-attack block");
+    }
+
+    // 7. N9: Patchwork counts Curses in Exhaust pile; N13: RoughHandling is post-Strength multiplicative; N16: FlipOver+ upgrades returned cards
+    {
+        let mut cs = make_test_combat();
+        let c1 = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let _ = sts2_core::card_effects::exhaust_card_uid(&mut cs, c1);
+        let _pw = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Patchwork, false).unwrap());
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: Some(0) });
+        assert_eq!(enemy_hp(&cs), 89, "Patchwork must deal 10 + 1 (from Exhaust BrokerCurse) = 11 dmg");
+
+        let mut cs2 = make_test_combat();
+        add_player_power(&mut cs2, PowerKind::Strength, 4);
+        add_player_power(&mut cs2, PowerKind::RoughHandling, 50);
+        let _jd = spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::JunkDagger, false).unwrap());
+        let _ = apply(&mut cs2, Action::PlayCard { hand_index: 0, target: Some(0) });
+        // (12 + 4 Str) * 1.5 = 24 dmg => 100 - 24 = 76 HP (old pre-Str bug dealt 12*1.5 + 4 = 22)
+        assert_eq!(enemy_hp(&cs2), 76, "RoughHandling must multiply AFTER Strength");
+
+        let mut cs3 = make_test_combat();
+        let d1 = spawn_card_into_hand(&mut cs3, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        cs3.player.hand.retain(|u| *u != d1);
+        cs3.player.discard.push(d1);
+        let _fo = spawn_card_into_hand(&mut cs3, card_pod_from_id(CardId::FlipOver, true).unwrap());
+        let _ = apply(&mut cs3, Action::PlayCard { hand_index: 0, target: None });
+        assert!(cs3.player.hand.contains(&d1) && cs3.cards[d1.0.get() as usize - 1].upgraded, "FlipOver+ must upgrade returned cards");
+    }
+
+    // 8. N20: BulkPurchase opens hand choice; #6 + N15: SpecialOrder+ / LuckyMallet+ spawn upgraded cards
+    {
+        let mut cs = make_test_combat();
+        let _a = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::LoanStrike, false).unwrap());
+        let _b = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::TripleLoan, false).unwrap());
+        let _bp = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::BulkPurchase, false).unwrap());
+        let _ = apply(&mut cs, Action::PlayCard { hand_index: 2, target: Some(0) });
+        assert_eq!(cs.pending_choice.as_ref().map(|p| p.kind), Some(ChoiceKind::UpgradeInHand));
+        assert_eq!(
+            cs.pending_choice.as_ref().and_then(|p| p.post_effect),
+            Some(sts2_core::PostChoiceEffect::BrokerBulkPurchaseDiscount)
+        );
+        let _ = apply(&mut cs, Action::ResolveChoice { selection: smallvec::smallvec![0] });
+        assert_eq!(cs.cards[0].local_cost(), 1, "BulkPurchase must discount chosen card by 1");
+
+        let mut cs2 = make_test_combat();
+        let _so = spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::SpecialOrder, true).unwrap());
+        let _ = apply(&mut cs2, Action::PlayCard { hand_index: 0, target: None });
+        let _lm = spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::LuckyMallet, true).unwrap());
+        let _ = apply(&mut cs2, Action::PlayCard { hand_index: 0, target: None });
+        cs2.player.hand.clear();
+        sts2_core::broker::on_player_turn_start_after_draw(&mut cs2);
+        assert_eq!(cs2.player.hand.len(), 2, "SpecialOrder+ and LuckyMallet+ each spawn 1 card");
+        for &uid in &cs2.player.hand {
+            let c = &cs2.cards[uid.0.get() as usize - 1];
+            assert!(c.upgraded, "SpecialOrder+ / LuckyMallet+ must spawn upgraded cards ({:?})", c.card_id);
+            assert_eq!(sts2_core::broker::max_durability(c.card_id), 0, "LuckyMallet must not spawn durability cards");
+            assert!(!matches!(c.card_id, CardId::AllIn | CardId::MasterRepair));
+        }
+    }
+
+    println!("[PASS] audit_e2e_regressions (8/8)");
+}
+
 fn main() {
     test_catalog_counts();
     test_debt_caps_and_hooks();
@@ -757,6 +939,7 @@ fn main() {
     test_five_parity_fixes();
     test_mcts_choice_branching_and_specs();
     test_wave2_choices_and_combat_eval();
+    test_audit_e2e_regressions();
     test_full_runs_32_seeds();
     println!("ALL BROKER PHASE 2.3 VERIFICATION TESTS PASSED!");
 }

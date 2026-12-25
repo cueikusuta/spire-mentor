@@ -4301,12 +4301,18 @@ fn spawn_card_into_hand_inner(
         state.player.generated_cards_this_combat =
             state.player.generated_cards_this_combat.saturating_add(1);
     }
-    if combat_pile_add_blocked(state) {
+    let landed_in_hand = if combat_pile_add_blocked(state) {
         // `CardPileCmd.Add` fails once the combat is ending.
+        false
     } else if state.player.hand.len() < crate::cards::HAND_LIMIT {
         state.player.hand.push(uid);
+        true
     } else {
         state.player.discard.push(uid);
+        false
+    };
+    if landed_in_hand {
+        crate::broker::on_card_entered_hand(state, uid);
     }
     // C# `IterateCombatHookListeners` gate (see
     // `fire_after_card_entered_combat`): no entered-combat listeners once

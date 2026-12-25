@@ -464,7 +464,9 @@ pub fn enter_combat_from_roster_for_encounter(
     // by identity, not by its (possibly combat-upgraded) state.
     let first_uid = u32::try_from(state.cards.len() + 1).expect("cards arena fits in u32");
     for card in rs.master_deck.iter().rev() {
-        let _ = state.add_card_to_draw_pile(*card);
+        let mut c = *card;
+        sts2_core::broker::init_card_durability(&mut c);
+        let _ = state.add_card_to_draw_pile(c);
     }
     state.deck_link = Some(sts2_core::DeckLink {
         first_uid,
@@ -889,6 +891,7 @@ pub fn exit_combat(rs: &mut RunState, combat: &CombatState) {
     // `BrokerCurse`, firing `on_card_added_to_deck` for `DuVuDoll` / `RoyalDuVu`.
     if let Some(link) = combat.deck_link {
         let mut broke_indices: Vec<(usize, bool)> = Vec::new();
+        let mut removed_indices: Vec<usize> = Vec::new();
         for c in &combat.cards {
             let Some(deck_idx) = link.deck_index_of(c.uid) else {
                 continue;
@@ -897,7 +900,11 @@ pub fn exit_combat(rs: &mut RunState, combat: &CombatState) {
                 continue;
             }
             let d = c.combat_var(sts2_core::cards::VarKey::BrokerDurability);
-            if d == -1 {
+            if c.card_id == sts2_core::cards::CardId::MasterRepair
+                && d == sts2_core::broker::MASTER_REPAIR_CONSUMED
+            {
+                removed_indices.push(deck_idx);
+            } else if d == -1 {
                 broke_indices.push((deck_idx, c.upgraded));
             } else if d > 0 {
                 rs.master_deck[deck_idx]
@@ -919,6 +926,13 @@ pub fn exit_combat(rs: &mut RunState, combat: &CombatState) {
                 source: sts2_core::relic_effects::AddSource::Reward,
             };
             let _ = sts2_core::run_effects::dispatch_on_card_added_to_deck(rs, &ctx);
+        }
+        removed_indices.sort_unstable();
+        removed_indices.dedup();
+        for deck_idx in removed_indices.into_iter().rev() {
+            if deck_idx < rs.master_deck.len() {
+                rs.master_deck.remove(deck_idx);
+            }
         }
     }
 

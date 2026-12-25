@@ -1172,7 +1172,7 @@ pub(crate) fn continue_player_turn_setup(state: &mut CombatState) -> StepResult 
     hooks::dispatch_after_energy_reset(state, &CombatLifecycleCtx::default());
     if state.player.character == Some(crate::potions::CharacterId::Broker) {
         let _ = crate::broker::repay_debt_at_turn_start(state);
-        crate::broker::on_player_turn_start(state);
+        crate::broker::on_player_turn_start_early(state);
     }
     // Bead `sts2-rs-j87`: parallel relic-effects bus drain.
     let live = relic_guarded_channel_live(state, GuardedChannel::AfterEnergyReset);
@@ -2558,6 +2558,9 @@ pub(crate) fn run_turn_start_relic_tail(
             });
             return setup_pause_or_combat_end(state);
         }
+    }
+    if state.player.character == Some(crate::potions::CharacterId::Broker) {
+        crate::broker::on_player_turn_start_after_draw(state);
     }
 
     // C# `PlasmaOrb.AfterTurnStartOrbTrigger` → `Passive` → `GainEnergy(1)`.
@@ -8197,6 +8200,7 @@ pub fn enemy_turn_end(state: &mut CombatState) -> StepResult {
     // Vulnerable / Weak / Frail listener. The dispatcher drains the
     // effect batch via apply_effects post-walk.
     hooks::dispatch_after_turn_end(state, &TurnSideCtx { side: Side::Enemy });
+    crate::broker::on_enemy_turn_end(state);
     hooks::dispatch_after_turn_end_late(state, &TurnSideCtx { side: Side::Enemy });
     state.enemy_turn_end_last_participant = None;
 
@@ -9989,7 +9993,7 @@ fn play_card_resolved(state: &mut CombatState, hand_index: u8, target: Option<u8
     // empty-bus combat short-circuits to `card.cost.max(0)` so the
     // hot path stays branch-light.
     let effective_cost = hooks::effective_card_cost(state, card_uid);
-    if !crate::broker::can_pay_card_energy(state, effective_cost) {
+    if !crate::broker::can_pay_card_energy(state, card, effective_cost) {
         return StepResult::IllegalPlay;
     }
 
@@ -10351,7 +10355,9 @@ fn play_card_resolved(state: &mut CombatState, hand_index: u8, target: Option<u8
     // (a OneTwoPunch+EchoForm-active card produces:
     //   1 initial + 1 OneTwoPunch + 1 EchoForm = 3 hits).
     read_trick_shot_result_arrow(state, card_uid);
-    let extra_plays = generate_extra_play_count(state, card_uid, target_uid);
+    let broker_replays = crate::broker::broker_extra_replays_for_play(state, card_uid) as i32;
+    let extra_plays = generate_extra_play_count(state, card_uid, target_uid)
+        .saturating_add(broker_replays);
 
     // Bead `sts2-rs-replay-choice` (subsumed by the unconditional inline-choice
     // resolution below): a card whose `OnPlay` opens a player choice must have
@@ -10437,18 +10443,8 @@ fn play_card_resolved(state: &mut CombatState, hand_index: u8, target: Option<u8
     // the energy/hand/discard plumbing still runs, matching Python's
     // behaviour for cards whose factories yield empty `EffectsList`s.
     let broker_broke_durability = crate::broker::consume_durability_on_play(state, card_uid);
+    state.player.broker.current_play_broke_durability = broker_broke_durability;
     let _result = crate::card_effects::dispatch_for_card(state, card_uid, card.card_id, target_uid);
-    let broker_replays = crate::broker::broker_extra_replays_for_play(state, card.card_id);
-    for _ in 0..broker_replays {
-        if state.is_over {
-            break;
-        }
-        let _ = crate::card_effects::dispatch_for_card(state, card_uid, card.card_id, target_uid);
-    }
-    crate::broker::on_after_card_played(state, card_uid, effective_cost);
-    if broker_broke_durability {
-        crate::broker::transform_broken_card_after_play(state, card_uid);
-    }
 
     // NOTE (bead `sts2-rs-ench-onplay-order`): the captured Weighted energy
     // drain (the affliction `OnPlay` leg, bead `sts2-rs-l65km`) used to be
@@ -10711,7 +10707,8 @@ pub(crate) fn spend_card_energy(
     // raw `card.cost`) so a Corrupted Skill / Free* card actually
     // deducts zero. `effective_cost` is i32 ≥ 0 (floored defensively).
     let cost = effective_cost.max(0);
-    crate::broker::spend_card_energy_or_borrow(state, cost);
+    let card_snapshot = state.cards[card_idx];
+    crate::broker::spend_card_energy_or_borrow(state, &card_snapshot, cost);
     // Bead `sts2-rs-n4wd`: X-cost surface. For X-cost cards
     // (`card.cost == -1` and not an UNPLAYABLE Curse/Status sentinel),
     // record the *currently-available* energy on the played
@@ -10747,6 +10744,9 @@ pub(crate) fn spend_card_energy(
         // effect and IvoryTile's `after_card_played` read it off the card.
         let paid = cost;
         state.cards[card_idx].energy_spent = paid;
+        if paid > 0 {
+            state.player.broker.current_play_spent_cost = paid;
+        }
         paid
     };
     // A play paid here is not an Earring X auto-play (that stamps its own
@@ -11305,6 +11305,7 @@ fn replay_after_on_play(
     // block below verbatim — previously only the combat-wide counter was
     // bumped here, so a OneTwoPunch'd Attack shaved Stomp once instead
     // of twice (sweep seed 5404: STOMP cost 3-3=0 in C#, 1 here).
+    crate::broker::on_after_card_played(state, card_uid, true);
     // Per-replay `AfterCardPlayedLate` (see the initial-play site).
     crate::card_effects::fire_late_effects(state, hook_played_ctx);
 }
@@ -11556,7 +11557,7 @@ fn finish_card_play_tail(state: &mut CombatState, fin: &mut CardPlayFinish) -> S
                         state.player.cards_played_this_turn[idx] =
                             state.player.cards_played_this_turn[idx].saturating_add(1);
                         crate::fool::note_play_finished(state, card_uid);
-                        crate::broker::on_play_finished(state, card_uid);
+                        crate::broker::on_after_card_played(state, card_uid, false);
                     }
                     // Combat-long ETHEREAL-played tally (feeds Necrobinder PullFromBelow's
                     // CalculatedVar hit count). Bumped after the body resolves, so a card
@@ -11923,7 +11924,17 @@ fn finish_card_play_tail(state: &mut CombatState, fin: &mut CardPlayFinish) -> S
     // The played card's Exhaust keyword, read once for the three routing
     // tests below: `card` is the immutable play-start snapshot and the
     // keyword registry is install-once, so every read agrees.
-    let card_exhausts = crate::card_effects::card_exhausts_inst(card);
+    let (broker_broke, broker_vip_no_exhaust, broker_was_borrowed) =
+        if state.pending_choice.is_none() {
+            crate::broker::take_play_disposal_flags(state)
+        } else {
+            (false, false, false)
+        };
+    let card_exhausts = if broker_vip_no_exhaust && card.card_type != cards::CardType::Power {
+        false
+    } else {
+        crate::card_effects::card_exhausts_inst(card)
+    };
     // The exhaust disposal defers while a `pending_choice` is open, exactly
     // like the Discard branch below: C# `OnPlayWrapper`'s disposal
     // (`CardModel.cs:1538-1553`) runs strictly after `OnPlay` returns, and
@@ -11977,6 +11988,17 @@ fn finish_card_play_tail(state: &mut CombatState, fin: &mut CardPlayFinish) -> S
                 || corruption_exhausts_skill));
     if handed_over {
         // Handed over: nothing left to route.
+    } else if broker_broke
+        && card.card_type != cards::CardType::Power
+        && state.pending_choice.is_none()
+    {
+        // C# `BrokerCard.GetResultLocationForCardPlay` (`BrokerCard.cs:204-213`):
+        // breaking at Durability 0 transforms into `BrokerCurse` and goes to Hand
+        // (even for Exhaust durability cards like `RustyFlurry`).
+        crate::broker::transform_broken_card_after_play(state, card_uid);
+        if !combat_is_ending(state) {
+            state.move_card_to_hand(card_uid);
+        }
     } else if stays_in_play_at_combat_end {
         // C# moves the card to its Hand / Draw / Discard result pile with
         // `CardPileCmd.Add`, which refuses a combat pile once the combat is
@@ -12134,6 +12156,9 @@ fn finish_card_play_tail(state: &mut CombatState, fin: &mut CardPlayFinish) -> S
         } else {
             move_play_card_to_discard(state, card_uid);
         }
+    }
+    if broker_was_borrowed && state.pending_choice.is_none() {
+        crate::broker::try_return_via_double_contract(state, card_uid);
     }
     after_result_location(state, card_uid);
     // C# `EnergyCost.AfterCardPlayedCleanup()` (`CardModel.cs:2007`) runs for
@@ -12332,7 +12357,22 @@ pub fn flush_played_cards_after_choice(state: &mut CombatState) {
             after_result_location(state, uid);
             continue;
         }
-        if crate::card_effects::card_exhausts_inst(&card) || corruption_exhausts_skill {
+        let (broker_broke, broker_vip_no_exhaust, broker_was_borrowed) =
+            crate::broker::take_play_disposal_flags(state);
+        if broker_broke && card.card_type != cards::CardType::Power {
+            crate::broker::transform_broken_card_after_play(state, uid);
+            if !combat_is_ending(state) {
+                state.move_card_to_hand(uid);
+            }
+            after_result_location(state, uid);
+            continue;
+        }
+        let flushed_exhausts = if broker_vip_no_exhaust && card.card_type != cards::CardType::Power {
+            false
+        } else {
+            crate::card_effects::card_exhausts_inst(&card) || corruption_exhausts_skill
+        };
+        if flushed_exhausts {
             let _ = exhaust_from_play(state, uid, None, moved.card_id, moved.tags, moved.card_type);
             after_result_location(state, uid);
             continue;
@@ -12390,6 +12430,9 @@ pub fn flush_played_cards_after_choice(state: &mut CombatState) {
             }
         } else {
             let _ = cards::move_card(&mut state.player, uid, PileKind::Play, PileKind::Discard);
+        }
+        if broker_was_borrowed {
+            crate::broker::try_return_via_double_contract(state, uid);
         }
         after_result_location(state, uid);
     }

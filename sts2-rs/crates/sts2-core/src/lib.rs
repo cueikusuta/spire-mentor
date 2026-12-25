@@ -3022,6 +3022,9 @@ pub enum PostChoiceEffect {
     /// [`ChoiceKind::UpgradeInHand`] so MCTS freely chooses whether to save an
     /// imminent-break card or let it break into `BrokerCurse`.
     BrokerRepairCard(i32),
+    /// Broker `BulkPurchase` (つるはし): reduce the chosen hand card's cost by 1
+    /// for the rest of combat. Rides [`ChoiceKind::UpgradeInHand`].
+    BrokerBulkPurchaseDiscount,
 }
 
 /// A potion's `Hook.AfterPotionUsed` dispatch deferred because the potion's
@@ -13645,8 +13648,19 @@ fn resolve_upgrade_in_hand(state: &mut CombatState, pc: &PendingChoice, selectio
             return;
         };
         if let Some(c) = state.cards.iter_mut().find(|c| c.uid == uid) {
+            let max_d = crate::broker::max_durability(c.card_id);
             let cur = c.combat_var(crate::cards::VarKey::BrokerDurability);
-            c.set_combat_var(crate::cards::VarKey::BrokerDurability, cur + rep);
+            let eff = if cur <= 0 { max_d } else { cur };
+            c.set_combat_var(crate::cards::VarKey::BrokerDurability, (eff + rep).max(1));
+        }
+        return;
+    }
+    if pc.post_effect == Some(PostChoiceEffect::BrokerBulkPurchaseDiscount) {
+        let Some(uid) = selected_card_uid(pc, selection) else {
+            return;
+        };
+        if state.player.hand.contains(&uid) {
+            state.add_card_cost_this_combat(uid, -1);
         }
         return;
     }
@@ -14228,6 +14242,7 @@ fn resolve_clone_chosen_card_next_turn(
         let _ = crate::card_effects::exhaust_card_uid(state, uid);
         for _ in 0..copies {
             let mut copy = base_clone.create_clone();
+            crate::broker::strip_durability_for_combat_copy(&mut copy);
             let base_kw = copy
                 .keyword_override
                 .unwrap_or_else(|| crate::card_effects::registry_keyword_override(copy.card_id));
@@ -14506,12 +14521,20 @@ fn resolve_exhaust_from_hand(state: &mut CombatState, pc: &PendingChoice, select
         .collect();
     let cash_in_gain: i32 = if pc.post_effect == Some(PostChoiceEffect::BrokerCashInEnergy) {
         uids.iter()
-            .filter_map(|&u| state.cards.get((u.0.get() as usize).checked_sub(1)?))
-            .map(|c| {
-                if c.base_cost() < 0 {
-                    state.player.energy.max(0)
+            .filter_map(|&u| {
+                let c = state.cards.get((u.0.get() as usize).checked_sub(1)?)?;
+                let is_x_cost = c.base_cost() < 0
+                    && !matches!(
+                        c.card_type,
+                        crate::cards::CardType::Curse | crate::cards::CardType::Status
+                    );
+                if is_x_cost {
+                    Some(state.player.energy.max(0))
+                } else if c.base_cost() < 0 {
+                    Some(0)
                 } else {
-                    c.local_cost().max(0)
+                    let eff = crate::hooks::effective_card_cost(state, u);
+                    Some(crate::broker::broker_effective_cost_override(state, c, eff.max(0)).max(0))
                 }
             })
             .sum()
@@ -17094,7 +17117,6 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         PowerKind::OnARoll,
         PowerKind::HaggleDown,
         PowerKind::BargainBlitz,
-        PowerKind::FreeDebt,
     ];
     let mut engine_bonus: f32 = 0.0;
     for pk in high_engines {
@@ -17851,7 +17873,7 @@ pub(crate) fn push_card_play_actions_with(
             // on energy. `effective_card_cost` folds in FREE_THIS_TURN + the
             // modify_card_cost walk, matching the energy actually spent on play.
             let eff_cost = hooks::effective_hand_card_cost(state, card, card_uid, &cost_env);
-            if !crate::broker::can_pay_card_energy(state, eff_cost) {
+            if !crate::broker::can_pay_card_energy(state, card, eff_cost) {
                 continue;
             }
             // Bead `sts2-rs-starcost`: star-cost gate. C#
