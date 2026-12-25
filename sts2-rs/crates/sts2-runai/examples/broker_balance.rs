@@ -1264,18 +1264,20 @@ impl RunPolicy for BrokerMetaPolicy {
                                 })
                                 .unwrap_or(-9.0),
                             RunAction::PickCardReward { idx: None } => {
-                                let excess = (deck_pairs.len() as f64 - 18.0).max(0.0);
+                                let excess = (deck_pairs.len() as f64 - 20.0).max(0.0);
                                 let deck_pressure = excess * self.weights.deck_size_penalty
-                                    + 0.0065 * excess * excess;
-                                let act_skip_adj = if view.act_index == 0 && deck_pairs.len() < 18 {
-                                    -0.18
-                                } else if view.act_index >= 1 && deck_pairs.len() >= 28 {
+                                    + 0.0045 * excess * excess;
+                                let act_skip_adj = if view.act_index == 0 && deck_pairs.len() < 15 {
+                                    -0.55
+                                } else if view.act_index == 0 && deck_pairs.len() < 18 {
+                                    -0.28
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 30 {
                                     0.75
-                                } else if view.act_index >= 1 && deck_pairs.len() >= 25 {
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 27 {
                                     0.48
-                                } else if view.act_index >= 1 && deck_pairs.len() >= 22 {
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 24 {
                                     0.24
-                                } else if view.act_index >= 1 && deck_pairs.len() >= 19 {
+                                } else if view.act_index >= 1 && deck_pairs.len() >= 21 {
                                     0.10
                                 } else {
                                     0.0
