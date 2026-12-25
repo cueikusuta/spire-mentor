@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       shards:
-        description: "Parallel self-play shards (max 20)"
+        description: "Parallel self-play shards (default 12 minimizes runner queue spread)"
         required: false
-        default: "20"
+        default: "12"
       runs_per_shard:
-        description: "Self-play runs per shard (e.g. 150 x 20 = 3,000 runs)"
+        description: "Self-play runs per shard (e.g. 250 x 12 = 3,000 runs)"
         required: false
-        default: "150"
+        default: "250"
       sims:
         description: "MCTS combat sims during self-play"
         required: false
