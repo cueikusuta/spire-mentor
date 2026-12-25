@@ -2266,9 +2266,8 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
         update_arch(weights.durability_synergy, arch_sum[3], arch_cnt[3], 0.18);
 }
 
-fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bool) {
-    let boss_sims = sims * 2;
-    let test_seeds: Vec<i32> = std::env::var("BROKER_EVAL_SEED_RANGE")
+fn parse_eval_seed_range() -> Vec<i32> {
+    std::env::var("BROKER_EVAL_SEED_RANGE")
         .ok()
         .and_then(|s| {
             let (a, b) = s.split_once("..=")?;
@@ -2276,7 +2275,85 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             let end: i32 = b.trim().parse().ok()?;
             (start <= end).then(|| (start..=end).collect())
         })
-        .unwrap_or_else(|| (1001..=1064).collect());
+        .unwrap_or_else(|| (1001..=1064).collect())
+}
+
+fn mode_vanilla_heldout(char_name: &str, sims: u32, boss_sims: u32) {
+    let ch = match char_name.to_ascii_lowercase().as_str() {
+        "ironclad" => CharacterId::Ironclad,
+        "silent" => CharacterId::Silent,
+        "defect" => CharacterId::Defect,
+        "regent" => CharacterId::Regent,
+        "necrobinder" => CharacterId::Necrobinder,
+        other => panic!("unknown vanilla character: {other}"),
+    };
+    let seeds = parse_eval_seed_range();
+    let t0 = Instant::now();
+    let rows: Vec<(bool, u8, u32, usize, usize, bool)> = seeds
+        .par_iter()
+        .map(|&seed| {
+            sts2_runai::rollout::ensure_content_installed();
+            let mut rm = new_arena_run_manager_in_mode(
+                seed,
+                ch,
+                0,
+                Act1Choice::Roll,
+                GameVersion::default(),
+                GameMode::Standard,
+            );
+            let budget = CombatBudgetKind::EvalStrong
+                .budget(Some(sims), Some(boss_sims))
+                .unwrap();
+            let mut pol = MctsCombatPolicy::new(HeuristicPolicy::new(), budget, seed);
+            let cfg = FullRunConfig {
+                max_steps: 12000,
+                livelock_stall_limit: 350,
+                invincible: false,
+                record_trace: false,
+            };
+            let report = drive_full_run(&mut rm, &mut pol, &cfg);
+            let view = VisibleRunView::from_run_manager(&rm);
+            let won = matches!(report.outcome, sts2_core::full_run::RunOutcome::Won);
+            let ok = matches!(
+                report.outcome,
+                sts2_core::full_run::RunOutcome::Won | sts2_core::full_run::RunOutcome::Lost
+            );
+            (
+                won,
+                view.act_index + 1,
+                view.act_floor.max(0) as u32,
+                view.relics.len(),
+                view.deck.len(),
+                ok,
+            )
+        })
+        .collect();
+    let elapsed = t0.elapsed().as_secs_f64();
+    let n = rows.len().max(1) as f64;
+    let ok = rows.iter().filter(|r| r.5).count();
+    let act1 = rows.iter().filter(|r| r.0 || r.1 >= 2).count();
+    let act2 = rows.iter().filter(|r| r.0 || r.1 >= 3).count();
+    let wins = rows.iter().filter(|r| r.0).count();
+    let avg_score = rows
+        .iter()
+        .map(|r| progress_score(r.0, r.1, r.2))
+        .sum::<f64>()
+        / n;
+    let avg_relics = rows.iter().map(|r| r.3 as f64).sum::<f64>() / n;
+    let avg_deck = rows.iter().map(|r| r.4 as f64).sum::<f64>() / n;
+    let label = format!("{char_name} (Vanilla {sims}/{boss_sims})");
+    println!(
+        "[{label:<26}] n={} ({elapsed:5.1}s) | ok={ok} | Act1={:5.1}% | Act2={:5.1}% | Win={:5.1}% | score={avg_score:5.2} | relics={avg_relics:.1} | deck={avg_deck:.1}",
+        rows.len(),
+        100.0 * act1 as f64 / n,
+        100.0 * act2 as f64 / n,
+        100.0 * wins as f64 / n,
+    );
+}
+
+fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bool) {
+    let boss_sims = sims * 2;
+    let test_seeds: Vec<i32> = parse_eval_seed_range();
     let skip_heldout = std::env::var("BROKER_SKIP_HELDOUT")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
@@ -2284,6 +2361,9 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
     let skip_30_eval = std::env::var("BROKER_SKIP_30_EVAL")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let skip_100_eval = std::env::var("BROKER_SKIP_100_EVAL")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
     let skip_500_eval = std::env::var("BROKER_SKIP_500_EVAL")
@@ -2531,13 +2611,15 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         // 3b. Higher-budget MCTS (100/200) comparison on same held-out seeds (1001..=1064):
         //     Post-ML Broker vs Vanilla Ironclad / Silent / Defect
         println!("\n=== HELD-OUT HEAD-TO-HEAD (seeds 1001..=1064, n=64, A0, MCTS 100/200) ===");
-        let t_b = Instant::now();
-        let post_runs_100 = eval_batch(&test_seeds, &weights, 0.0, 100, 200);
-        summarize_runs(
-            "Broker (Post-ML 100/200)",
-            &post_runs_100,
-            t_b.elapsed().as_secs_f64(),
-        );
+        if !skip_100_eval {
+            let t_b = Instant::now();
+            let post_runs_100 = eval_batch(&test_seeds, &weights, 0.0, 100, 200);
+            summarize_runs(
+                "Broker (Post-ML 100/200)",
+                &post_runs_100,
+                t_b.elapsed().as_secs_f64(),
+            );
+        }
         let t_b250 = Instant::now();
         let post_runs_250 = eval_batch(&test_seeds, &weights, 0.0, 250, 600);
         summarize_runs(
@@ -3178,6 +3260,12 @@ fn main() {
             let sims: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(30);
             let eps: f64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0.0);
             mode_speedbench(n, sims, eps);
+        }
+        "vanilla_heldout" => {
+            let char_name = args.get(2).map(|s| s.as_str()).unwrap_or("Ironclad");
+            let sims: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(250);
+            let boss_sims: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(600);
+            mode_vanilla_heldout(char_name, sims, boss_sims);
         }
         "ml" => {
             let n_train: i32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(128);

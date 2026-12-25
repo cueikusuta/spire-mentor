@@ -1,0 +1,206 @@
+name: Broker Diagnostic Baseline & Rollout A/B
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_vanilla:
+        description: "Run Vanilla (Ironclad/Silent/Defect) 64-seed 250/600 baseline"
+        required: false
+        default: "true"
+      model_run_id:
+        description: "Primary GHA run ID with broker-alphazero-model (default Gen 8)"
+        required: false
+        default: "51850399724"
+      alt_model_run_id:
+        description: "Optional secondary GHA run ID (e.g. Gen 6 = 51848492689)"
+        required: false
+        default: "51848492689"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: Build broker_balance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore cached broker_balance binary
+        id: bin-cache
+        uses: actions/cache@v4
+        with:
+          path: sts2-rs/target/release/examples/broker_balance
+          key: broker-balance-bin-x86v3-${{ hashFiles('sts2-rs/Cargo.toml', 'sts2-rs/Cargo.lock', 'sts2-rs/crates/**/*.rs') }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+      - uses: Swatinem/rust-cache@v2
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        with:
+          workspaces: sts2-rs
+          shared-key: "broker-ab-v1"
+      - name: Build broker_balance (release + x86-64-v3)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        working-directory: sts2-rs
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v3"
+        run: cargo build --release -p sts2-runai --example broker_balance
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-bin
+          path: sts2-rs/target/release/examples/broker_balance
+          retention-days: 2
+
+  vanilla-baseline:
+    name: Vanilla ${{ matrix.char }} (${{ matrix.policy }}, ${{ matrix.range }})
+    if: github.event.inputs.include_vanilla == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - char: Ironclad
+            policy: heuristic
+            range: "1001..=1032"
+            tag: ironclad_heur_0
+          - char: Ironclad
+            policy: heuristic
+            range: "1033..=1064"
+            tag: ironclad_heur_1
+          - char: Ironclad
+            policy: fast
+            range: "1001..=1032"
+            tag: ironclad_fast_0
+          - char: Ironclad
+            policy: fast
+            range: "1033..=1064"
+            tag: ironclad_fast_1
+          - char: Silent
+            policy: heuristic
+            range: "1001..=1032"
+            tag: silent_heur_0
+          - char: Silent
+            policy: heuristic
+            range: "1033..=1064"
+            tag: silent_heur_1
+          - char: Defect
+            policy: heuristic
+            range: "1001..=1032"
+            tag: defect_heur_0
+          - char: Defect
+            policy: heuristic
+            range: "1033..=1064"
+            tag: defect_heur_1
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: diag-bin
+          path: bin
+      - name: Run vanilla held-out eval (250/600, depth=200)
+        run: |
+          BIN_FILE=$(find bin -name "broker_balance" -type f | head -n 1)
+          chmod +x "$BIN_FILE"
+          mkdir -p out
+          BROKER_EVAL_SEED_RANGE="${{ matrix.range }}" \
+          STS2_RUNAI_ROLLOUT_DEPTH=200 \
+          STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=${{ matrix.policy }},early_stop=1,tree_reuse=1" \
+            "$BIN_FILE" vanilla_heldout "${{ matrix.char }}" 250 600 | tee "out/${{ matrix.tag }}.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-vanilla-${{ matrix.tag }}
+          path: out/${{ matrix.tag }}.log
+          retention-days: 7
+
+  broker-rollout-ab:
+    name: Broker ${{ matrix.label }} (${{ matrix.policy }}, ${{ matrix.range }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: primary
+            run_id_slot: primary
+            policy: fast
+            range: "1001..=1032"
+            tag: broker_primary_fast_0
+          - label: primary
+            run_id_slot: primary
+            policy: fast
+            range: "1033..=1064"
+            tag: broker_primary_fast_1
+          - label: primary
+            run_id_slot: primary
+            policy: heuristic
+            range: "1001..=1032"
+            tag: broker_primary_heur_0
+          - label: primary
+            run_id_slot: primary
+            policy: heuristic
+            range: "1033..=1064"
+            tag: broker_primary_heur_1
+          - label: alt
+            run_id_slot: alt
+            policy: fast
+            range: "1001..=1032"
+            tag: broker_alt_fast_0
+          - label: alt
+            run_id_slot: alt
+            policy: fast
+            range: "1033..=1064"
+            tag: broker_alt_fast_1
+          - label: alt
+            run_id_slot: alt
+            policy: heuristic
+            range: "1001..=1032"
+            tag: broker_alt_heur_0
+          - label: alt
+            run_id_slot: alt
+            policy: heuristic
+            range: "1033..=1064"
+            tag: broker_alt_heur_1
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: diag-bin
+          path: bin
+      - name: Run Broker held-out eval (250/600, depth=200)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIMARY_ID: ${{ github.event.inputs.model_run_id }}
+          ALT_ID: ${{ github.event.inputs.alt_model_run_id }}
+          SLOT: ${{ matrix.run_id_slot }}
+        run: |
+          RUN_ID="$PRIMARY_ID"
+          if [ "$SLOT" = "alt" ]; then
+            RUN_ID="$ALT_ID"
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "Skipping empty run_id slot=$SLOT"
+            exit 0
+          fi
+          mkdir -p model_out out
+          gh run download "$RUN_ID" --name broker-alphazero-model --dir model_out
+          BIN_FILE=$(find bin -name "broker_balance" -type f | head -n 1)
+          chmod +x "$BIN_FILE"
+          BROKER_EVAL_SEED_RANGE="${{ matrix.range }}" \
+          BROKER_SKIP_PRE_ML=1 \
+          BROKER_SKIP_30_EVAL=1 \
+          BROKER_SKIP_100_EVAL=1 \
+          BROKER_SKIP_500_EVAL=1 \
+          STS2_RUNAI_ROLLOUT_DEPTH=200 \
+          STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=${{ matrix.policy }},early_stop=1,tree_reuse=1" \
+          BROKER_WEIGHTS_PATH="$PWD/model_out/broker_weights.tsv" \
+          BROKER_VALUENET_PATH="$PWD/model_out/broker_valuenet.txt" \
+          BROKER_OUT_DIR="$PWD/out" \
+            "$BIN_FILE" ml 0 0 30 0.0 skip_vanilla | tee "out/${{ matrix.tag }}.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-broker-${{ matrix.tag }}
+          path: out/${{ matrix.tag }}.log
+          if-no-files-found: ignore
+          retention-days: 7
