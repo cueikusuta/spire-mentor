@@ -1796,6 +1796,9 @@ pub fn pick_rollout_action_fast<R: Rng>(
     if n == 1 {
         return 0;
     }
+    if let Some(idx) = obvious_kill_action(state, actions) {
+        return idx;
+    }
     let ctx = HpAwareCtx::compute(state, incoming);
     if n <= 64 {
         let mut prios = [0i16; 64];
