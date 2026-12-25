@@ -17,7 +17,7 @@
 
 use rand::Rng;
 
-use sts2_core::cards::CardId;
+use sts2_core::cards::{CardId, CardType};
 use sts2_core::{Action, CharacterId, CombatState};
 
 pub use crate::enemy_eval::IncomingDamage;
