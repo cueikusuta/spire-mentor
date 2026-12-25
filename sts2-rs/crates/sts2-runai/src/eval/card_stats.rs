@@ -119,7 +119,7 @@ fn overrides(card_id: CardId, upgraded: bool) -> Overrides {
         CardId::TripleNeedles => o.hits = 3.0,
         CardId::StockSort | CardId::PocketWatch => o.draw = if upgraded { 2.0 } else { 1.0 },
         CardId::StopLoss | CardId::GlassKnife | CardId::NightParade | CardId::WriteOff => {
-            o.draw = 1.0
+            o.draw = 1.0;
         }
         CardId::Sorting => o.draw = if upgraded { 6.0 } else { 4.0 },
         CardId::TreasureChest => o.draw = if upgraded { 3.0 } else { 2.0 },
