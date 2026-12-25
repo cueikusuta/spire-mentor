@@ -112,17 +112,47 @@ def jp_name(cid: str) -> str:
 
 
 def classify_role(shrunk_lift: float, a1_win: float, base_a1_win: float, syn_cnt: int, top3_lcb: float, act1_pct: float, base_act1: float) -> str:
-    if shrunk_lift >= 12.0 and (syn_cnt >= 5 or a1_win >= base_a1_win + 6.0):
+    if shrunk_lift >= 12.0 or a1_win >= base_a1_win + 6.0:
         return "万能主力"
-    if syn_cnt >= 4 and top3_lcb >= 1.0:
+    if syn_cnt >= 4 and top3_lcb >= 0.15:
         return "コンボ核"
-    if syn_cnt >= 1 and top3_lcb >= 0.5 and shrunk_lift < 8.5:
+    if syn_cnt >= 1 and top3_lcb >= 0.05 and shrunk_lift < 8.5:
         return "軸専用パーツ"
-    if shrunk_lift < 5.0 and a1_win < base_a1_win - 2.0 and syn_cnt == 0:
+    if shrunk_lift < 5.0 and a1_win < base_a1_win and syn_cnt <= 1:
         return "要見直し"
     if act1_pct >= base_act1 + 8.0 and a1_win < base_a1_win:
         return "序盤つなぎ"
     return "標準"
+
+
+def double_center_pairs(raw_pairs: list, iters: int = 15) -> dict:
+    """Weighted iterative row/col centering to remove per-card survival bias."""
+    if not raw_pairs:
+        return {}
+    alpha = defaultdict(float)
+    adj = defaultdict(list)
+    for rec in raw_pairs:
+        a, b, val, w = rec["card_a"], rec["card_b"], rec["excess_score"], rec["a1_co_n"]
+        adj[a].append((b, val, w))
+        adj[b].append((a, val, w))
+    for _ in range(iters):
+        new_a = {}
+        for c, lst in adj.items():
+            wsum = sum(w for _, _, w in lst)
+            if wsum <= 0:
+                new_a[c] = 0.0
+                continue
+            rsum = sum((v - alpha[o]) * w for o, v, w in lst)
+            new_a[c] = rsum / wsum
+        mean_a = sum(new_a.values()) / max(1, len(new_a))
+        for c in new_a:
+            alpha[c] = new_a[c] - mean_a
+    res = {}
+    vals = [r["excess_score"] - alpha[r["card_a"]] - alpha[r["card_b"]] for r in raw_pairs]
+    gmean = sum(vals) / max(1, len(vals))
+    for r, v in zip(raw_pairs, vals):
+        res[(r["card_a"], r["card_b"])] = v - gmean
+    return res
 
 
 def main() -> None:
@@ -321,18 +351,20 @@ def main() -> None:
             a1_win_pct = 100.0 * p["a1_co_wins"] / n1
             exp_win = (base_a1_win / 100.0) + (card_a1_win_rate[a] - base_a1_win / 100.0) + (card_a1_win_rate[b] - base_a1_win / 100.0)
             win_excess_pp = 100.0 * ((p["a1_co_wins"] / n1) - exp_win)
+            na = max(1, cards[a]["n"])
+            nb = max(1, cards[b]["n"])
+            pmi = math.log(((p["co_n"] / max(1, tot_n)) / ((na / max(1, tot_n)) * (nb / max(1, tot_n)))) + 1e-12)
             rec = {
                 "card_a": a, "card_b": b,
                 "jp_a": jp_name(a), "jp_b": jp_name(b),
                 "co_n": p["co_n"], "a1_co_n": n1,
-                "excess_score": excess, "synergy_lcb": lcb, "synergy_ucb": ucb,
+                "excess_score": excess, "se_ab": se_ab,
+                "synergy_lcb": lcb, "synergy_ucb": ucb,
                 "a1_win_pct": a1_win_pct, "win_excess_pp": win_excess_pp,
+                "pmi": pmi,
             }
             if n1 >= 20:
                 pair_metrics.append(rec)
-            if n1 >= min_co_partner:
-                per_card_partners[a].append((b, lcb, ucb, excess, n1, a1_win_pct))
-                per_card_partners[b].append((a, lcb, ucb, excess, n1, a1_win_pct))
         else:
             cnt = p["co_n"]
             if cnt < 10:
@@ -342,9 +374,27 @@ def main() -> None:
                 "card_a": a, "card_b": b,
                 "jp_a": jp_name(a), "jp_b": jp_name(b),
                 "co_n": cnt, "a1_co_n": 0,
-                "excess_score": ex, "synergy_lcb": ex, "synergy_ucb": ex,
+                "excess_score": ex, "se_ab": 0.0,
+                "synergy_lcb": ex, "synergy_ucb": ex,
                 "a1_win_pct": 0.0, "win_excess_pp": 0.0,
+                "pmi": 0.0,
             })
+
+    if has_rich_pairs:
+        dc_map = double_center_pairs([r for r in pair_metrics if r["a1_co_n"] >= min_co_partner])
+        for r in pair_metrics:
+            k = (r["card_a"], r["card_b"])
+            if k in dc_map:
+                dc_ex = dc_map[k]
+                r["dc_excess"] = dc_ex
+                r["synergy_lcb"] = dc_ex - 1.96 * r["se_ab"]
+                r["synergy_ucb"] = dc_ex + 1.96 * r["se_ab"]
+            else:
+                r["dc_excess"] = r["excess_score"]
+            if r["a1_co_n"] >= min_co_partner:
+                a, b = r["card_a"], r["card_b"]
+                per_card_partners[a].append((b, r["synergy_lcb"], r["synergy_ucb"], r["dc_excess"], r["a1_co_n"], r["a1_win_pct"], r["pmi"]))
+                per_card_partners[b].append((a, r["synergy_lcb"], r["synergy_ucb"], r["dc_excess"], r["a1_co_n"], r["a1_win_pct"], r["pmi"]))
 
     pair_metrics.sort(key=lambda r: -r["synergy_lcb"])
     with open(os.path.join(out_dir, "synergy_pairs_merged.csv"), "w", newline="", encoding="utf-8") as f:
@@ -388,7 +438,15 @@ def main() -> None:
             pick_rate = 0.0
             multi_delta = 0.0
 
-        plist = sorted(per_card_partners.get(cid, []), key=lambda x: -x[1])
+        raw_plist = per_card_partners.get(cid, [])
+        # Royal partner (PMI with win-rate filter >= card's own Act1-cleared win rate)
+        pmi_good = [x for x in raw_plist if x[5] >= a1_win_pct]
+        pmi_src = pmi_good if pmi_good else raw_plist
+        pmi_sorted = sorted(pmi_src, key=lambda x: -x[6])
+        royal_name = jp_name(pmi_sorted[0][0]) if pmi_sorted else "-"
+        royal_win = pmi_sorted[0][5] if pmi_sorted else 0.0
+
+        plist = sorted(raw_plist, key=lambda x: -x[1])
         bp1_name = jp_name(plist[0][0]) if len(plist) >= 1 else "-"
         bp1_lcb = plist[0][1] if len(plist) >= 1 else 0.0
         bp1_n = plist[0][4] if len(plist) >= 1 else 0
@@ -413,6 +471,7 @@ def main() -> None:
             "pick_rate_pct": pick_rate, "offered_n": c["offered_n"],
             "base_n": c["base_n"], "upg_n": c["upg_n"], "upg_delta": ug_delta,
             "multi_n": c["multi_n"], "multi_copy_delta": multi_delta,
+            "royal_partner": royal_name, "royal_partner_win": royal_win,
             "best_partner_1": bp1_name, "best_partner_1_lcb": bp1_lcb, "best_partner_1_n": bp1_n,
             "best_partner_2": bp2_name, "best_partner_2_lcb": bp2_lcb,
             "synergy_count": syn_cnt, "top3_avg_lcb": top3_avg_lcb,
@@ -452,19 +511,19 @@ def main() -> None:
     md_lines = [
         f"## Broker 全80枚カード統計レポート（{len(card_files)}シャード・計{tot_n:,}ラン）",
         f"- **全体平均**: Act1 `{base_act1:.2f}%` | Act2 `{base_act2:.2f}%` | Win `{base_win:.2f}%` | Act1突破後勝率 `{base_a1_win:.2f}%` | 平均スコア `{base_score:.2f}`",
-        f"- **相棒・シナジー集計条件**: Act1突破ラン限定・共起数 `>= {min_co_partner}`・95%信頼区間下限（LCB）基準",
+        f"- **相棒・シナジー集計条件**: Act1突破ラン限定・共起数 `>= {min_co_partner}`・王道相棒=共起PMI(勝率フィルタ付)・超過相棒/シナジー数/反シナジー=二重中心スコア95%LCB/UCB基準",
         "",
-        "| 順位 | カード名 | レア | 軸 | 採用数 | ピック率 | リフト | 勝率 | Act1後勝率 | UG価値 | 複数枚差 | 最良相棒1 (LCB) | 最良相棒2 (LCB) | シナジー数(内/外) | 反シナジー | 役割 |",
+        "| 順位 | カード名 | レア | 軸 | 採用数 | ピック率 | リフト | 勝率 | Act1後勝率 | UG価値 | 複数枚差 | 王道相棒 (勝率) | 超過相棒 (補正LCB) | シナジー数(内/外) | 反シナジー | 役割 |",
         "|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---:|---|",
     ]
     for idx, r in enumerate(card_out, 1):
+        rp = f"{r['royal_partner']} ({r['royal_partner_win']:.1f}%)" if r["royal_partner"] != "-" else "-"
         p1 = f"{r['best_partner_1']} ({r['best_partner_1_lcb']:+.2f})" if r["best_partner_1"] != "-" else "-"
-        p2 = f"{r['best_partner_2']} ({r['best_partner_2_lcb']:+.2f})" if r["best_partner_2"] != "-" else "-"
         syn_str = f"{r['synergy_count']} ({r['in_axis_syn']}/{r['out_axis_syn']})"
         md_lines.append(
             f"| {idx} | {r['jp_name']} | {r['rarity']} | {r['axis']} | {r['n']:,} | {r['pick_rate_pct']:.1f}% "
             f"| {r['shrunk_lift']:+.2f} | {r['win_pct']:.2f}% | {r['a1_win_pct']:.2f}% "
-            f"| {r['upg_delta']:+.2f} | {r['multi_copy_delta']:+.2f} | {p1} | {p2} | {syn_str} | {r['anti_synergy_count']} | {r['role_label']} |"
+            f"| {r['upg_delta']:+.2f} | {r['multi_copy_delta']:+.2f} | {rp} | {p1} | {syn_str} | {r['anti_synergy_count']} | {r['role_label']} |"
         )
     md_text = "\n".join(md_lines) + "\n"
     with open(os.path.join(out_dir, "card_balance_jp.md"), "w", encoding="utf-8") as f:
