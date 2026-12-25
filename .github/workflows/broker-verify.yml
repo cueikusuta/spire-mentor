@@ -1,0 +1,37 @@
+﻿name: Broker Simulator Verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Broker Tests & Smoke/Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: sts2-rs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sts2-rs
+          shared-key: "broker-ab-v1"
+
+      - name: Run Broker audit E2E tests (sts2-content)
+        run: cargo test -p sts2-content --lib broker_audit -- --nocapture
+
+      - name: Run Broker core unit tests (sts2-core)
+        run: cargo test -p sts2-core --lib broker -- --nocapture
+
+      - name: Run broker_smoke
+        run: cargo run --release -p sts2-runai --example broker_smoke
+
+      - name: Run broker_verify
+        run: cargo run --release -p sts2-runai --example broker_verify
