@@ -61,40 +61,400 @@ struct ShadyEntry {
 
 const SHADY_ENTRIES: [ShadyEntry; 30] = [
     // [0-cost, 11 cards]
-    ShadyEntry { id: CardId::PocketWatch, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::CurseOrStatusInHand },
-    ShadyEntry { id: CardId::BloodDagger, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::MirrorShield, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::HeavyWeight, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::PolishingCloth, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.00, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::Bookmark, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.00, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::ThrowingKnife, cost: 0, role: ROLE_ATTACK, base_dmg: 6, upg_dmg: 8, hits: 1, strips_block: false, random_target: false, dup_mul: 0.85, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::Amulet, cost: 0, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.85, def_lethal_mul: 2.2, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::PriceTag, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 1.00, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::Receipt, cost: 0, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::DebtAtLeast2 },
-    ShadyEntry { id: CardId::Firecracker, cost: 0, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 4, upg_dmg: 6, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::MultipleEnemies },
+    ShadyEntry {
+        id: CardId::PocketWatch,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::CurseOrStatusInHand,
+    },
+    ShadyEntry {
+        id: CardId::BloodDagger,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::MirrorShield,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::HeavyWeight,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::PolishingCloth,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.00,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::Bookmark,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.00,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::ThrowingKnife,
+        cost: 0,
+        role: ROLE_ATTACK,
+        base_dmg: 6,
+        upg_dmg: 8,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.85,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::Amulet,
+        cost: 0,
+        role: ROLE_BLOCK | ROLE_PURE_BLOCK,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.85,
+        def_lethal_mul: 2.2,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::PriceTag,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 1.00,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::Receipt,
+        cost: 0,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::DebtAtLeast2,
+    },
+    ShadyEntry {
+        id: CardId::Firecracker,
+        cost: 0,
+        role: ROLE_ATTACK | ROLE_AOE,
+        base_dmg: 4,
+        upg_dmg: 6,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::MultipleEnemies,
+    },
     // [1-cost, 7 cards]
-    ShadyEntry { id: CardId::IncenseWood, cost: 1, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::CurseInHand },
-    ShadyEntry { id: CardId::BalanceScale, cost: 1, role: ROLE_ATTACK | ROLE_BLOCK, base_dmg: 7, upg_dmg: 9, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 2.2, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::Hourglass, cost: 1, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::TripleNeedles, cost: 1, role: ROLE_ATTACK, base_dmg: 4, upg_dmg: 5, hits: 3, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::Chime, cost: 1, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 10, upg_dmg: 12, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::BrassShield, cost: 1, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 2.2, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::ForgedDeed, cost: 1, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry {
+        id: CardId::IncenseWood,
+        cost: 1,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::CurseInHand,
+    },
+    ShadyEntry {
+        id: CardId::BalanceScale,
+        cost: 1,
+        role: ROLE_ATTACK | ROLE_BLOCK,
+        base_dmg: 7,
+        upg_dmg: 9,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 2.2,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::Hourglass,
+        cost: 1,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::TripleNeedles,
+        cost: 1,
+        role: ROLE_ATTACK,
+        base_dmg: 4,
+        upg_dmg: 5,
+        hits: 3,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::Chime,
+        cost: 1,
+        role: ROLE_ATTACK | ROLE_AOE,
+        base_dmg: 10,
+        upg_dmg: 12,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::BrassShield,
+        cost: 1,
+        role: ROLE_BLOCK | ROLE_PURE_BLOCK,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 2.2,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::ForgedDeed,
+        cost: 1,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
     // [2-cost, 8 cards]
-    ShadyEntry { id: CardId::SkullUrn, cost: 2, role: ROLE_ATTACK, base_dmg: 5, upg_dmg: 6, hits: 4, strips_block: false, random_target: true, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::TreasureChest, cost: 2, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::LostCrown, cost: 2, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::GuardianStatue, cost: 2, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.35, def_lethal_mul: 2.8, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::PowderKeg, cost: 2, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 20, upg_dmg: 23, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::HeavyHammer, cost: 2, role: ROLE_ATTACK, base_dmg: 14, upg_dmg: 16, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::ScapegoatDoll, cost: 2, role: ROLE_BLOCK | ROLE_PURE_BLOCK, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 2.8, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::LuckyMallet, cost: 2, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::None },
+    ShadyEntry {
+        id: CardId::SkullUrn,
+        cost: 2,
+        role: ROLE_ATTACK,
+        base_dmg: 5,
+        upg_dmg: 6,
+        hits: 4,
+        strips_block: false,
+        random_target: true,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::TreasureChest,
+        cost: 2,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::LostCrown,
+        cost: 2,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::GuardianStatue,
+        cost: 2,
+        role: ROLE_BLOCK | ROLE_PURE_BLOCK,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.35,
+        def_lethal_mul: 2.8,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::PowderKeg,
+        cost: 2,
+        role: ROLE_ATTACK | ROLE_AOE,
+        base_dmg: 20,
+        upg_dmg: 23,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::HeavyHammer,
+        cost: 2,
+        role: ROLE_ATTACK,
+        base_dmg: 14,
+        upg_dmg: 16,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::ScapegoatDoll,
+        cost: 2,
+        role: ROLE_BLOCK | ROLE_PURE_BLOCK,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 2.8,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::LuckyMallet,
+        cost: 2,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
     // [3-cost, 3 cards]
-    ShadyEntry { id: CardId::Guillotine, cost: 3, role: ROLE_ATTACK, base_dmg: 32, upg_dmg: 42, hits: 1, strips_block: true, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::ChainBomb, cost: 3, role: ROLE_ATTACK | ROLE_AOE, base_dmg: 24, upg_dmg: 28, hits: 1, strips_block: false, random_target: false, dup_mul: 0.50, def_lethal_mul: 1.0, cond: ShadyCond::None },
-    ShadyEntry { id: CardId::ForbiddenTome, cost: 3, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.00, def_lethal_mul: 1.0, cond: ShadyCond::EnergyAtLeast3 },
+    ShadyEntry {
+        id: CardId::Guillotine,
+        cost: 3,
+        role: ROLE_ATTACK,
+        base_dmg: 32,
+        upg_dmg: 42,
+        hits: 1,
+        strips_block: true,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::ChainBomb,
+        cost: 3,
+        role: ROLE_ATTACK | ROLE_AOE,
+        base_dmg: 24,
+        upg_dmg: 28,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.50,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::None,
+    },
+    ShadyEntry {
+        id: CardId::ForbiddenTome,
+        cost: 3,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.00,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::EnergyAtLeast3,
+    },
     // [4-cost, 1 card]
-    ShadyEntry { id: CardId::Kaleidoscope, cost: 4, role: ROLE_UTILITY, base_dmg: 0, upg_dmg: 0, hits: 1, strips_block: false, random_target: false, dup_mul: 0.25, def_lethal_mul: 1.0, cond: ShadyCond::EnergyAtLeast4 },
+    ShadyEntry {
+        id: CardId::Kaleidoscope,
+        cost: 4,
+        role: ROLE_UTILITY,
+        base_dmg: 0,
+        upg_dmg: 0,
+        hits: 1,
+        strips_block: false,
+        random_target: false,
+        dup_mul: 0.25,
+        def_lethal_mul: 1.0,
+        cond: ShadyCond::EnergyAtLeast4,
+    },
 ];
 
 const CARD_INDEX_DECAY: [f64; 4] = [1.0, 0.55, 0.30, 0.15];
@@ -154,7 +514,8 @@ fn enemy_intent_summary(state: &CombatState) -> (bool, bool) {
             let dmg = intent.damage();
             if dmg > 0 {
                 any_attack = true;
-                total_incoming = total_incoming.saturating_add(dmg.saturating_mul(i32::from(intent.hits())));
+                total_incoming =
+                    total_incoming.saturating_add(dmg.saturating_mul(i32::from(intent.hits())));
             }
         }
     }
@@ -287,8 +648,14 @@ fn roll_shady_goods_entries(
                     if is_aoe_boost {
                         w *= 2.5;
                     }
-                    if can_entry_score_lethal(state, e, energy_budget, upgraded, cost_discount, living)
-                    {
+                    if can_entry_score_lethal(
+                        state,
+                        e,
+                        energy_budget,
+                        upgraded,
+                        cost_discount,
+                        living,
+                    ) {
                         w *= if is_aoe_boost { 1.5 } else { 3.5 };
                     }
                     if incoming_lethal && (e.role & ROLE_BLOCK) != 0 && e.def_lethal_mul > 1.0 {
@@ -329,8 +696,8 @@ fn roll_shady_goods_entries(
                 let pick = state.rng.next_int_exclusive(0, eligible.len() as i32) as usize;
                 eligible[pick]
             } else {
-                let roll = (state.rng.next_int_exclusive(0, 1_000_000) as f64 / 1_000_000.0)
-                    * total_w;
+                let roll =
+                    (state.rng.next_int_exclusive(0, 1_000_000) as f64 / 1_000_000.0) * total_w;
                 let mut acc = 0.0f64;
                 let mut found = *eligible.last().unwrap_or(&0);
                 for (i, &idx) in eligible.iter().enumerate() {
@@ -681,7 +1048,9 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         if apply_all {
             let enemies: Vec<CreatureUid> = state.enemy_uids.to_vec();
             for tid in enemies {
-                if sts2_core::creature_by_id(&state.creatures, tid.0).is_some_and(|c| c.current_hp > 0) {
+                if sts2_core::creature_by_id(&state.creatures, tid.0)
+                    .is_some_and(|c| c.current_hp > 0)
+                {
                     if vuln > 0 {
                         let _ = apply_power_to_enemy(state, tid, PowerKind::Vulnerable, vuln);
                     }
@@ -750,11 +1119,8 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::FireSale => apply_self_power(state, PowerKind::FireSale, effect.max(1)),
         CardId::SpecialOrder => {
             if upgraded {
-                state.player.broker.special_order_upgraded = state
-                    .player
-                    .broker
-                    .special_order_upgraded
-                    .saturating_add(1);
+                state.player.broker.special_order_upgraded =
+                    state.player.broker.special_order_upgraded.saturating_add(1);
             }
             apply_self_power(state, PowerKind::SpecialOrder, 1);
         }
@@ -797,8 +1163,8 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             // C# `BulkPurchase`: player chooses 1 hand card to reduce cost by 1 this combat
             // (filtering reducible non-X cards when any exist).
             let mut options = hand_choice_options(state, |c| {
-                let is_x = c.base_cost() < 0
-                    && !matches!(c.card_type, CardType::Curse | CardType::Status);
+                let is_x =
+                    c.base_cost() < 0 && !matches!(c.card_type, CardType::Curse | CardType::Status);
                 !is_x && c.local_cost() > 0
             });
             if options.is_empty() {
@@ -1084,8 +1450,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     })
                     .collect();
                 if !curses.is_empty() {
-                    let pick_i =
-                        state.rng.next_int_exclusive(0, curses.len() as i32) as usize;
+                    let pick_i = state.rng.next_int_exclusive(0, curses.len() as i32) as usize;
                     let uid = state.player.exhaust.remove(curses[pick_i]);
                     state.player.hand.push(uid);
                 }
@@ -1265,7 +1630,11 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::CashIn => {
-            open_hand_exhaust_choice(state, 1, Some(sts2_core::PostChoiceEffect::BrokerCashInEnergy));
+            open_hand_exhaust_choice(
+                state,
+                1,
+                Some(sts2_core::PostChoiceEffect::BrokerCashInEnergy),
+            );
         }
         CardId::Replica | CardId::Imitation => {
             let copies = draw.max(1).min(u8::MAX as i32) as u8;
@@ -1433,7 +1802,6 @@ pub fn install_pool() {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use std::num::NonZeroU32;
@@ -1443,12 +1811,15 @@ mod tests {
         player_power_amount, repay_debt_at_turn_start, spend_card_energy_or_borrow,
     };
     use sts2_core::card_effects::{
-        apply_power_to_creature_cardless, card_ethereal_inst, card_exhausts_inst,
-        card_innate_inst, card_retain_inst, exhaust_card_uid, spawn_card_into_hand,
+        apply_power_to_creature_cardless, card_ethereal_inst, card_exhausts_inst, card_innate_inst,
+        card_retain_inst, exhaust_card_uid, spawn_card_into_hand,
     };
     use sts2_core::cards::{CardId, VarKey};
     use sts2_core::potions::CharacterId;
-    use sts2_core::{apply, Action, ChoiceKind, CombatPhase, CombatState, MonsterKind, PowerKind, Relic, RelicKind};
+    use sts2_core::{
+        apply, Action, ChoiceKind, CombatPhase, CombatState, MonsterKind, PowerKind, Relic,
+        RelicKind,
+    };
 
     use crate::cards::spec_index::card_pod_from_id;
 
@@ -1475,7 +1846,12 @@ mod tests {
 
     fn enemy_hp(state: &CombatState) -> i32 {
         let pid = state.player.creature_uid.unwrap().0;
-        state.creatures.iter().find(|c| c.id != pid).unwrap().current_hp
+        state
+            .creatures
+            .iter()
+            .find(|c| c.id != pid)
+            .unwrap()
+            .current_hp
     }
 
     fn add_power(state: &mut CombatState, kind: PowerKind, amount: i32) {
@@ -1492,28 +1868,71 @@ mod tests {
     fn broker_audit_upgrades_and_keywords() {
         crate::cards::dispatch::ensure_installed();
         // N1 + #9 + N6: upgrade deltas actually apply
-        assert_eq!(card_pod_from_id(CardId::StrikeBroker, true).unwrap().base_damage, 9);
-        assert_eq!(card_pod_from_id(CardId::HiddenLedger, true).unwrap().base_cost(), 0);
-        assert!(card_innate_inst(&card_pod_from_id(CardId::SupplyRoute, true).unwrap()));
-        assert!(card_innate_inst(&card_pod_from_id(CardId::Backyard, true).unwrap()));
-        assert!(card_exhausts_inst(&card_pod_from_id(CardId::StockSort, false).unwrap()));
-        assert!(!card_exhausts_inst(&card_pod_from_id(CardId::StockSort, true).unwrap()));
+        assert_eq!(
+            card_pod_from_id(CardId::StrikeBroker, true)
+                .unwrap()
+                .base_damage,
+            9
+        );
+        assert_eq!(
+            card_pod_from_id(CardId::HiddenLedger, true)
+                .unwrap()
+                .base_cost(),
+            0
+        );
+        assert!(card_innate_inst(
+            &card_pod_from_id(CardId::SupplyRoute, true).unwrap()
+        ));
+        assert!(card_innate_inst(
+            &card_pod_from_id(CardId::Backyard, true).unwrap()
+        ));
+        assert!(card_exhausts_inst(
+            &card_pod_from_id(CardId::StockSort, false).unwrap()
+        ));
+        assert!(!card_exhausts_inst(
+            &card_pod_from_id(CardId::StockSort, true).unwrap()
+        ));
         let ft_u = card_pod_from_id(CardId::ForbiddenTome, true).unwrap();
         assert!(!card_ethereal_inst(&ft_u) && card_exhausts_inst(&ft_u));
         let ex_u = card_pod_from_id(CardId::Extravaganza, true).unwrap();
         assert!(!card_ethereal_inst(&ex_u) && card_exhausts_inst(&ex_u));
 
         // #8 + N12: zero drift between specs.rs and registry
-        for id in [CardId::SilkVeil, CardId::StockSort, CardId::RustyFlurry, CardId::PreOpen] {
-            assert!(card_exhausts_inst(&card_pod_from_id(id, false).unwrap()), "{id:?}");
+        for id in [
+            CardId::SilkVeil,
+            CardId::StockSort,
+            CardId::RustyFlurry,
+            CardId::PreOpen,
+        ] {
+            assert!(
+                card_exhausts_inst(&card_pod_from_id(id, false).unwrap()),
+                "{id:?}"
+            );
         }
-        for id in [CardId::Replica, CardId::PawnRedemption, CardId::CashIn, CardId::LostCrown, CardId::LuckyMallet] {
-            assert!(!card_exhausts_inst(&card_pod_from_id(id, false).unwrap()), "{id:?}");
+        for id in [
+            CardId::Replica,
+            CardId::PawnRedemption,
+            CardId::CashIn,
+            CardId::LostCrown,
+            CardId::LuckyMallet,
+        ] {
+            assert!(
+                !card_exhausts_inst(&card_pod_from_id(id, false).unwrap()),
+                "{id:?}"
+            );
         }
-        assert!(card_retain_inst(&card_pod_from_id(CardId::Futures, false).unwrap()));
-        assert!(!card_retain_inst(&card_pod_from_id(CardId::Safety, false).unwrap()));
-        assert!(card_ethereal_inst(&card_pod_from_id(CardId::ForbiddenTome, false).unwrap()));
-        assert!(card_ethereal_inst(&card_pod_from_id(CardId::Kaleidoscope, false).unwrap()));
+        assert!(card_retain_inst(
+            &card_pod_from_id(CardId::Futures, false).unwrap()
+        ));
+        assert!(!card_retain_inst(
+            &card_pod_from_id(CardId::Safety, false).unwrap()
+        ));
+        assert!(card_ethereal_inst(
+            &card_pod_from_id(CardId::ForbiddenTome, false).unwrap()
+        ));
+        assert!(card_ethereal_inst(
+            &card_pod_from_id(CardId::Kaleidoscope, false).unwrap()
+        ));
     }
 
     #[test]
@@ -1546,7 +1965,8 @@ mod tests {
         add_relic(&mut cs3, RelicKind::PawnTicket);
         add_power(&mut cs3, PowerKind::HiddenLedger, 1);
         for _ in 0..4 {
-            let _ = cs3.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ =
+                cs3.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
         }
         add_debt(&mut cs3, 3);
         let hand_before = cs3.player.hand.len();
@@ -1558,8 +1978,17 @@ mod tests {
         let mut cs4 = make_combat();
         add_power(&mut cs4, PowerKind::DoubleContract, 1);
         cs4.player.energy = 1;
-        let loan_uid = spawn_card_into_hand(&mut cs4, card_pod_from_id(CardId::LoanStrike, false).unwrap());
-        let _ = apply(&mut cs4, Action::PlayCard { hand_index: 0, target: Some(0) });
+        let loan_uid = spawn_card_into_hand(
+            &mut cs4,
+            card_pod_from_id(CardId::LoanStrike, false).unwrap(),
+        );
+        let _ = apply(
+            &mut cs4,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
         assert_eq!(cs4.player.energy, 1);
         assert_eq!(current_debt(&cs4), 2);
         assert!(cs4.player.hand.contains(&loan_uid));
@@ -1572,7 +2001,13 @@ mod tests {
         add_relic(&mut cs, RelicKind::BlackBrazier);
         add_power(&mut cs, PowerKind::VipTreatment, 1);
         let po = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::PreOpen, false).unwrap());
-        let _ = apply(&mut cs, Action::PlayCard { hand_index: 0, target: None });
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
         assert!(cs.player.discard.contains(&po));
         assert!(!cs.player.exhaust.contains(&po));
         assert_eq!(cs.relics[0].counter, 0);
@@ -1580,10 +2015,14 @@ mod tests {
         // N3: BrokerCurse exhaust gives +1E ONLY (no draw)
         let mut cs2 = make_combat();
         for _ in 0..3 {
-            let _ = cs2.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ =
+                cs2.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
         }
         cs2.player.energy = 0;
-        let bc = spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let bc = spawn_card_into_hand(
+            &mut cs2,
+            card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
+        );
         let _ = exhaust_card_uid(&mut cs2, bc);
         assert_eq!(cs2.player.energy, 1);
         assert_eq!(cs2.player.hand.len(), 0);
@@ -1591,8 +2030,17 @@ mod tests {
         // N4: ScatterShot X-cost
         let mut cs3 = make_combat();
         cs3.player.energy = 3;
-        let _ = spawn_card_into_hand(&mut cs3, card_pod_from_id(CardId::ScatterShot, false).unwrap());
-        let _ = apply(&mut cs3, Action::PlayCard { hand_index: 0, target: None });
+        let _ = spawn_card_into_hand(
+            &mut cs3,
+            card_pod_from_id(CardId::ScatterShot, false).unwrap(),
+        );
+        let _ = apply(
+            &mut cs3,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
         assert_eq!(cs3.player.energy, 0);
         assert_eq!(current_debt(&cs3), 5);
         assert_eq!(enemy_hp(&cs3), 68);
@@ -1602,9 +2050,18 @@ mod tests {
         let mut rf = card_pod_from_id(CardId::RustyFlurry, false).unwrap();
         rf.set_combat_var(VarKey::BrokerDurability, 1);
         let rf_uid = spawn_card_into_hand(&mut cs4, rf);
-        let _ = apply(&mut cs4, Action::PlayCard { hand_index: 0, target: Some(0) });
+        let _ = apply(
+            &mut cs4,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
         assert!(cs4.player.hand.contains(&rf_uid));
-        assert_eq!(cs4.cards[rf_uid.0.get() as usize - 1].card_id, CardId::BrokerCurse);
+        assert_eq!(
+            cs4.cards[rf_uid.0.get() as usize - 1].card_id,
+            CardId::BrokerCurse
+        );
 
         // #3: MarginTrading fires on enemy turn end only
         let mut cs5 = make_combat();
@@ -1618,41 +2075,112 @@ mod tests {
 
         // N9 + N13 + N16 + N20 + #6 + N15
         let mut cs6 = make_combat();
-        let c1 = spawn_card_into_hand(&mut cs6, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let c1 = spawn_card_into_hand(
+            &mut cs6,
+            card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
+        );
         let _ = exhaust_card_uid(&mut cs6, c1);
-        let _ = spawn_card_into_hand(&mut cs6, card_pod_from_id(CardId::Patchwork, false).unwrap());
-        let _ = apply(&mut cs6, Action::PlayCard { hand_index: 0, target: Some(0) });
+        let _ = spawn_card_into_hand(
+            &mut cs6,
+            card_pod_from_id(CardId::Patchwork, false).unwrap(),
+        );
+        let _ = apply(
+            &mut cs6,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
         assert_eq!(enemy_hp(&cs6), 89);
 
         let mut cs7 = make_combat();
         add_power(&mut cs7, PowerKind::Strength, 4);
         add_power(&mut cs7, PowerKind::RoughHandling, 50);
-        let _ = spawn_card_into_hand(&mut cs7, card_pod_from_id(CardId::JunkDagger, false).unwrap());
-        let _ = apply(&mut cs7, Action::PlayCard { hand_index: 0, target: Some(0) });
+        let _ = spawn_card_into_hand(
+            &mut cs7,
+            card_pod_from_id(CardId::JunkDagger, false).unwrap(),
+        );
+        let _ = apply(
+            &mut cs7,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
         assert_eq!(enemy_hp(&cs7), 76);
 
         let mut cs8 = make_combat();
-        let d1 = spawn_card_into_hand(&mut cs8, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let d1 = spawn_card_into_hand(
+            &mut cs8,
+            card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+        );
         cs8.player.hand.retain(|u| *u != d1);
         cs8.player.discard.push(d1);
         let _ = spawn_card_into_hand(&mut cs8, card_pod_from_id(CardId::FlipOver, true).unwrap());
-        let _ = apply(&mut cs8, Action::PlayCard { hand_index: 0, target: None });
+        let _ = apply(
+            &mut cs8,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
         assert!(cs8.player.hand.contains(&d1) && cs8.cards[d1.0.get() as usize - 1].upgraded);
 
         let mut cs9 = make_combat();
-        let _ = spawn_card_into_hand(&mut cs9, card_pod_from_id(CardId::LoanStrike, false).unwrap());
-        let _ = spawn_card_into_hand(&mut cs9, card_pod_from_id(CardId::TripleLoan, false).unwrap());
-        let _ = spawn_card_into_hand(&mut cs9, card_pod_from_id(CardId::BulkPurchase, false).unwrap());
-        let _ = apply(&mut cs9, Action::PlayCard { hand_index: 2, target: Some(0) });
-        assert_eq!(cs9.pending_choice.as_ref().map(|p| p.kind), Some(ChoiceKind::UpgradeInHand));
-        let _ = apply(&mut cs9, Action::ResolveChoice { selection: smallvec::smallvec![0] });
+        let _ = spawn_card_into_hand(
+            &mut cs9,
+            card_pod_from_id(CardId::LoanStrike, false).unwrap(),
+        );
+        let _ = spawn_card_into_hand(
+            &mut cs9,
+            card_pod_from_id(CardId::TripleLoan, false).unwrap(),
+        );
+        let _ = spawn_card_into_hand(
+            &mut cs9,
+            card_pod_from_id(CardId::BulkPurchase, false).unwrap(),
+        );
+        let _ = apply(
+            &mut cs9,
+            Action::PlayCard {
+                hand_index: 2,
+                target: Some(0),
+            },
+        );
+        assert_eq!(
+            cs9.pending_choice.as_ref().map(|p| p.kind),
+            Some(ChoiceKind::UpgradeInHand)
+        );
+        let _ = apply(
+            &mut cs9,
+            Action::ResolveChoice {
+                selection: smallvec::smallvec![0],
+            },
+        );
         assert_eq!(cs9.cards[0].local_cost(), 1);
 
         let mut cs10 = make_combat();
-        let _ = spawn_card_into_hand(&mut cs10, card_pod_from_id(CardId::SpecialOrder, true).unwrap());
-        let _ = apply(&mut cs10, Action::PlayCard { hand_index: 0, target: None });
-        let _ = spawn_card_into_hand(&mut cs10, card_pod_from_id(CardId::LuckyMallet, true).unwrap());
-        let _ = apply(&mut cs10, Action::PlayCard { hand_index: 0, target: None });
+        let _ = spawn_card_into_hand(
+            &mut cs10,
+            card_pod_from_id(CardId::SpecialOrder, true).unwrap(),
+        );
+        let _ = apply(
+            &mut cs10,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        let _ = spawn_card_into_hand(
+            &mut cs10,
+            card_pod_from_id(CardId::LuckyMallet, true).unwrap(),
+        );
+        let _ = apply(
+            &mut cs10,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
         cs10.player.hand.clear();
         on_player_turn_start_after_draw(&mut cs10);
         assert_eq!(cs10.player.hand.len(), 2);

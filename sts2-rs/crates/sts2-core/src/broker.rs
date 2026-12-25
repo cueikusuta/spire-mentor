@@ -78,10 +78,7 @@ static SPAWN_SHADY_FN: OnceLock<SpawnShadyFn> = OnceLock::new();
 static SPAWN_BROKER_CARD_FN: OnceLock<SpawnBrokerCardFn> = OnceLock::new();
 
 /// Install `sts2-content` card-generation callbacks (idempotent).
-pub fn register_spawn_callbacks(
-    spawn_shady: SpawnShadyFn,
-    spawn_broker_card: SpawnBrokerCardFn,
-) {
+pub fn register_spawn_callbacks(spawn_shady: SpawnShadyFn, spawn_broker_card: SpawnBrokerCardFn) {
     let _ = SPAWN_SHADY_FN.set(spawn_shady);
     let _ = SPAWN_BROKER_CARD_FN.set(spawn_broker_card);
 }
@@ -164,8 +161,8 @@ pub fn card_has_debt(state: &CombatState, card: &Card) -> bool {
     if is_intrinsic_debt_card(card.card_id) {
         return true;
     }
-    let is_x_cost = card.cost.base() < 0
-        && !matches!(card.card_type, CardType::Curse | CardType::Status);
+    let is_x_cost =
+        card.cost.base() < 0 && !matches!(card.card_type, CardType::Curse | CardType::Status);
     if is_x_cost || crate::card_effects::card_unplayable_inst(card) {
         return false;
     }
@@ -383,12 +380,11 @@ pub fn decrement_player_power(state: &mut CombatState, kind: PowerKind, delta: i
     if delta <= 0 {
         return;
     }
-    let Some(puid) = state.player_power_uids().into_iter().find(|&u| {
-        state
-            .powers
-            .iter()
-            .any(|p| p.id == u.0 && p.kind == kind)
-    }) else {
+    let Some(puid) = state
+        .player_power_uids()
+        .into_iter()
+        .find(|&u| state.powers.iter().any(|p| p.id == u.0 && p.kind == kind))
+    else {
         return;
     };
     let cur = state
@@ -834,11 +830,8 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, is_repla
         if state.player.broker.on_a_roll_ignore_current {
             state.player.broker.on_a_roll_ignore_current = false;
         } else {
-            state.player.broker.on_a_roll_counter = state
-                .player
-                .broker
-                .on_a_roll_counter
-                .saturating_add(1);
+            state.player.broker.on_a_roll_counter =
+                state.player.broker.on_a_roll_counter.saturating_add(1);
             if state.player.broker.on_a_roll_counter >= 5 {
                 state.player.broker.on_a_roll_counter = 0;
                 if let Some(pid) = state.player.creature_uid {
@@ -952,7 +945,10 @@ pub fn card_has_durability(state: &CombatState, card_uid: CardUid) -> bool {
             return false;
         }
     }
-    let Some(card) = state.cards.get((card_uid.0.get() as usize).saturating_sub(1)) else {
+    let Some(card) = state
+        .cards
+        .get((card_uid.0.get() as usize).saturating_sub(1))
+    else {
         return false;
     };
     max_durability(card.card_id) > 0

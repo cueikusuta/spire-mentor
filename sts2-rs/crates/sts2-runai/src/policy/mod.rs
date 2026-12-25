@@ -2219,7 +2219,10 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
             (self.fast_combat_mode, tier),
             (FastCombatMode::OnePly, _)
                 | (FastCombatMode::Hybrid, BudgetTier::Common)
-                | (FastCombatMode::BossMcts, BudgetTier::Common | BudgetTier::Elite)
+                | (
+                    FastCombatMode::BossMcts,
+                    BudgetTier::Common | BudgetTier::Elite
+                )
         );
         if use_0ply {
             if let Some(act) = sts2_mcts::fast_0ply_pick(combat, seed) {
@@ -2234,7 +2237,8 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
             let mut fast_cfg = MctsConfig::default();
             fast_cfg.terminal_eval_mode = self.cached_terminal_mode;
             fast_cfg.loss_gradient = self.loss_gradient;
-            if let Some(act) = sts2_mcts::fast_1ply_pick(combat, &fast_cfg, &self.cached_leaf_eval) {
+            if let Some(act) = sts2_mcts::fast_1ply_pick(combat, &fast_cfg, &self.cached_leaf_eval)
+            {
                 return self.surface_pick(
                     act,
                     Vec::new(),

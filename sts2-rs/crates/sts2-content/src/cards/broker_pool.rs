@@ -1,8 +1,8 @@
 //! Broker Mod card pool glue (117 specs, 80 single-player reward cards).
 
-use sts2_core::cards::CardId;
 use super::broker::specs;
 use super::types::CardSpec;
+use sts2_core::cards::CardId;
 
 pub const BROKER_SPECS: &[fn() -> CardSpec] = &[
     specs::strike_broker,
@@ -209,10 +209,14 @@ pub const BROKER_POOL_IDS: &[CardId] = &[
 ];
 
 #[must_use]
-pub const fn generate_all_cards() -> &'static [CardId] { BROKER_POOL_IDS }
+pub const fn generate_all_cards() -> &'static [CardId] {
+    BROKER_POOL_IDS
+}
 
 #[must_use]
-pub const fn basic_strike_defend() -> Option<[CardId; 2]> { Some([CardId::StrikeBroker, CardId::DefendBroker]) }
+pub const fn basic_strike_defend() -> Option<[CardId; 2]> {
+    Some([CardId::StrikeBroker, CardId::DefendBroker])
+}
 
 #[must_use]
 pub fn starter_deck() -> Vec<CardSpec> {

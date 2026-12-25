@@ -66,8 +66,14 @@ fn test_debt_mechanics() {
 
     assert_eq!(current_debt(&state), 0);
     assert_eq!(available_borrowing_capacity(&state), BASE_DEBT_LIMIT);
-    assert!(!can_pay_card_energy(&state, &strike, 2), "non-Debt card cannot borrow Debt");
-    assert!(can_pay_card_energy(&state, &triple_loan, 3), "IDebtCard can borrow when debt < cap");
+    assert!(
+        !can_pay_card_energy(&state, &strike, 2),
+        "non-Debt card cannot borrow Debt"
+    );
+    assert!(
+        can_pay_card_energy(&state, &triple_loan, 3),
+        "IDebtCard can borrow when debt < cap"
+    );
 
     // Spend 3-cost IDebtCard when only 1E available -> C# spends 0E and adds full 3 Debt
     let borrowed = spend_card_energy_or_borrow(&mut state, &triple_loan, 3);
@@ -86,7 +92,10 @@ fn test_debt_mechanics() {
     // Add 3 Debt to reach cap 5 -> IDebtCard blocked when debt >= cap
     add_debt(&mut state, 3);
     state.player.energy = 1;
-    assert!(!can_pay_card_energy(&state, &triple_loan, 3), "blocked when debt >= cap");
+    assert!(
+        !can_pay_card_energy(&state, &triple_loan, 3),
+        "blocked when debt >= cap"
+    );
     state.player.energy = 3;
     let repaid2 = repay_debt_at_turn_start(&mut state);
     assert_eq!(repaid2, 1);
@@ -110,7 +119,10 @@ fn test_durability_mechanics() {
     assert_eq!(state.cards[0].combat_var(VarKey::BrokerDurability), 2);
     assert!(!consume_durability_on_play(&mut state, uid1));
     assert_eq!(state.cards[0].combat_var(VarKey::BrokerDurability), 1);
-    assert!(consume_durability_on_play(&mut state, uid1), "breaks on 3rd play");
+    assert!(
+        consume_durability_on_play(&mut state, uid1),
+        "breaks on 3rd play"
+    );
     assert_eq!(state.cards[0].combat_var(VarKey::BrokerDurability), -1);
 
     println!("[PASS] durability_decrement_and_break");
@@ -157,7 +169,10 @@ fn test_full_run_smoke() {
             println!("  sample row: {:?}", first);
         }
     }
-    assert_eq!(completed, n as usize, "all smoke runs completed without stall");
+    assert_eq!(
+        completed, n as usize,
+        "all smoke runs completed without stall"
+    );
 }
 
 fn main() {

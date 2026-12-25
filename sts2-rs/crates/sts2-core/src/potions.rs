@@ -294,9 +294,9 @@ impl PotionKind {
             | PotionKind::BottledSong
             | PotionKind::CrystallineEuphoria => Some(CharacterId::Fool),
             // Broker Mod (`BrokerPotions.cs`)
-            PotionKind::JunkPotion
-            | PotionKind::TaintedAsh
-            | PotionKind::BankruptcyBrew => Some(CharacterId::Broker),
+            PotionKind::JunkPotion | PotionKind::TaintedAsh | PotionKind::BankruptcyBrew => {
+                Some(CharacterId::Broker)
+            }
             _ => None,
         }
     }

@@ -3362,7 +3362,11 @@ impl<P: Policy> Mcts<P> {
     /// or every root action is expanded and the visit leader cannot be caught.
     fn should_early_stop(&self, remaining: u32) -> bool {
         let root = self.tree.node(self.tree.root);
-        if root.children.iter().any(|(_, cid)| self.tree.node(*cid).proven_win) {
+        if root
+            .children
+            .iter()
+            .any(|(_, cid)| self.tree.node(*cid).proven_win)
+        {
             return true;
         }
         if !root.untried_actions.is_empty() {
@@ -6696,9 +6700,9 @@ pub fn fast_1ply_pick(
         SmallVec::new();
     let mut best_idx = 0usize;
     let mut best_val = f32::NEG_INFINITY;
-    let has_playable_card = acts.iter().any(|a| {
-        matches!(a, Action::PlayCard { .. } | Action::PlayCardAtAlly { .. })
-    });
+    let has_playable_card = acts
+        .iter()
+        .any(|a| matches!(a, Action::PlayCard { .. } | Action::PlayCardAtAlly { .. }));
     for (idx, act) in acts.iter().enumerate() {
         if let Some((hi, tgt)) = act.card_play() {
             if let Some(card) = combat
@@ -6741,12 +6745,8 @@ pub fn fast_0ply_pick(combat: &CombatState, seed: u64) -> Option<Action> {
         return Some(acts[0].clone());
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
-    let idx = expert::pick_rollout_action_fast(
-        &mut rng,
-        combat,
-        &acts,
-        enemy_eval::IncomingDamage::Base,
-    );
+    let idx =
+        expert::pick_rollout_action_fast(&mut rng, combat, &acts, enemy_eval::IncomingDamage::Base);
     Some(acts[idx].clone())
 }
 
@@ -6808,9 +6808,12 @@ pub fn sample_rollout_leaf_state(
             RolloutPolicyKind::Net => {
                 rollout_net::pick(rng, state, &acts, expert::END_TURN_PRIORITY)
             }
-            RolloutPolicyKind::FastGreedy => {
-                expert::pick_rollout_action_fast(rng, state, &acts, enemy_eval::IncomingDamage::Base)
-            }
+            RolloutPolicyKind::FastGreedy => expert::pick_rollout_action_fast(
+                rng,
+                state,
+                &acts,
+                enemy_eval::IncomingDamage::Base,
+            ),
         };
         let action = acts[idx].clone();
         let _ = core_apply(state, action);

@@ -1607,7 +1607,10 @@ pub fn pick_rollout_action_fast<R: Rng>(
     actions: &[Action],
     incoming: IncomingDamage,
 ) -> usize {
-    assert!(!actions.is_empty(), "pick_rollout_action_fast: empty actions");
+    assert!(
+        !actions.is_empty(),
+        "pick_rollout_action_fast: empty actions"
+    );
     if actions.len() == 1 {
         return 0;
     }

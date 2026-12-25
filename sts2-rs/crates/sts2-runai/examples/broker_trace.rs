@@ -140,7 +140,9 @@ impl RunPolicy for TracingPolicy {
                             let is_legal = actions.iter().any(|a| {
                                 matches!(a, RunAction::PlayCard { hand_idx, .. } if *hand_idx == hi)
                             });
-                            if !is_legal && sts2_core::broker::can_pay_card_energy(cs, c.local_cost()) {
+                            if !is_legal
+                                && sts2_core::broker::can_pay_card_energy(cs, c.local_cost())
+                            {
                                 self.counters.kalei_or_chest_in_hand_unplayable += 1;
                             }
                         }
@@ -164,7 +166,10 @@ impl RunPolicy for TracingPolicy {
                             if cost > cs.player.energy {
                                 self.counters.debt_borrows_observed += 1;
                             }
-                            if self.verbose && self.combats_traced <= 2 && self.trace_lines.len() < 80 {
+                            if self.verbose
+                                && self.combats_traced <= 2
+                                && self.trace_lines.len() < 80
+                            {
                                 let dur = c.combat_var(VarKey::BrokerDurability);
                                 let dur_str = if max_durability(c.card_id) > 0 {
                                     format!(" dur={dur}")
@@ -294,13 +299,34 @@ fn main() {
 
     println!("=== RUNTIME INVARIANT AUDIT (16 seeds: 1001..=1016) ===");
     println!("combats_entered                 = {}", tot.combats_entered);
-    println!("durability_cards_played         = {}", tot.durability_cards_played);
-    println!("shady_goods_played              = {}", tot.shady_goods_played);
-    println!("debt_borrows_observed           = {} (max_debt_seen={})", tot.debt_borrows_observed, tot.max_debt_seen);
-    println!("ANOMALY broker_curse_playable   = {}", tot.broker_curse_playable);
-    println!("ANOMALY broker_curse_played     = {}", tot.broker_curse_played);
-    println!("ANOMALY shady_in_discard        = {} (vs shady_in_exhaust={})", tot.shady_in_discard, tot.shady_in_exhaust);
-    println!("ANOMALY kalei/chest_unplayable  = {}", tot.kalei_or_chest_in_hand_unplayable);
+    println!(
+        "durability_cards_played         = {}",
+        tot.durability_cards_played
+    );
+    println!(
+        "shady_goods_played              = {}",
+        tot.shady_goods_played
+    );
+    println!(
+        "debt_borrows_observed           = {} (max_debt_seen={})",
+        tot.debt_borrows_observed, tot.max_debt_seen
+    );
+    println!(
+        "ANOMALY broker_curse_playable   = {}",
+        tot.broker_curse_playable
+    );
+    println!(
+        "ANOMALY broker_curse_played     = {}",
+        tot.broker_curse_played
+    );
+    println!(
+        "ANOMALY shady_in_discard        = {} (vs shady_in_exhaust={})",
+        tot.shady_in_discard, tot.shady_in_exhaust
+    );
+    println!(
+        "ANOMALY kalei/chest_unplayable  = {}",
+        tot.kalei_or_chest_in_hand_unplayable
+    );
     println!("ANOMALY debt_over_cap           = {}", tot.debt_over_cap);
     println!("ANOMALY negative_energy         = {}", tot.negative_energy);
 

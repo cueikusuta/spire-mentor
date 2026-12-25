@@ -64,10 +64,10 @@ pub mod card_mechanics;
 // Phase 1 (bead sts2-rs-qai): 47 hook signatures + ListenerKind + HookId.
 // Phase 2 dispatcher (bead sts2-rs-73b) wires iter_power_listeners +
 // iter_relic_listeners through the per-hook match table.
-/// v0.113.0 The Fool: arrows, Impaled, Aim latch, melody tracking.
-pub mod fool;
 /// Broker Mod: Debt (ツケ) and Durability (耐久) mechanics.
 pub mod broker;
+/// v0.113.0 The Fool: arrows, Impaled, Aim latch, melody tracking.
+pub mod fool;
 pub mod hooks;
 
 // Phase 0 (bead sts2-rs-ose): parity-trace serialization. Output shape
@@ -17062,7 +17062,8 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     });
     if !unlimited && debt > 0.0 {
         let ratio = (debt / limit).min(1.5);
-        let debt_synergy = crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0
+        let debt_synergy = crate::broker::player_power_amount(state, PowerKind::CompoundInterest)
+            > 0
             || crate::broker::player_power_amount(state, PowerKind::MarginTrading) > 0
             || crate::broker::player_power_amount(state, PowerKind::DoubleContract) > 0;
         let coeff = if debt_synergy {
@@ -17081,7 +17082,9 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
             score -= 0.025 * ratio * combat_remaining;
         }
         // Productive debt fuel under CompoundInterest when safely below debt limit (<=85%)
-        if crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0 && ratio <= 0.85 {
+        if crate::broker::player_power_amount(state, PowerKind::CompoundInterest) > 0
+            && ratio <= 0.85
+        {
             score += 0.015 * ratio * combat_remaining;
         }
     }
@@ -17229,7 +17232,8 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         }
     }
     if shady_in_hand > 0 {
-        let shady_payoff_active = crate::broker::player_power_amount(state, PowerKind::Connoisseur) > 0
+        let shady_payoff_active = crate::broker::player_power_amount(state, PowerKind::Connoisseur)
+            > 0
             || crate::broker::player_power_amount(state, PowerKind::MoneyLaundering) > 0
             || crate::broker::player_power_amount(state, PowerKind::BargainBlitz) > 0;
         let per_shady = if shady_payoff_active { 0.020 } else { 0.012 };
@@ -17269,8 +17273,13 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         } else {
             1.0
         };
-        let full_hand_bonus = if state.player.hand.len() >= 7 { 0.012 } else { 0.0 };
-        score += ((0.0055 * low_blk_boost * low_hp_boost * h * (backyard.min(2) as f32)).min(0.082)
+        let full_hand_bonus = if state.player.hand.len() >= 7 {
+            0.012
+        } else {
+            0.0
+        };
+        score += ((0.0055 * low_blk_boost * low_hp_boost * h * (backyard.min(2) as f32))
+            .min(0.082)
             + full_hand_bonus)
             * combat_remaining;
     }
@@ -17321,10 +17330,9 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
             score += early_setup.min(0.036) * combat_remaining;
         }
     }
-    let burst_engine_online =
-        crate::broker::player_power_amount(state, PowerKind::Connoisseur) > 0
-            || crate::broker::player_power_amount(state, PowerKind::MoneyLaundering) > 0
-            || crate::broker::player_power_amount(state, PowerKind::BargainBlitz) > 0;
+    let burst_engine_online = crate::broker::player_power_amount(state, PowerKind::Connoisseur) > 0
+        || crate::broker::player_power_amount(state, PowerKind::MoneyLaundering) > 0
+        || crate::broker::player_power_amount(state, PowerKind::BargainBlitz) > 0;
     if burst_engine_online && state.player.energy > 0 {
         let low_cost_playable = state
             .player

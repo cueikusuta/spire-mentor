@@ -10356,8 +10356,8 @@ fn play_card_resolved(state: &mut CombatState, hand_index: u8, target: Option<u8
     //   1 initial + 1 OneTwoPunch + 1 EchoForm = 3 hits).
     read_trick_shot_result_arrow(state, card_uid);
     let broker_replays = crate::broker::broker_extra_replays_for_play(state, card_uid) as i32;
-    let extra_plays = generate_extra_play_count(state, card_uid, target_uid)
-        .saturating_add(broker_replays);
+    let extra_plays =
+        generate_extra_play_count(state, card_uid, target_uid).saturating_add(broker_replays);
 
     // Bead `sts2-rs-replay-choice` (subsumed by the unconditional inline-choice
     // resolution below): a card whose `OnPlay` opens a player choice must have
@@ -12367,7 +12367,8 @@ pub fn flush_played_cards_after_choice(state: &mut CombatState) {
             after_result_location(state, uid);
             continue;
         }
-        let flushed_exhausts = if broker_vip_no_exhaust && card.card_type != cards::CardType::Power {
+        let flushed_exhausts = if broker_vip_no_exhaust && card.card_type != cards::CardType::Power
+        {
             false
         } else {
             crate::card_effects::card_exhausts_inst(&card) || corruption_exhausts_skill

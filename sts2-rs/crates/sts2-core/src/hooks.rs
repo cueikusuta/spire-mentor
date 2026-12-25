@@ -14641,17 +14641,26 @@ pub fn dispatch_modify_power_amount_received(state: &CombatState, ctx: &PowerAmo
 dispatch_void_hook!(
     /// Power-side [`HookId::BeforePowerAmountChanged`] dispatcher. Walks
     /// listeners read-only; mutation belongs in the relic-side dispatch.
-    dispatch_before_power_amount_changed, before_power_amount_changed, PowerAmountCtx, [iter_power_listeners]
+    dispatch_before_power_amount_changed,
+    before_power_amount_changed,
+    PowerAmountCtx,
+    [iter_power_listeners]
 );
 
 dispatch_void_hook!(
     /// Power-side [`HookId::AfterModifyingPowerAmountGiven`] dispatcher.
-    dispatch_after_modifying_power_amount_given, after_modifying_power_amount_given, PowerAmountCtx, [iter_power_listeners]
+    dispatch_after_modifying_power_amount_given,
+    after_modifying_power_amount_given,
+    PowerAmountCtx,
+    [iter_power_listeners]
 );
 
 dispatch_void_hook!(
     /// Power-side [`HookId::AfterModifyingPowerAmountReceived`] dispatcher.
-    dispatch_after_modifying_power_amount_received, after_modifying_power_amount_received, PowerAmountCtx, [iter_power_listeners]
+    dispatch_after_modifying_power_amount_received,
+    after_modifying_power_amount_received,
+    PowerAmountCtx,
+    [iter_power_listeners]
 );
 
 /// [`PowerKind`]s with a non-default arm in [`modify_hand_draw`]. When none is
@@ -20707,22 +20716,34 @@ pub fn collect_folded_after_player_turn_start_one(
 
 dispatch_void_hook!(
     /// Fire `before_combat_start` on every listener.
-    dispatch_before_combat_start, before_combat_start, CombatLifecycleCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_before_combat_start,
+    before_combat_start,
+    CombatLifecycleCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 dispatch_void_hook!(
     /// Fire `after_combat_victory` on every listener.
-    dispatch_after_combat_victory, after_combat_victory, CombatLifecycleCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_after_combat_victory,
+    after_combat_victory,
+    CombatLifecycleCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 dispatch_void_hook!(
     /// Fire `after_combat_end` on every listener.
-    dispatch_after_combat_end, after_combat_end, CombatLifecycleCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_after_combat_end,
+    after_combat_end,
+    CombatLifecycleCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 dispatch_void_hook!(
     /// Fire `after_taking_extra_turn` on every listener.
-    dispatch_after_taking_extra_turn, after_taking_extra_turn, CombatLifecycleCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_after_taking_extra_turn,
+    after_taking_extra_turn,
+    CombatLifecycleCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 /// Fire `after_energy_reset` on every listener and apply any deferred
@@ -20901,7 +20922,10 @@ fn after_shuffle_stratagem_post_walk(state: &mut CombatState) {
 
 dispatch_void_hook!(
     /// Fire `after_hand_emptied` on every listener.
-    dispatch_after_hand_emptied, after_hand_emptied, CombatLifecycleCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_after_hand_emptied,
+    after_hand_emptied,
+    CombatLifecycleCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 dispatch_void_hook!(
@@ -20911,7 +20935,10 @@ dispatch_void_hook!(
     /// the channel inert / un-fired). Power-side is observer-only; the
     /// relic-bus mirror in `relic_effects::dispatch_on_orb_channeled`
     /// carries `&mut` for Metronome-style mutating bodies.
-    dispatch_on_orb_channeled, on_orb_channeled, OrbChanneledCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_on_orb_channeled,
+    on_orb_channeled,
+    OrbChanneledCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 /// Fire `AfterOrbEvoked` reactors after a single orb evoke. Mirrors C#
@@ -20989,12 +21016,18 @@ dispatch_void_hook!(
     /// `powers/regent.rs`); the relic-bus mirror in
     /// `relic_effects::dispatch_on_stars_spent` carries `&mut` for
     /// MiniRegent-style mutating bodies (bead `sts2-rs-5ans`).
-    dispatch_on_stars_spent, on_stars_spent, StarsSpentCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_on_stars_spent,
+    on_stars_spent,
+    StarsSpentCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 dispatch_void_hook!(
     /// Fire `after_forge` on every listener.
-    dispatch_after_forge, after_forge, ForgeCtx, [iter_power_listeners, iter_relic_listeners]
+    dispatch_after_forge,
+    after_forge,
+    ForgeCtx,
+    [iter_power_listeners, iter_relic_listeners]
 );
 
 /// Fire `after_power_applied` on every power listener. Walks player-owned
