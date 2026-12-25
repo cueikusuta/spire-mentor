@@ -104,71 +104,65 @@ jobs:
           STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=net,early_stop=0,tree_reuse=0" \
             "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
 
-          echo "=== [2] OPT-1: rollout=heuristic, depth=200, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+          echo "=== [2] FAST-30: rollout=fast, depth=200, sims=30, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
             "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
 
-          echo "=== [3] OPT-2: rollout=heuristic, depth=12, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=12 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+          echo "=== [3] FAST-20: rollout=fast, depth=200, sims=20, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 20 0.00 | tee -a "$LOG"
 
-          echo "=== [4] OPT-3: rollout=heuristic, depth=6, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+          echo "=== [4] FAST-16: rollout=fast, depth=200, sims=16, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 16 0.00 | tee -a "$LOG"
 
-          echo "=== [5] OPT-4: pure leaf eval (depth=0), early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+          echo "=== [5] FAST-12: rollout=fast, depth=200, sims=12, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 12 0.00 | tee -a "$LOG"
 
-          echo "=== [6] OPT-5: pure leaf eval (depth=0), sims=60, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 60 0.00 | tee -a "$LOG"
+          echo "=== [6] FAST-10: rollout=fast, depth=200, sims=10, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 10 0.00 | tee -a "$LOG"
 
-          echo "=== [7] OPT-6: rollout=uniform, depth=8, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=8 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=uniform,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+          echo "=== [7] FAST-8: rollout=fast, depth=200, sims=8, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 8 0.00 | tee -a "$LOG"
 
-          echo "=== [8] OPT-7: depth=0 + clairvoyant (HONEST=0), sims=30, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_HONEST=0 STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+          echo "=== [8] FAST-6: rollout=fast, depth=200, sims=6, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 6 0.00 | tee -a "$LOG"
 
-          echo "=== [9] HIGH-SIMS BASELINE (16 runs, sims=250, depth=200, rollout=net) ===" | tee -a "$LOG"
+          echo "=== [9] FAST-4: rollout=fast, depth=200, sims=4, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 4 0.00 | tee -a "$LOG"
+
+          echo "=== [10] FAST-3: rollout=fast, depth=200, sims=3, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 3 0.00 | tee -a "$LOG"
+
+          echo "=== [11] FAST-2: rollout=fast, depth=200, sims=2, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 2 0.00 | tee -a "$LOG"
+
+          echo "=== [12] FAST-6-HONEST0: rollout=fast, depth=200, sims=6, HONEST=0, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_HONEST=0 STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 6 0.00 | tee -a "$LOG"
+
+          echo "=== [13] FAST-4-HONEST0: rollout=fast, depth=200, sims=4, HONEST=0, es=1, tr=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_HONEST=0 STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 4 0.00 | tee -a "$LOG"
+
+          echo "=== [14] HIGH-BASE (16 runs, sims=250, depth=200, rollout=net) ===" | tee -a "$LOG"
           STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=net,early_stop=0,tree_reuse=0" \
             "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
 
-          echo "=== [10] HIGH-SIMS OPT (16 runs, sims=250, depth=0, early_stop=1, tree_reuse=1) ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
+          echo "=== [15] HIGH-FAST-50 (16 runs, sims=50, depth=200, rollout=fast, es=1, tr=1) ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench 16 50 0.00 | tee -a "$LOG"
 
-          echo "=== [11] HIGH-SIMS OPT (16 runs, sims=250, depth=6, rollout=heuristic, early_stop=1, tree_reuse=1) ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
-
-          echo "=== [12] WAVE2-4: rollout=fast, depth=6, sims=30, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
-
-          echo "=== [13] WAVE2-4: rollout=fast, depth=12, sims=30, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=12 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
-
-          echo "=== [14] WAVE2-4 HIGH-SIMS: rollout=fast, depth=6, sims=250, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
-
-          echo "=== [15] WAVE-5 (100x target): COMBAT_MODE=1ply (64 runs) ===" | tee -a "$LOG"
-          STS2_RUNAI_COMBAT_MODE=1ply "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
-
-          echo "=== [16] WAVE-6 (hybrid): COMBAT_MODE=hybrid + depth=0, sims=16, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_COMBAT_MODE=hybrid STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 16 0.00 | tee -a "$LOG"
-
-          echo "=== [17] WAVE-6B (boss_mcts): COMBAT_MODE=boss_mcts + depth=0, sims=30, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
-          STS2_RUNAI_COMBAT_MODE=boss_mcts STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
-
-          echo "=== [18] WAVE-7 (0ply engine ceiling): COMBAT_MODE=0ply (256 runs) ===" | tee -a "$LOG"
-          STS2_RUNAI_COMBAT_MODE=0ply "$BIN" speedbench 256 30 0.00 | tee -a "$LOG"
+          echo "=== [16] HIGH-FAST-30 (16 runs, sims=30, depth=200, rollout=fast, es=1, tr=1) ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench 16 30 0.00 | tee -a "$LOG"
 
       - name: Train ML weights & run Post-ML benchmark
         if: inputs.preset != 'speedbench'

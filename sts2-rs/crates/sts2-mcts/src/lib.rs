@@ -3365,8 +3365,11 @@ impl<P: Policy> Mcts<P> {
         if root.children.iter().any(|(_, cid)| self.tree.node(*cid).proven_win) {
             return true;
         }
-        if !root.untried_actions.is_empty() || root.children.len() < 2 {
+        if !root.untried_actions.is_empty() {
             return false;
+        }
+        if root.children.len() <= 1 {
+            return true;
         }
         let mut best_v = 0u32;
         let mut second_v = 0u32;

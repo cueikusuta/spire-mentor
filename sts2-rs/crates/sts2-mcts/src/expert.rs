@@ -1629,24 +1629,24 @@ pub fn pick_rollout_action_fast<R: Rng>(
                 if let Some(c) = card {
                     let mut s: i32 = 100;
                     if c.local_cost() <= 0 {
-                        s += 35;
+                        s += 45;
                     }
                     match c.card_type {
                         CardType::Power => {
-                            s += if early_turn { 45 } else { 15 };
+                            s += if early_turn { 55 } else { 15 };
                         }
                         CardType::Skill => {
                             if c.base_block > 0 && need_block {
-                                s += 30 + i32::from(ctx.defend_threat_bonus).min(40);
+                                s += 45 + i32::from(ctx.defend_threat_bonus).min(60);
                             } else {
-                                s += 15;
+                                s += 18;
                             }
                         }
                         CardType::Attack => {
-                            s += 25 + c.base_damage.min(30);
+                            s += 30 + c.base_damage.min(40);
                             if let (Some(t), Some(focus)) = (tgt, ctx.lowest_hp_enemy_target) {
                                 if t == focus {
-                                    s += 18;
+                                    s += 25;
                                 }
                             }
                         }
