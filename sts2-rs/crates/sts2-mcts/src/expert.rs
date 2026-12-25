@@ -1755,7 +1755,7 @@ fn fast_action_priority(state: &CombatState, action: &Action, ctx: &HpAwareCtx) 
             if c.card_type == CardType::Status && base >= 65 {
                 return FAST_STATUS_PRIORITY;
             }
-            if ctx.is_lethal_turn || ctx.is_sustained_pressure {
+            if ctx.is_lethal_turn {
                 if c.card_id == CardId::DefendBroker {
                     return LETHAL_DEFEND_PRIORITY;
                 }
