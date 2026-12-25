@@ -14,6 +14,10 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Instant;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use rayon::prelude::*;
 use sts2_content::cards::broker_pool::BROKER_POOL_IDS;
 use sts2_core::broker::current_debt;
@@ -2736,6 +2740,33 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
     println!("\nSaved CSV reports to {}", out_dir.display());
 }
 
+fn mode_speedbench(n_runs: i32, sims: u32, eval_eps: f64) {
+    let weights_path =
+        env::var("BROKER_WEIGHTS_PATH").unwrap_or_else(|_| "broker_weights.tsv".to_string());
+    let weights = BrokerWeights::load_from_file(Path::new(&weights_path)).unwrap_or_default();
+    let boss_sims = sims.saturating_mul(2);
+    let t0 = Instant::now();
+    let runs: Vec<RunTelemetry> = (1..=n_runs)
+        .into_par_iter()
+        .map(|s| run_single_broker(1000 + s, &weights, eval_eps, sims, boss_sims, false).0)
+        .collect();
+    let wall_s = t0.elapsed().as_secs_f64();
+    let n = runs.len().max(1) as f64;
+    let a1 = runs.iter().filter(|r| r.act_index >= 2 || r.won).count() as f64 * 100.0 / n;
+    let a2 = runs.iter().filter(|r| r.act_index >= 3 || r.won).count() as f64 * 100.0 / n;
+    let wn = runs.iter().filter(|r| r.won).count() as f64 * 100.0 / n;
+    let avg_sc = runs
+        .iter()
+        .map(|r| progress_score(r.won, r.act_index, r.floor))
+        .sum::<f64>()
+        / n;
+    let rps = n / wall_s.max(1e-6);
+    println!(
+        "SPEEDBENCH runs={n_runs} sims={sims}/{boss_sims} eps={eval_eps:.2} wall_s={wall_s:.2} runs_per_s={rps:.2} ms_per_run={:.1} | Act1={a1:.1}% Act2={a2:.1}% Win={wn:.1}% score={avg_sc:.2}",
+        (wall_s * 1000.0) / n
+    );
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let mode = args.get(1).map(|s| s.as_str()).unwrap_or("diag");
@@ -2746,6 +2777,12 @@ fn main() {
             let sims: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100);
             mode_bench(n, sims);
         }
+        "speedbench" => {
+            let n: i32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(64);
+            let sims: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(30);
+            let eps: f64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+            mode_speedbench(n, sims, eps);
+        }
         "ml" => {
             let n_train: i32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(128);
             let n_eval: i32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(384);
@@ -2754,6 +2791,6 @@ fn main() {
             let skip_vanilla = args.get(6).is_some_and(|s| s == "skip_vanilla");
             mode_ml(n_train, n_eval, sims, eval_eps, skip_vanilla);
         }
-        other => eprintln!("unknown mode '{other}' (expected diag | bench | ml)"),
+        other => eprintln!("unknown mode '{other}' (expected diag | bench | speedbench | ml)"),
     }
 }

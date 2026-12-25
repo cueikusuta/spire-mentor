@@ -814,6 +814,10 @@ pub struct MctsConfig {
     /// ([`dominance::salt`]) its `search_hash` does, so the pruning stays
     /// path-conditional under either key.
     pub tt_hash_v2: bool,
+    /// Stop root search early once a root child is proven won or mathematically
+    /// unbeatable in visit count (`best_visits > second_best_visits + remaining`).
+    /// Default `false` so existing deterministic search tests are unchanged.
+    pub early_stop: bool,
 }
 
 /// How simulation returns combine on the way back up the tree
@@ -1289,6 +1293,7 @@ impl Default for MctsConfig {
             backup_power_shift: MAX_LEAF_VALUE_ABS,
             leaf_playouts: 1,
             tt_hash_v2: false,
+            early_stop: false,
         }
     }
 }
@@ -3330,12 +3335,44 @@ impl<P: Policy> Mcts<P> {
         if self.config.root_sequential_halving {
             self.run_sequential_halving(n);
         } else {
-            for _ in 0..n {
+            let early_stop = self.config.early_stop;
+            for i in 0..n {
                 self.one_simulation();
                 self.sim_index = self.sim_index.wrapping_add(1);
+                if early_stop {
+                    let remaining = n - 1 - i;
+                    if remaining > 0 && self.should_early_stop(remaining) {
+                        break;
+                    }
+                }
             }
         }
         self.pick_root_action()
+    }
+
+    /// True when the remaining root simulations cannot change the picked root action:
+    /// either a root child is already proven won (rule 2 in `explain_root_pick`),
+    /// or every root action is expanded and the visit leader cannot be caught.
+    fn should_early_stop(&self, remaining: u32) -> bool {
+        let root = self.tree.node(self.tree.root);
+        if root.children.iter().any(|(_, cid)| self.tree.node(*cid).proven_win) {
+            return true;
+        }
+        if !root.untried_actions.is_empty() || root.children.len() < 2 {
+            return false;
+        }
+        let mut best_v = 0u32;
+        let mut second_v = 0u32;
+        for (_, cid) in &root.children {
+            let v = self.tree.node(*cid).visits;
+            if v >= best_v {
+                second_v = best_v;
+                best_v = v;
+            } else if v > second_v {
+                second_v = v;
+            }
+        }
+        best_v > second_v.saturating_add(remaining)
     }
 
     /// Run one simulation with the root edge pinned to `child`.
@@ -5201,6 +5238,17 @@ impl<P: Policy> Mcts<P> {
                 Some(hp),
                 None,
             )
+        } else if self.config.max_rollout_depth == 0 && !self.config.use_quiescence {
+            // Fast path: pure leaf evaluation without cloning `CombatState` or running rollout loop.
+            let v = rollout_end_value(&realized, &self.leaf_eval, &self.config);
+            let hit_terminal = is_terminal(&realized);
+            self.rollouts_total += 1;
+            self.rollout_leaves += 1;
+            if !hit_terminal {
+                self.depth_cap_hits += 1;
+            }
+            let hp = hit_terminal.then(|| final_hp_of(&realized));
+            (v, hit_terminal, hp, None)
         } else {
             let mut state = (*realized).clone();
             let v = rollout(
@@ -6688,6 +6736,9 @@ pub fn sample_rollout_leaf_state(
 /// applies it to the state it scores, so both run the same playout.
 #[must_use]
 pub fn effective_rollout_depth(root: &CombatState, cfg: &MctsConfig) -> u32 {
+    if cfg.max_rollout_depth == 0 {
+        return 0;
+    }
     let recommended = root
         .enemy_uids
         .iter()

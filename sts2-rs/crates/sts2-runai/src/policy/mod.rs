@@ -1187,6 +1187,7 @@ struct MctsKnobOverrides {
     removed_counts_forms: Option<bool>,
     win_hp_carry: Option<f32>,
     win_potion_carry: Option<f32>,
+    early_stop: Option<bool>,
 }
 
 /// The full set of knob names [`parse_mcts_overrides`] accepts, kept as
@@ -1211,7 +1212,8 @@ const MCTS_OVERRIDE_KNOB_NAMES: &str = "chance_widening_c, chance_widening_alpha
     attacks at their displayed number, GH #830), removed_counts_forms (true: the loss band's \
     enemy-HP-removed term counts multi-form / reviving enemies' remaining forms, GH #830), \
     win_hp_carry / win_potion_carry (f32 in [0, 1]: how much of a won fight's end HP / held \
-    potions the win value counts; 0 = win probability alone, GH #771) \
+    potions the win value counts; 0 = win probability alone, GH #771), early_stop (bool: stop \
+    root search early on proven win or mathematically unbeatable visit leader) \
     (sims and depth are NOT \
     included here — combat budget is owned by CombatBudget / STS2_RUNAI_ROLLOUT_DEPTH)";
 
@@ -1316,6 +1318,9 @@ impl MctsKnobOverrides {
         if let Some(v) = self.win_potion_carry {
             config.win_potion_carry = Some(v);
         }
+        if let Some(v) = self.early_stop {
+            config.early_stop = v;
+        }
     }
 
     /// Each slot of `self`, or `fallback`'s where `self` leaves it unset:
@@ -1355,6 +1360,7 @@ impl MctsKnobOverrides {
             removed_counts_forms,
             win_hp_carry,
             win_potion_carry,
+            early_stop,
         } = self;
         Self {
             chance_widening_c: chance_widening_c.or(fallback.chance_widening_c),
@@ -1389,6 +1395,7 @@ impl MctsKnobOverrides {
             removed_counts_forms: removed_counts_forms.or(fallback.removed_counts_forms),
             win_hp_carry: win_hp_carry.or(fallback.win_hp_carry),
             win_potion_carry: win_potion_carry.or(fallback.win_potion_carry),
+            early_stop: early_stop.or(fallback.early_stop),
         }
     }
 }
@@ -1545,6 +1552,7 @@ fn parse_mcts_overrides(env_value: Option<&str>) -> MctsKnobOverrides {
             "belief_dialect" => out.belief_dialect = Some(bool_of(key, val)),
             "leaf_playouts" => out.leaf_playouts = Some(playouts_of(key, val)),
             "tree_reuse" => out.tree_reuse = Some(bool_of(key, val)),
+            "early_stop" => out.early_stop = Some(bool_of(key, val)),
             "tt_hash_v2" => out.tt_hash_v2 = Some(bool_of(key, val)),
             "net_expand_order" => out.net_expand_order = Some(bool_of(key, val)),
             "fpu_reduction" => out.fpu_reduction = Some(f32_of(key, val)),
