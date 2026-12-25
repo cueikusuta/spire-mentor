@@ -1,4 +1,4 @@
-﻿import re
+import re
 import sys
 from pathlib import Path
 
@@ -70,7 +70,7 @@ def patch_master_repair_upg(text: str) -> str:
 
 
 def apply_preset(preset: str) -> None:
-    if preset == "baseline":
+    if preset in ("baseline", "v2_baseline"):
         print("Preset 'baseline': no changes applied.")
         return
 
@@ -217,7 +217,79 @@ def apply_preset(preset: str) -> None:
             "CardId::BulkPurchase => Some(CardUpgradeDelta { cost: None, base_damage: Some(9), base_block: None, keywords: None }),",
         )
 
-    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2", "user_v3"):
+
+    if preset in ("v2_mild", "v2_firm"):
+        # Nerf 1: Extravaganza (大盤振る舞い) cost 1(0) -> 2(1)
+        specs = replace_spec_field(specs, "Extravaganza", "cost", "2")
+        specs = replace_upgrade_delta(
+            specs, "Extravaganza",
+            "CardId::Extravaganza => Some(CardUpgradeDelta { cost: Some(1), base_damage: None, base_block: None, keywords: None }),",
+        )
+        # Nerf 2: SpecialOrder (特注便) cost 2(2) -> 3(2)
+        specs = replace_spec_field(specs, "SpecialOrder", "cost", "3")
+        specs = replace_upgrade_delta(
+            specs, "SpecialOrder",
+            "CardId::SpecialOrder => Some(CardUpgradeDelta { cost: Some(2), base_damage: None, base_block: None, keywords: None }),",
+        )
+        # Nerf 3: JunkStorm (ガラクタ嵐) base_damage 11 -> 8
+        specs = replace_spec_field(specs, "JunkStorm", "base_damage", "8")
+
+    if preset == "v2_mild":
+        # NightFlight (夜逃げ) cost 0 -> 1(0)
+        specs = replace_spec_field(specs, "NightFlight", "cost", "1")
+        specs = replace_upgrade_delta(
+            specs, "NightFlight",
+            "CardId::NightFlight => Some(CardUpgradeDelta { cost: Some(0), base_damage: None, base_block: None, keywords: None }),",
+        )
+
+    if preset == "v2_firm":
+        # NightFlight (夜逃げ) add Exhaust (0 cost once per combat)
+        specs = replace_spec_field(specs, "NightFlight", "keywords", "CardKeywords::EXHAUST")
+        # JunkStorm (ガラクタ嵐) extra 4(6) -> 3(4)
+        params = replace_param_field(params, "JunkStorm", "extra", "3")
+        params = replace_param_field(params, "JunkStorm", "upg_extra", "1")
+        # MassCollection (ツケのツケ) base_damage 10 -> 8
+        specs = replace_spec_field(specs, "MassCollection", "base_damage", "8")
+
+    if preset in ("v2_mild", "v2_firm", "v2_buff_only"):
+        # Buff 1: DoubleDown (ダブルアップ) cost 1 -> 0 + Retain
+        specs = replace_spec_field(specs, "DoubleDown", "cost", "0")
+        specs = replace_spec_field(specs, "DoubleDown", "keywords", "CardKeywords::RETAIN")
+        # Buff 2: ExtraTab (皮算用) draw 1(1) -> 2(3)
+        params = replace_param_field(params, "ExtraTab", "draw", "2")
+        params = replace_param_field(params, "ExtraTab", "upg_draw", "1")
+        # Buff 3: Replica (レプリカ) add Retain
+        specs = replace_spec_field(specs, "Replica", "keywords", "CardKeywords::RETAIN")
+        # Buff 4: ScatterShot (ばら撒き) base_damage 4(6) -> 5(7)
+        specs = replace_spec_field(specs, "ScatterShot", "base_damage", "5")
+        specs = replace_upgrade_delta(
+            specs, "ScatterShot",
+            "CardId::ScatterShot => Some(CardUpgradeDelta { cost: None, base_damage: Some(7), base_block: None, keywords: None }),",
+        )
+        # Buff 5: KeepStrike (キープストライク) base_damage 9(12) -> 11(14)
+        specs = replace_spec_field(specs, "KeepStrike", "base_damage", "11")
+        specs = replace_upgrade_delta(
+            specs, "KeepStrike",
+            "CardId::KeepStrike => Some(CardUpgradeDelta { cost: None, base_damage: Some(14), base_block: None, keywords: None }),",
+        )
+        # Buff 6: Restock (リストック)
+        if preset == "v2_firm":
+            specs = replace_spec_field(specs, "Restock", "cost", "1")
+            specs = replace_spec_field(specs, "Restock", "base_block", "8")
+            specs = replace_upgrade_delta(
+                specs, "Restock",
+                "CardId::Restock => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(12), keywords: None }),",
+            )
+            # ExtraTab remove Exhaust in v2_firm
+            specs = replace_spec_field(specs, "ExtraTab", "keywords", "CardKeywords::NONE")
+        else:
+            specs = replace_spec_field(specs, "Restock", "base_block", "14")
+            specs = replace_upgrade_delta(
+                specs, "Restock",
+                "CardId::Restock => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(18), keywords: None }),",
+            )
+
+    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2", "user_v3", "v2_baseline", "v2_mild", "v2_firm", "v2_buff_only"):
         raise ValueError(f"Unknown preset: {preset}")
 
     SPECS.write_text(specs, encoding="utf-8")

@@ -1,17 +1,27 @@
-﻿name: Broker Balance A/B Comparison
+name: Broker Balance A/B Comparison
 
 on:
   workflow_dispatch:
     inputs:
       eval_runs:
-        description: "Evaluation runs per preset (eps=0.20, sims=30)"
+        description: "Paired evaluation runs per preset (same seeds 0..N-1)"
         required: true
-        default: "2048"
+        default: "4096"
         type: string
-      bench_runs:
-        description: "Pure AI benchmark runs per preset (eps=0.0, sims=100)"
+      sims:
+        description: "MCTS sims (fast rollout, depth=200; 24 = deep enough for depth-sensitive cards)"
         required: true
-        default: "64"
+        default: "24"
+        type: string
+      eval_eps:
+        description: "Evaluation epsilon"
+        required: true
+        default: "0.10"
+        type: string
+      valuenet_run_id:
+        description: "Workflow run ID with broker-alphazero-model artifact"
+        required: false
+        default: "51692284503"
         type: string
 
 jobs:
@@ -23,12 +33,10 @@ jobs:
       fail-fast: false
       matrix:
         preset:
-          - baseline
-          - nerf_top
-          - nerf_top_mild
-          - buff_bottom
-          - combined
-          - bulk_upg_fix
+          - v2_baseline
+          - v2_mild
+          - v2_firm
+          - v2_buff_only
     defaults:
       run:
         working-directory: sts2-rs
@@ -40,7 +48,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: sts2-rs
-          shared-key: "broker-ab-v1"
+          shared-key: "broker-ab-v2"
 
       - name: Apply balance preset
         run: python3 scripts/apply_balance_preset.py "${{ matrix.preset }}"
@@ -48,18 +56,24 @@ jobs:
       - name: Build broker_balance (release)
         run: cargo build --release -p sts2-runai --example broker_balance
 
-      - name: Run evaluation (n_train=0, reuse broker_weights.tsv)
+      - name: Run paired evaluation (FAST-24 + ValueNet + same seeds 0..N-1)
         env:
+          GH_TOKEN: ${{ github.token }}
+          VALUENET_RUN_ID: ${{ inputs.valuenet_run_id }}
           BROKER_WEIGHTS_PATH: ${{ github.workspace }}/sts2-rs/broker_weights.tsv
           BROKER_OUT_DIR: ${{ github.workspace }}/sts2-rs/ab_out
           BROKER_SEED_OFFSET: "0"
+          STS2_RUNAI_ROLLOUT_DEPTH: "200"
+          STS2_RUNAI_MCTS_OVERRIDES: "rollout_policy=fast,early_stop=1,tree_reuse=1"
         run: |
           mkdir -p "$BROKER_OUT_DIR"
-          ./target/release/examples/broker_balance ml 0 "${{ inputs.eval_runs }}" 30 0.20 skip_vanilla | tee "$BROKER_OUT_DIR/eval.log"
-
-      - name: Run pure AI benchmark
-        run: |
-          ./target/release/examples/broker_balance bench "${{ inputs.bench_runs }}" 100 | tee ab_out/bench.log
+          if [ -n "$VALUENET_RUN_ID" ]; then
+            gh run download "$VALUENET_RUN_ID" --name broker-alphazero-model --dir "$BROKER_OUT_DIR" || true
+          fi
+          if [ -f "$BROKER_OUT_DIR/broker_valuenet.txt" ]; then
+            export BROKER_VALUENET_PATH="$BROKER_OUT_DIR/broker_valuenet.txt"
+          fi
+          ./target/release/examples/broker_balance ml 0 "${{ inputs.eval_runs }}" "${{ inputs.sims }}" "${{ inputs.eval_eps }}" skip_vanilla | tee "$BROKER_OUT_DIR/eval.log"
 
       - name: Upload preset results
         uses: actions/upload-artifact@v4
@@ -71,7 +85,7 @@ jobs:
           retention-days: 30
 
   summarize:
-    name: Summarize A/B Results
+    name: Summarize Paired A/B Results
     needs: ab-matrix
     runs-on: ubuntu-latest
     steps:
@@ -83,7 +97,7 @@ jobs:
           pattern: broker-ab-*
           path: all_ab
 
-      - name: Generate comparison summary
+      - name: Generate paired comparison summary
         run: |
           python3 sts2-rs/scripts/summarize_ab_results.py all_ab ab_summary | tee -a "$GITHUB_STEP_SUMMARY"
 

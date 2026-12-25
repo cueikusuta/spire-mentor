@@ -2646,6 +2646,19 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         let _ = writeln!(f, "n,ok,act1,act2,wins,score_sum,deck_sum,relic_sum");
         let _ = writeln!(f, "{n},{ok},{act1},{act2},{wins},{score_sum:.4},{deck_sum},{relic_sum}");
     }
+    if let Ok(mut f) = fs::File::create(out_dir.join("per_run.csv")) {
+        let _ = writeln!(f, "seed,ok,act1,act2,won,score");
+        let mut by_seed: Vec<&RunTelemetry> = eval_runs.iter().collect();
+        by_seed.sort_by_key(|r| r.seed);
+        for r in by_seed {
+            let ok = u8::from(r.outcome_ok);
+            let a1 = u8::from(r.won || r.act_index >= 2);
+            let a2 = u8::from(r.won || r.act_index >= 3);
+            let w = u8::from(r.won);
+            let sc = progress_score(r.won, r.act_index, r.floor);
+            let _ = writeln!(f, "{},{ok},{a1},{a2},{w},{sc:.4}", r.seed);
+        }
+    }
     if let Ok(mut f) = fs::File::create(out_dir.join("archetype_summary.csv")) {
         let mut arch_acc: HashMap<&str, (usize, usize, usize, usize, f64)> = HashMap::new();
         let mut bump = |k: &'static str, r: &RunTelemetry| {
