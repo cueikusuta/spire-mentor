@@ -1597,10 +1597,138 @@ pub fn pick_rollout_action_with<R: Rng>(
 /// the `incoming` way ([`crate::MctsConfig::effective_incoming`]): it moves
 /// the HP-aware arms (lethal turn, sustained pressure, the graded Defend
 /// bonus). At [`IncomingDamage::Base`] it is [`pick_rollout_action_with`].
-/// Zero-allocation O(N) integer-only greedy rollout picker designed for custom
-/// characters (such as Broker) not covered by the STS1 `play_ordering` table.
-/// Avoids `SmallVec`, `exp()` softmax, and neural-net forward passes, and never
-/// randomly picks `EndTurn` while playable cards remain.
+/// Fast integer quality estimate for a [`sts2_core::ChoiceOption`] used by
+/// [`pick_rollout_action_fast`] when resolving [`Action::ResolveChoice`].
+/// Higher means a stronger card worth keeping/buffing/cloning/adding; lower
+/// means junk (curses, statuses, basic Strikes/Defends) worth exhausting or
+/// discarding. Zero-allocation, O(1).
+#[inline]
+fn fast_choice_option_quality(state: &CombatState, opt: &sts2_core::ChoiceOption) -> (i32, i32) {
+    let card_opt = opt
+        .card_uid
+        .and_then(|uid| state.cards.get((uid.0.get() as usize).wrapping_sub(1)));
+    let cost = card_opt.map_or(1, |c| c.local_cost().max(0));
+    let card_type = card_opt.map(|c| c.card_type);
+    if opt.card_id == CardId::BrokerCurse || matches!(card_type, Some(CardType::Curse)) {
+        return (-100, cost);
+    }
+    if matches!(card_type, Some(CardType::Status)) {
+        return (-80, cost);
+    }
+    if is_strike_basic(opt.card_id)
+        || is_defend_class(opt.card_id)
+        || matches!(opt.card_id, CardId::StrikeBroker | CardId::DefendBroker)
+    {
+        return (if opt.upgraded { -25 } else { -40 }, cost);
+    }
+    let ord = i32::from(play_ordering_in(
+        opt.card_id,
+        state.player.character,
+        state.game_version,
+    ));
+    let qual = if ord >= 65 {
+        -75
+    } else {
+        (60 - ord) + if opt.upgraded { 8 } else { 0 }
+    };
+    (qual, cost)
+}
+
+/// Zero-allocation O(k) score for [`Action::ResolveChoice`] inside
+/// [`pick_rollout_action_fast`].
+#[inline]
+fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
+    use sts2_core::cards::{PileKind, VarKey};
+    use sts2_core::{ChoiceKind, PostChoiceEffect};
+
+    let Some(pc) = state.pending_choice.as_ref() else {
+        return 10;
+    };
+    let is_removal = matches!(
+        pc.kind,
+        ChoiceKind::ExhaustFromHand
+            | ChoiceKind::DiscardFromHand
+            | ChoiceKind::DiscardFromHandAndDraw
+            | ChoiceKind::TransformInHandToMinionStrike
+            | ChoiceKind::TransformInHandToMinionSacrifice
+            | ChoiceKind::MonsterCurseSelect
+    );
+    if selection.is_empty() {
+        return if is_removal { 15 } else { -20 };
+    }
+
+    let mut total: i32 = 0;
+    let mut count: i32 = 0;
+    for &idx in selection {
+        let Some(opt) = pc.options.get(idx as usize) else {
+            continue;
+        };
+        let (qual, cost) = fast_choice_option_quality(state, opt);
+        let item_score = match pc.post_effect {
+            Some(PostChoiceEffect::BrokerCashInEnergy) => {
+                // CashIn exhausts the chosen card and gains energy equal to its cost:
+                // prefer exhausting higher-cost, lower-value cards.
+                cost.min(4) * 24 - qual / 2
+            }
+            Some(PostChoiceEffect::BrokerBulkPurchaseDiscount) => {
+                // Reduce chosen hand card's cost by 1 for rest of combat: value high-cost strong cards.
+                qual + cost.min(4) * 22
+            }
+            Some(PostChoiceEffect::BrokerRepairCard(_)) => {
+                // Repair durability on a strong card (prioritize imminent-break low-durability cards).
+                let low_dur_bonus = opt
+                    .card_uid
+                    .and_then(|uid| state.cards.get((uid.0.get() as usize).wrapping_sub(1)))
+                    .map_or(0, |c| {
+                        let d = c.combat_var(VarKey::BrokerDurability);
+                        if d > 0 {
+                            (6 - d.min(6)) * 12
+                        } else {
+                            0
+                        }
+                    });
+                qual + low_dur_bonus
+            }
+            _ => match pc.kind {
+                ChoiceKind::ExhaustFromHand
+                | ChoiceKind::DiscardFromHand
+                | ChoiceKind::DiscardFromHandAndDraw
+                | ChoiceKind::TransformInHandToMinionStrike
+                | ChoiceKind::TransformInHandToMinionSacrifice
+                | ChoiceKind::MonsterCurseSelect => -qual,
+                ChoiceKind::PutBack => {
+                    if opt.source_pile == Some(PileKind::Discard) {
+                        qual
+                    } else {
+                        -qual
+                    }
+                }
+                ChoiceKind::UpgradeInHand => {
+                    if opt.upgraded {
+                        -120
+                    } else {
+                        qual
+                    }
+                }
+                ChoiceKind::MakeFreeInHand => qual + cost.min(4) * 20,
+                _ => qual,
+            },
+        };
+        total += item_score;
+        count += 1;
+    }
+    if count > 0 {
+        total / count
+    } else {
+        10
+    }
+}
+
+/// Zero-allocation O(N) integer-only greedy rollout picker using the
+/// [`play_ordering_in`] priority table (including the 117-card Broker table),
+/// HP-aware defense/focus-fire context, curse play avoidance, and choice
+/// resolution scoring. Avoids `SmallVec`, `exp()` softmax, and neural-net
+/// forward passes while keeping strong tactical play order.
 pub fn pick_rollout_action_fast<R: Rng>(
     rng: &mut R,
     state: &CombatState,
@@ -1615,8 +1743,8 @@ pub fn pick_rollout_action_fast<R: Rng>(
         return 0;
     }
     let ctx = HpAwareCtx::compute(state, incoming);
-    let need_block = ctx.defend_threat_bonus > 0;
     let early_turn = state.round <= 2;
+    let late_turn = state.round >= 6;
     let mut best_idx = 0usize;
     let mut best_score = i32::MIN;
     for (idx, a) in actions.iter().enumerate() {
@@ -1630,35 +1758,67 @@ pub fn pick_rollout_action_fast<R: Rng>(
                     .get(hi as usize)
                     .and_then(|uid| state.cards.get(uid.0.get() as usize - 1));
                 if let Some(c) = card {
-                    let mut s: i32 = 100;
-                    if c.local_cost() <= 0 {
-                        s += 45;
-                    }
-                    match c.card_type {
-                        CardType::Power => {
-                            s += if early_turn { 55 } else { 15 };
+                    let ord = i32::from(play_ordering_in(
+                        c.card_id,
+                        state.player.character,
+                        state.game_version,
+                    ));
+                    if c.card_type == CardType::Curse || c.card_id == CardId::BrokerCurse {
+                        // Never play curses pointlessly ahead of EndTurn (-100).
+                        -150 + jitter
+                    } else if c.card_type == CardType::Status && ord >= 65 {
+                        -130 + jitter
+                    } else {
+                        // Map play_ordering [-20..70] (lower = earlier) -> [240..60] (higher = earlier).
+                        let mut s: i32 = 200 - ord * 2;
+                        if c.local_cost() == 0 && ord < 45 {
+                            s += 12;
                         }
-                        CardType::Skill => {
-                            if c.base_block > 0 && need_block {
-                                s += 45 + i32::from(ctx.defend_threat_bonus).min(60);
-                            } else {
-                                s += 18;
+                        if ctx.is_lethal_turn || ctx.is_sustained_pressure {
+                            if c.base_block > 0
+                                || is_defend_class(c.card_id)
+                                || c.card_id == CardId::DefendBroker
+                            {
+                                s += 95;
+                            } else if ctx.is_lethal_turn
+                                && (is_strike_basic(c.card_id) || c.card_id == CardId::StrikeBroker)
+                            {
+                                s -= 60;
+                            }
+                        } else if c.base_block > 0 {
+                            if ctx.defend_threat_bonus > 0 {
+                                s += i32::from(ctx.defend_threat_bonus) * 2;
+                            } else if c.card_type == CardType::Skill && ord >= 50 {
+                                // Enemy is not attacking this turn: deprioritize pure basic block.
+                                s -= 35;
                             }
                         }
-                        CardType::Attack => {
-                            s += 30 + c.base_damage.min(40);
-                            if let (Some(t), Some(focus)) = (tgt, ctx.lowest_hp_enemy_target) {
-                                if t == focus {
-                                    s += 25;
+                        match c.card_type {
+                            CardType::Power => {
+                                if early_turn && !ctx.is_lethal_turn {
+                                    s += 16;
+                                } else if late_turn {
+                                    s -= 20;
                                 }
                             }
+                            CardType::Attack => {
+                                s += c.base_damage.min(30) / 3;
+                                if let (Some(t), Some(focus)) = (tgt, ctx.lowest_hp_enemy_target) {
+                                    if t == focus {
+                                        s += 26;
+                                    }
+                                }
+                            }
+                            _ => {}
                         }
-                        _ => {}
+                        s + jitter
                     }
-                    s + jitter
                 } else {
                     50 + jitter
                 }
+            }
+            Action::ResolveChoice { selection } => {
+                score_resolve_choice_fast(state, selection) + jitter
             }
             Action::EndTurn => -100,
             _ => 10 + jitter,
