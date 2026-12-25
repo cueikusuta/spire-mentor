@@ -1489,6 +1489,7 @@ mod vthin1_setup_only {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
         CombatState {
             phase: CombatPhase::Setup,
@@ -1683,6 +1684,7 @@ mod vthin2_vulnerable_damage {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
 
         // VTHIN-2 power instance: VulnerablePower(amount=2) on the cultist.
@@ -2082,6 +2084,7 @@ mod wave_a_fixtures {
                 pinned_top: smallvec::SmallVec::new(),
                 pinned_bottom: SmallVec::new(),
                 deferred_draw_order: false,
+                broker: Default::default(),
             },
             allies: Vec::new(),
             enemy_uids: SmallVec::new(),
@@ -2892,6 +2895,7 @@ mod zizk_relic_install {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
         let mut state = CombatState {
             phase: CombatPhase::Setup,
@@ -3112,6 +3116,7 @@ mod s16y_starter_relics {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
         let mut state = CombatState {
             phase: CombatPhase::Setup,
@@ -3382,6 +3387,7 @@ mod vmko_heavenly_drill {
                 pinned_top: smallvec::SmallVec::new(),
                 pinned_bottom: SmallVec::new(),
                 deferred_draw_order: false,
+                broker: Default::default(),
             },
             allies: Vec::new(),
             enemy_uids: SmallVec::new(),
@@ -3676,6 +3682,7 @@ mod rggx_act2_tunneler {
             pinned_top: SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
 
         let tunneler_uid = CreatureUid::new(1).expect("non-zero");

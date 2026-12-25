@@ -115,6 +115,7 @@ fn make_nibbit_combat(seed: u64) -> CombatState {
         pinned_top: SmallVec::new(),
         pinned_bottom: SmallVec::new(),
         deferred_draw_order: false,
+        broker: Default::default(),
     };
 
     let mut enemy_uids: SmallVec<[CreatureUid; 8]> = SmallVec::new();

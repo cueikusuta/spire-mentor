@@ -230,6 +230,9 @@ mod shrinker {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            br,
+            broker: Default::default(),
+            oker: Default::default(),
         }
     }
 

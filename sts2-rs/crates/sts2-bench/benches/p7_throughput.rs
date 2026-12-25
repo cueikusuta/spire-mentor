@@ -86,6 +86,7 @@ fn make_state(seed: u64) -> CombatState {
         pinned_top: smallvec::SmallVec::new(),
         pinned_bottom: SmallVec::new(),
         deferred_draw_order: false,
+        broker: Default::default(),
     };
     let mut enemy_uids: SmallVec<[CreatureUid; 8]> = SmallVec::new();
     enemy_uids.push(cultist_uid);

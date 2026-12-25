@@ -3382,6 +3382,7 @@ fn build_combat_state(
         pinned_top: SmallVec::new(),
         pinned_bottom: SmallVec::new(),
         deferred_draw_order: false,
+        broker: Default::default(),
     };
 
     CombatState {

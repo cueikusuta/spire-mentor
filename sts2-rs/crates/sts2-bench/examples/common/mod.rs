@@ -339,6 +339,7 @@ pub fn build_ironclad_state_with_deck(
         pinned_top: smallvec::SmallVec::new(),
         pinned_bottom: SmallVec::new(),
         deferred_draw_order: false,
+        broker: Default::default(),
     };
 
     let is_elite = matches!(enc.tier, EncounterTier::Elite | EncounterTier::Boss);

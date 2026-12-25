@@ -8705,6 +8705,7 @@ mod tests {
                 pinned_top: smallvec::SmallVec::new(),
                 pinned_bottom: SmallVec::new(),
                 deferred_draw_order: false,
+                broker: Default::default(),
             };
             let mut enemy_uids: smallvec::SmallVec<[CreatureUid; 8]> = smallvec::SmallVec::new();
             enemy_uids.push(cultist_uid);
@@ -8995,6 +8996,7 @@ mod tests {
             pinned_top: SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
         let mut enemy_uids: SmallVec<[CreatureUid; 8]> = SmallVec::new();
         enemy_uids.push(cultist_uid);
@@ -9567,6 +9569,7 @@ mod tests {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
         let mut enemy_uids: smallvec::SmallVec<[CreatureUid; 8]> = smallvec::SmallVec::new();
         enemy_uids.push(cultist_uid);
@@ -9751,6 +9754,7 @@ mod tests {
             pinned_top: smallvec::SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
         let mut enemy_uids: smallvec::SmallVec<[CreatureUid; 8]> = smallvec::SmallVec::new();
         enemy_uids.push(cultist_uid);
