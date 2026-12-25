@@ -1425,6 +1425,7 @@ fn test_audit_e2e_regressions() {
         );
 
         let mut cs2 = make_test_combat();
+        cs2.player.energy = 10;
         let _so = spawn_card_into_hand(
             &mut cs2,
             card_pod_from_id(CardId::SpecialOrder, true).unwrap(),
