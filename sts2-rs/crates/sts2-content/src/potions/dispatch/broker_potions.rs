@@ -43,7 +43,7 @@ pub(crate) fn drink_tainted_ash(state: &mut CombatState, _target: Option<u8>) ->
 /// don't exhaust or consume durability).
 pub(crate) fn drink_bankruptcy_brew(state: &mut CombatState, _target: Option<u8>) -> EffectResult {
     if let Some(pid) = state.player.creature_uid {
-        let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
+        sts2_core::card_effects::apply_power_to_creature_cardless(
             state,
             pid,
             PowerKind::VipElixir,

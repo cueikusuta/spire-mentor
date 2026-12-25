@@ -207,7 +207,7 @@ pub fn broker_effective_cost_override(state: &CombatState, card: &Card, base_cos
         return 0;
     }
     let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-    if vip_t > 0 && (state.player.broker.vip_treatment_used_this_turn as i32) < vip_t {
+    if vip_t > 0 && i32::from(state.player.broker.vip_treatment_used_this_turn) < vip_t {
         return 0;
     }
     base_cost
@@ -247,7 +247,7 @@ pub fn spend_card_energy_or_borrow(
     // both protect/consume on every played card (including 0-cost cards).
     if state.player.character == Some(CharacterId::Broker) {
         let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-        if vip_t > 0 && (state.player.broker.vip_treatment_used_this_turn as i32) < vip_t {
+        if vip_t > 0 && i32::from(state.player.broker.vip_treatment_used_this_turn) < vip_t {
             state.player.broker.current_play_vip_no_exhaust = true;
             state.player.broker.vip_treatment_used_this_turn = state
                 .player
@@ -315,7 +315,7 @@ pub fn add_debt(state: &mut CombatState, amount: i32) {
         .broker
         .debt_gained_this_combat
         .saturating_add(amount as u16);
-    let _ = crate::card_effects::apply_power_to_creature_cardless(
+    crate::card_effects::apply_power_to_creature_cardless(
         state,
         pid,
         PowerKind::BrokerDebt,
@@ -355,7 +355,7 @@ pub fn reduce_debt(state: &mut CombatState, amount: i32) -> i32 {
         let compound = player_power_amount(state, PowerKind::CompoundInterest);
         if compound > 0 && total_decreased > 0 {
             if let Some(pid) = state.player.creature_uid {
-                let _ = crate::card_effects::apply_power_to_creature_cardless(
+                crate::card_effects::apply_power_to_creature_cardless(
                     state,
                     pid,
                     PowerKind::Strength,
@@ -835,7 +835,7 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, is_repla
             if state.player.broker.on_a_roll_counter >= 5 {
                 state.player.broker.on_a_roll_counter = 0;
                 if let Some(pid) = state.player.creature_uid {
-                    let _ = crate::card_effects::apply_power_to_creature_cardless(
+                    crate::card_effects::apply_power_to_creature_cardless(
                         state,
                         pid,
                         PowerKind::Strength,
@@ -866,7 +866,7 @@ pub fn on_player_turn_end(state: &mut CombatState) {
     let haggle = player_power_amount(state, PowerKind::HaggleDown);
     if haggle > 0 && state.player.energy > 0 {
         let carry = state.player.energy.min(haggle);
-        let _ = crate::card_effects::apply_power_to_creature_cardless(
+        crate::card_effects::apply_power_to_creature_cardless(
             state,
             pid,
             PowerKind::EnergyNextTurn,
@@ -904,7 +904,7 @@ pub fn on_enemy_turn_end(state: &mut CombatState) {
     let margin = player_power_amount(state, PowerKind::MarginTrading);
     if margin > 0 {
         let carry = state.player.block.min(margin);
-        let _ = crate::card_effects::apply_power_to_creature_cardless(
+        crate::card_effects::apply_power_to_creature_cardless(
             state,
             pid,
             PowerKind::BlockNextTurn,
@@ -1184,7 +1184,7 @@ pub fn try_return_via_double_contract(state: &mut CombatState, card_uid: CardUid
     }
     let dc = player_power_amount(state, PowerKind::DoubleContract);
     if dc > 0
-        && (state.player.broker.double_contract_returned_this_turn as i32) < dc
+        && i32::from(state.player.broker.double_contract_returned_this_turn) < dc
         && state.player.hand.len() < crate::cards::HAND_LIMIT
     {
         if let Some(pos) = state.player.discard.iter().position(|&u| u == card_uid) {

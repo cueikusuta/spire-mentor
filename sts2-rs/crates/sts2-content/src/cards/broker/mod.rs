@@ -1033,7 +1033,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             };
             let modified_blk = hooks::modify_block(state, next_blk, &block_ctx);
             if modified_blk > 0 {
-                let _ = apply_power_to_creature_cardless(
+                apply_power_to_creature_cardless(
                     state,
                     pid,
                     PowerKind::BlockNextTurn,
@@ -1772,7 +1772,7 @@ fn apply_self_power(state: &mut CombatState, kind: PowerKind, amount: i32) {
         return;
     }
     if let Some(pid) = state.player.creature_uid {
-        let _ = apply_power_to_creature_cardless(state, pid, kind, amount);
+        apply_power_to_creature_cardless(state, pid, kind, amount);
     }
 }
 
@@ -1856,7 +1856,7 @@ mod tests {
 
     fn add_power(state: &mut CombatState, kind: PowerKind, amount: i32) {
         let pid = state.player.creature_uid.unwrap();
-        let _ = apply_power_to_creature_cardless(state, pid, kind, amount);
+        apply_power_to_creature_cardless(state, pid, kind, amount);
     }
 
     fn add_relic(state: &mut CombatState, kind: RelicKind) {
