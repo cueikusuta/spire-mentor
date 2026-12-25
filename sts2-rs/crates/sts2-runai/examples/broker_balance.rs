@@ -3375,7 +3375,11 @@ fn save_run_telemetry_tsv(path: &Path, runs: &[RunTelemetry]) -> std::io::Result
     for r in runs {
         let mut ever = Vec::with_capacity(r.ever_owned.len());
         for (&cid, &(hb, hu, fa)) in &r.ever_owned {
-            ever.push(format!("{cid:?}:{}:{}:{fa}", usize::from(hb), usize::from(hu)));
+            ever.push(format!(
+                "{cid:?}:{}:{}:{fa}",
+                usize::from(hb),
+                usize::from(hu)
+            ));
         }
         let mut offers = Vec::with_capacity(r.offered_cards.len());
         for &(cid, picked) in &r.offered_cards {
@@ -3391,7 +3395,7 @@ fn save_run_telemetry_tsv(path: &Path, runs: &[RunTelemetry]) -> std::io::Result
         }
         writeln!(
             f,
-            "{}	{}	{}	{}	{}	{}	{}	{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             usize::from(r.won),
             r.act_index,
             r.floor,
@@ -3436,7 +3440,7 @@ fn load_run_telemetry_tsv(paths: &[String]) -> Vec<RunTelemetry> {
             if line.trim().is_empty() {
                 continue;
             }
-            let cols: Vec<&str> = line.split('	').collect();
+            let cols: Vec<&str> = line.split('\t').collect();
             if cols.len() < 8 {
                 continue;
             }
@@ -3515,7 +3519,10 @@ fn mode_update_weights(in_path: &str, out_path: &str, lr: f64, tel_paths: &[Stri
     });
     let runs = load_run_telemetry_tsv(tel_paths);
     if runs.is_empty() {
-        eprintln!("update_weights: no telemetry rows loaded from {} file(s); saving unchanged weights", tel_paths.len());
+        eprintln!(
+            "update_weights: no telemetry rows loaded from {} file(s); saving unchanged weights",
+            tel_paths.len()
+        );
     } else {
         let n = runs.len() as f64;
         let wins = runs.iter().filter(|r| r.won).count();
