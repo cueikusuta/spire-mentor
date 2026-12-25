@@ -184,7 +184,7 @@ jobs:
             exit 0
           fi
           mkdir -p model_out out
-          gh run download "$RUN_ID" --name broker-alphazero-model --dir model_out
+          gh run download "$RUN_ID" -R "${{ github.repository }}" --name broker-alphazero-model --dir model_out
           BIN_FILE=$(find bin -name "broker_balance" -type f | head -n 1)
           chmod +x "$BIN_FILE"
           BROKER_EVAL_SEED_RANGE="${{ matrix.range }}" \
