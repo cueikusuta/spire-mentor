@@ -156,6 +156,20 @@ jobs:
           STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
             "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
 
+          echo "=== [15] WAVE-5 (100x target): COMBAT_MODE=1ply (64 runs) ===" | tee -a "$LOG"
+          STS2_RUNAI_COMBAT_MODE=1ply "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [16] WAVE-6 (hybrid): COMBAT_MODE=hybrid + depth=0, sims=16, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_COMBAT_MODE=hybrid STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 16 0.00 | tee -a "$LOG"
+
+          echo "=== [17] WAVE-6B (boss_mcts): COMBAT_MODE=boss_mcts + depth=0, sims=30, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_COMBAT_MODE=boss_mcts STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [18] WAVE-7 (0ply engine ceiling): COMBAT_MODE=0ply (256 runs) ===" | tee -a "$LOG"
+          STS2_RUNAI_COMBAT_MODE=0ply "$BIN" speedbench 256 30 0.00 | tee -a "$LOG"
+
       - name: Train ML weights & run Post-ML benchmark
         if: inputs.preset != 'speedbench'
         env:

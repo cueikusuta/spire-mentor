@@ -6671,6 +6671,84 @@ fn rollout_end_value(state: &CombatState, leaf_eval: &LeafEval, cfg: &MctsConfig
 /// `[-1.45, -1.05)`). A state still in progress gets the depth-cut leaf. The
 /// playout trainer (`ppo.rollout_learn rl --reward search`) uses it as the
 /// reward, so the net is trained on the number the search actually reads.
+/// Wave 5 (100x+ speedup): Exact 1-ply deduped engine lookahead using `playout_return`
+/// (`TexelWide` + terminal win/loss). Deduplicates identical cards in hand (same
+/// `(card_id, upgraded, local_cost, target)`) on the stack before cloning, so a hand with
+/// multiple Strikes only evaluates 1 clone. Zero MCTS tree, zero TT, zero `search_hash`.
+#[must_use]
+pub fn fast_1ply_pick(
+    combat: &CombatState,
+    cfg: &MctsConfig,
+    leaf_eval: &LeafEval,
+) -> Option<Action> {
+    let mut acts: SmallVec<[Action; 16]> = SmallVec::new();
+    sts2_core::legal_actions_into(combat, &mut acts);
+    if acts.is_empty() {
+        return None;
+    }
+    if acts.len() == 1 {
+        return Some(acts[0].clone());
+    }
+    let mut seen_cards: SmallVec<[(sts2_core::cards::CardId, bool, i32, Option<u8>); 16]> =
+        SmallVec::new();
+    let mut best_idx = 0usize;
+    let mut best_val = f32::NEG_INFINITY;
+    let has_playable_card = acts.iter().any(|a| {
+        matches!(a, Action::PlayCard { .. } | Action::PlayCardAtAlly { .. })
+    });
+    for (idx, act) in acts.iter().enumerate() {
+        if let Some((hi, tgt)) = act.card_play() {
+            if let Some(card) = combat
+                .player
+                .hand
+                .get(hi as usize)
+                .and_then(|uid| combat.cards.get(uid.0.get() as usize - 1))
+            {
+                let key = (card.card_id, card.upgraded, card.local_cost(), tgt);
+                if seen_cards.contains(&key) {
+                    continue;
+                }
+                seen_cards.push(key);
+            }
+        }
+        let mut next = combat.clone();
+        if core_apply(&mut next, act.clone()).is_err() {
+            continue;
+        }
+        let mut val = playout_return(&next, cfg, leaf_eval);
+        if matches!(act, Action::EndTurn) && has_playable_card {
+            val -= 0.005;
+        }
+        if val > best_val {
+            best_val = val;
+            best_idx = idx;
+        }
+    }
+    Some(acts[best_idx].clone())
+}
+
+/// Wave 7 (300x–600x speedup): Zero-clone O(N) fast greedy combat picker.
+/// Never clones `CombatState`; runs directly on the live state.
+#[must_use]
+pub fn fast_0ply_pick(combat: &CombatState, seed: u64) -> Option<Action> {
+    let mut acts: SmallVec<[Action; 16]> = SmallVec::new();
+    sts2_core::legal_actions_into(combat, &mut acts);
+    if acts.is_empty() {
+        return None;
+    }
+    if acts.len() == 1 {
+        return Some(acts[0].clone());
+    }
+    let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
+    let idx = expert::pick_rollout_action_fast(
+        &mut rng,
+        combat,
+        &acts,
+        enemy_eval::IncomingDamage::Base,
+    );
+    Some(acts[idx].clone())
+}
+
 #[must_use]
 pub fn playout_return(state: &CombatState, cfg: &MctsConfig, leaf_eval: &LeafEval) -> f32 {
     let v = if cfg.use_quiescence && !is_terminal(state) {

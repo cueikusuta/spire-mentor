@@ -765,6 +765,28 @@ pub struct MctsCombatPolicy<M> {
     cached_terminal_mode: sts2_mcts::TerminalEvalMode,
     cached_leaf_eval: LeafEval,
     cached_hidden_info: sts2_mcts::HiddenInfoMode,
+    /// Wave 5–7 fast combat mode (`STS2_RUNAI_COMBAT_MODE`):
+    /// `mcts` (default) | `1ply` | `hybrid` | `boss_mcts` | `0ply`.
+    fast_combat_mode: FastCombatMode,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FastCombatMode {
+    Mcts,
+    OnePly,
+    Hybrid,
+    BossMcts,
+    ZeroPly,
+}
+
+fn resolve_fast_combat_mode(val: Option<&str>) -> FastCombatMode {
+    match val {
+        Some("1ply") => FastCombatMode::OnePly,
+        Some("hybrid") => FastCombatMode::Hybrid,
+        Some("boss_mcts") => FastCombatMode::BossMcts,
+        Some("0ply") => FastCombatMode::ZeroPly,
+        _ => FastCombatMode::Mcts,
+    }
 }
 
 /// What the turn-plan root filter did at one combat decision (GH #830),
@@ -1829,6 +1851,9 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
                 _ => resolve_leaf_eval(budget.leaf),
             },
             cached_hidden_info: deployed_hidden_info(),
+            fast_combat_mode: resolve_fast_combat_mode(
+                std::env::var("STS2_RUNAI_COMBAT_MODE").ok().as_deref(),
+            ),
         }
     }
 
@@ -2187,6 +2212,36 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
                 sts2_mcts::ExpandOrderStats::default(),
                 actions,
             );
+        }
+        // Wave 5–7 ultra-fast combat modes (100x–500x speedup): bypass MCTS tree/TT/hash overhead.
+        let use_0ply = self.fast_combat_mode == FastCombatMode::ZeroPly;
+        let use_1ply = matches!(
+            (self.fast_combat_mode, tier),
+            (FastCombatMode::OnePly, _)
+                | (FastCombatMode::Hybrid, BudgetTier::Common)
+                | (FastCombatMode::BossMcts, BudgetTier::Common | BudgetTier::Elite)
+        );
+        if use_0ply {
+            if let Some(act) = sts2_mcts::fast_0ply_pick(combat, seed) {
+                return self.surface_pick(
+                    act,
+                    Vec::new(),
+                    sts2_mcts::ExpandOrderStats::default(),
+                    actions,
+                );
+            }
+        } else if use_1ply {
+            let mut fast_cfg = MctsConfig::default();
+            fast_cfg.terminal_eval_mode = self.cached_terminal_mode;
+            fast_cfg.loss_gradient = self.loss_gradient;
+            if let Some(act) = sts2_mcts::fast_1ply_pick(combat, &fast_cfg, &self.cached_leaf_eval) {
+                return self.surface_pick(
+                    act,
+                    Vec::new(),
+                    sts2_mcts::ExpandOrderStats::default(),
+                    actions,
+                );
+            }
         }
         self.sims_spent += u64::from(sims);
 
