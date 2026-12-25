@@ -2268,8 +2268,22 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
 
 fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bool) {
     let boss_sims = sims * 2;
-    let test_seeds: Vec<i32> = (1001..=1064).collect();
+    let test_seeds: Vec<i32> = std::env::var("BROKER_EVAL_SEED_RANGE")
+        .ok()
+        .and_then(|s| {
+            let (a, b) = s.split_once("..=")?;
+            let start: i32 = a.trim().parse().ok()?;
+            let end: i32 = b.trim().parse().ok()?;
+            (start <= end).then(|| (start..=end).collect())
+        })
+        .unwrap_or_else(|| (1001..=1064).collect());
     let skip_heldout = std::env::var("BROKER_SKIP_HELDOUT")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let skip_pre_ml = std::env::var("BROKER_SKIP_PRE_ML")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let skip_30_eval = std::env::var("BROKER_SKIP_30_EVAL")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
     let skip_500_eval = std::env::var("BROKER_SKIP_500_EVAL")
@@ -2280,7 +2294,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
     let mut weights = BrokerWeights::default();
 
     // 1. Pre-training baseline on held-out test seeds
-    let pre_score = if skip_heldout {
+    let pre_score = if skip_heldout || skip_pre_ml {
         0.0
     } else {
         let t0 = Instant::now();
@@ -2498,19 +2512,21 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         }
     }
 
-    // 3. Post-training evaluation on same held-out test seeds (1001..=1064)
+    // 3. Post-training evaluation on same held-out test seeds (1001..=1064 or BROKER_EVAL_SEED_RANGE)
     if !skip_heldout {
-        let t1 = Instant::now();
-        let post_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
-        let post_score = summarize_runs(
-            "Held-out Test (Post-ML)",
-            &post_runs,
-            t1.elapsed().as_secs_f64(),
-        );
-        println!(
-            "  => Held-out ML lift: {:+.2} progress score",
-            post_score - pre_score
-        );
+        if !skip_30_eval {
+            let t1 = Instant::now();
+            let post_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
+            let post_score = summarize_runs(
+                "Held-out Test (Post-ML)",
+                &post_runs,
+                t1.elapsed().as_secs_f64(),
+            );
+            println!(
+                "  => Held-out ML lift: {:+.2} progress score",
+                post_score - pre_score
+            );
+        }
 
         // 3b. Higher-budget MCTS (100/200) comparison on same held-out seeds (1001..=1064):
         //     Post-ML Broker vs Vanilla Ironclad / Silent / Defect

@@ -178,20 +178,54 @@ jobs:
             --traj-glob "traj_shards/**/traj_*.csv" \
             --out model_out/broker_valuenet.txt \
             --epochs 65 | tee model_out/valuenet_train.log
-      - name: Held-out Evaluation with BrokerValueNet (100/200 & 250/600)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broker-alphazero-model
+          path: model_out/
+          retention-days: 14
+
+  heldout-eval:
+    name: Held-out Eval Shard ${{ matrix.shard }}
+    needs: [build-and-seed, train-and-eval]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 0
+            range: "1001..=1016"
+          - shard: 1
+            range: "1017..=1032"
+          - shard: 2
+            range: "1033..=1048"
+          - shard: 3
+            range: "1049..=1064"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: broker-az-seed
+          path: work
+      - uses: actions/download-artifact@v4
+        with:
+          name: broker-alphazero-model
+          path: model_out
+      - name: Held-out Eval (${{ matrix.range }}, 100/200 & 250/600)
         run: |
           BIN_FILE=$(find work -name "broker_balance" -type f | head -n 1)
-          echo "Using binary: $BIN_FILE"
           chmod +x "$BIN_FILE"
+          BROKER_EVAL_SEED_RANGE="${{ matrix.range }}" \
+          BROKER_SKIP_PRE_ML=1 \
+          BROKER_SKIP_30_EVAL=1 \
           BROKER_SKIP_500_EVAL="${{ github.event.inputs.skip_500_eval }}" \
           STS2_RUNAI_ROLLOUT_DEPTH=200 \
           STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
           BROKER_WEIGHTS_PATH="$PWD/model_out/broker_weights.tsv" \
           BROKER_VALUENET_PATH="$PWD/model_out/broker_valuenet.txt" \
           BROKER_OUT_DIR="$PWD/model_out" \
-            "$BIN_FILE" ml 0 0 30 0.0 skip_vanilla | tee model_out/eval_valuenet.log
+            "$BIN_FILE" ml 0 0 30 0.0 skip_vanilla | tee "model_out/eval_shard_${{ matrix.shard }}.log"
       - uses: actions/upload-artifact@v4
         with:
-          name: broker-alphazero-model
-          path: model_out/
-          retention-days: 14
+          name: broker-eval-shard-${{ matrix.shard }}
+          path: model_out/eval_shard_${{ matrix.shard }}.log
+          retention-days: 7
