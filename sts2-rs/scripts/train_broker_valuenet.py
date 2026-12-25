@@ -88,11 +88,9 @@ def main() -> None:
         f"(train={len(X_tr)}, val={len(X_va)}, win_rate={y_win.mean()*100:.2f}%, mean_prog={y_prog.mean()*100:.2f})"
     )
 
-    tr_loader = DataLoader(
-        TensorDataset(torch.from_numpy(X_tr), torch.from_numpy(yw_tr), torch.from_numpy(yp_tr)),
-        batch_size=args.batch_size,
-        shuffle=True,
-    )
+    X_tr_t = torch.from_numpy(X_tr)
+    yw_tr_t = torch.from_numpy(yw_tr)
+    yp_tr_t = torch.from_numpy(yp_tr)
     X_va_t = torch.from_numpy(X_va)
     yw_va_t = torch.from_numpy(yw_va)
     yp_va_t = torch.from_numpy(yp_va)
@@ -103,12 +101,19 @@ def main() -> None:
     bce = nn.BCEWithLogitsLoss()
     huber = nn.SmoothL1Loss()
 
+    n_train = len(X_tr)
+    bs = args.batch_size
     best_loss = math.inf
     best_state = None
     for ep in range(1, args.epochs + 1):
         model.train()
-        for xb, ywb, ypb in tr_loader:
-            opt.zero_grad()
+        perm = torch.randperm(n_train)
+        for start in range(0, n_train, bs):
+            idx = perm[start : start + bs]
+            xb = X_tr_t[idx]
+            ywb = yw_tr_t[idx]
+            ypb = yp_tr_t[idx]
+            opt.zero_grad(set_to_none=True)
             out = model(xb)
             loss = bce(out[:, 0], ywb) + 1.5 * huber(out[:, 1], ypb)
             loss.backward()

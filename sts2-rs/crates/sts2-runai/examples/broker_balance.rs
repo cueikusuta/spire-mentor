@@ -366,30 +366,67 @@ impl BrokerValueNet {
     }
 
     fn predict(&self, x: &[f32; VN_FEAT_DIM]) -> f64 {
+        const MAX_H: usize = 256;
+        if self.d_h1 <= MAX_H && self.d_h2 <= MAX_H {
+            let mut h1 = [0.0f32; MAX_H];
+            for i in 0..self.d_h1 {
+                let row = &self.w1[i * self.d_in..(i + 1) * self.d_in];
+                let mut s = self.b1[i];
+                for (&w, &v) in row.iter().zip(x.iter()) {
+                    s += w * v;
+                }
+                h1[i] = s.max(0.0);
+            }
+            let h1_sl = &h1[..self.d_h1];
+            let mut h2 = [0.0f32; MAX_H];
+            for i in 0..self.d_h2 {
+                let row = &self.w2[i * self.d_h1..(i + 1) * self.d_h1];
+                let mut s = self.b2[i];
+                for (&w, &v) in row.iter().zip(h1_sl.iter()) {
+                    s += w * v;
+                }
+                h2[i] = s.max(0.0);
+            }
+            let h2_sl = &h2[..self.d_h2];
+            let mut out = [self.b3[0], self.b3[1]];
+            for o in 0..2 {
+                let row = &self.w3[o * self.d_h2..(o + 1) * self.d_h2];
+                let mut s = out[o];
+                for (&w, &v) in row.iter().zip(h2_sl.iter()) {
+                    s += w * v;
+                }
+                out[o] = s;
+            }
+            let p_win = 1.0 / (1.0 + (-out[0] as f64).exp());
+            let prog = (out[1] as f64).clamp(0.0, 1.2);
+            return 0.65 * p_win + 0.35 * prog;
+        }
         let mut h1 = vec![0.0f32; self.d_h1];
         for i in 0..self.d_h1 {
+            let row = &self.w1[i * self.d_in..(i + 1) * self.d_in];
             let mut s = self.b1[i];
-            let row = i * self.d_in;
-            for j in 0..self.d_in {
-                s += self.w1[row + j] * x[j];
+            for (&w, &v) in row.iter().zip(x.iter()) {
+                s += w * v;
             }
             h1[i] = s.max(0.0);
         }
         let mut h2 = vec![0.0f32; self.d_h2];
         for i in 0..self.d_h2 {
+            let row = &self.w2[i * self.d_h1..(i + 1) * self.d_h1];
             let mut s = self.b2[i];
-            let row = i * self.d_h1;
-            for j in 0..self.d_h1 {
-                s += self.w2[row + j] * h1[j];
+            for (&w, &v) in row.iter().zip(h1.iter()) {
+                s += w * v;
             }
             h2[i] = s.max(0.0);
         }
         let mut out = [self.b3[0], self.b3[1]];
         for o in 0..2 {
-            let row = o * self.d_h2;
-            for j in 0..self.d_h2 {
-                out[o] += self.w3[row + j] * h2[j];
+            let row = &self.w3[o * self.d_h2..(o + 1) * self.d_h2];
+            let mut s = out[o];
+            for (&w, &v) in row.iter().zip(h2.iter()) {
+                s += w * v;
             }
+            out[o] = s;
         }
         let p_win = 1.0 / (1.0 + (-out[0] as f64).exp());
         let prog = (out[1] as f64).clamp(0.0, 1.2);
@@ -419,6 +456,17 @@ fn traj_recording_enabled() -> bool {
     *ENABLED.get_or_init(|| env::var("BROKER_TRAJ_OUT").is_ok_and(|s| !s.trim().is_empty()))
 }
 
+fn broker_pool_index_map() -> &'static HashMap<CardId, usize> {
+    static MAP: std::sync::OnceLock<HashMap<CardId, usize>> = std::sync::OnceLock::new();
+    MAP.get_or_init(|| {
+        BROKER_POOL_IDS
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| (id, i))
+            .collect()
+    })
+}
+
 fn extract_state_features(
     deck: &[(CardId, bool)],
     hp: i32,
@@ -430,11 +478,34 @@ fn extract_state_features(
 ) -> [f32; VN_FEAT_DIM] {
     let mut f = [0.0f32; VN_FEAT_DIM];
     let dlen = deck.len().max(1) as f32;
-    let curse_cnt = deck.iter().filter(|(id, _)| *id == CardId::BrokerCurse).count() as f32;
-    let upg_cnt = deck.iter().filter(|(_, u)| *u).count() as f32;
-    let shady_cnt = deck.iter().filter(|(id, _)| is_shady_gen(*id) || is_shady_payoff(*id)).count() as f32;
-    let debt_cnt = deck.iter().filter(|(id, _)| is_debt_gen(*id) || is_debt_payoff(*id)).count() as f32;
-    let dur_cnt = deck.iter().filter(|(id, _)| sts2_core::broker::max_durability(*id) > 0).count() as f32;
+    let pool_idx = broker_pool_index_map();
+    let mut curse_cnt = 0.0f32;
+    let mut upg_cnt = 0.0f32;
+    let mut shady_cnt = 0.0f32;
+    let mut debt_cnt = 0.0f32;
+    let mut dur_cnt = 0.0f32;
+    for &(cid, upg) in deck {
+        if cid == CardId::BrokerCurse {
+            curse_cnt += 1.0;
+        }
+        if upg {
+            upg_cnt += 1.0;
+        }
+        if is_shady_gen(cid) || is_shady_payoff(cid) {
+            shady_cnt += 1.0;
+        }
+        if is_debt_gen(cid) || is_debt_payoff(cid) {
+            debt_cnt += 1.0;
+        }
+        if sts2_core::broker::max_durability(cid) > 0 {
+            dur_cnt += 1.0;
+        }
+        if let Some(&pos) = pool_idx.get(&cid) {
+            if 14 + pos < VN_FEAT_DIM {
+                f[14 + pos] += if upg { 0.42 } else { 0.33 };
+            }
+        }
+    }
     f[0] = (hp as f32) / (max_hp.max(1) as f32);
     f[1] = (max_hp as f32) / 100.0;
     f[2] = (gold as f32).min(800.0) / 400.0;
@@ -449,13 +520,6 @@ fn extract_state_features(
     f[11] = shady_cnt / 8.0;
     f[12] = debt_cnt / 8.0;
     f[13] = dur_cnt / 6.0;
-    for &(cid, upg) in deck {
-        if let Some(pos) = BROKER_POOL_IDS.iter().position(|&id| id == cid) {
-            if 14 + pos < VN_FEAT_DIM {
-                f[14 + pos] += if upg { 0.42 } else { 0.33 };
-            }
-        }
-    }
     f
 }
 
@@ -1045,7 +1109,7 @@ impl RunPolicy for BrokerMetaPolicy {
                     !c.upgraded
                         && matches!(
                             c.card_id,
-                            CardId::SpecialOrder
+                            CardId::CashAdvance
                                 | CardId::Extravaganza
                                 | CardId::VipTreatment
                                 | CardId::Backyard
@@ -2313,20 +2377,73 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         act2: usize,
         win: usize,
         score_sum: f64,
+        score_sq_sum: f64,
+        a1_win: usize,
+        a1_score_sum: f64,
+        a1_score_sq_sum: f64,
         base_n: usize,
         base_score_sum: f64,
         upg_n: usize,
         upg_score_sum: f64,
+        single_n: usize,
+        single_win: usize,
+        single_score_sum: f64,
+        multi_n: usize,
+        multi_win: usize,
+        multi_score_sum: f64,
+        offered_n: usize,
+        picked_n: usize,
+    }
+    #[derive(Default)]
+    struct PairAgg {
+        n: usize,
+        win: usize,
+        score_sum: f64,
+        score_sq_sum: f64,
+        a1_n: usize,
+        a1_win: usize,
+        a1_score_sum: f64,
+        a1_score_sq_sum: f64,
     }
     let mut agg: BTreeMap<CardId, CardAgg> = BTreeMap::new();
-    let mut pair_agg: HashMap<(CardId, CardId), (usize, f64)> = HashMap::new();
+    let mut pair_agg: HashMap<(CardId, CardId), PairAgg> = HashMap::new();
     let reward_set: HashSet<CardId> = BROKER_POOL_IDS.iter().copied().collect();
 
     for r in &eval_runs {
         let sc = progress_score(r.won, r.act_index, r.floor);
+        let sc_sq = sc * sc;
         let a1 = usize::from(r.won || r.act_index >= 2);
         let a2 = usize::from(r.won || r.act_index >= 3);
         let wn = usize::from(r.won);
+
+        for &(cid, picked) in &r.offered_cards {
+            if reward_set.contains(&cid) {
+                let a = agg.entry(cid).or_default();
+                a.offered_n += 1;
+                if picked {
+                    a.picked_n += 1;
+                }
+            }
+        }
+
+        let mut final_copies: HashMap<CardId, usize> = HashMap::new();
+        for &(cid, _) in &r.final_deck {
+            if reward_set.contains(&cid) {
+                *final_copies.entry(cid).or_insert(0) += 1;
+            }
+        }
+        for (&cid, &copies) in &final_copies {
+            let a = agg.entry(cid).or_default();
+            if copies >= 2 {
+                a.multi_n += 1;
+                a.multi_win += wn;
+                a.multi_score_sum += sc;
+            } else if copies == 1 {
+                a.single_n += 1;
+                a.single_win += wn;
+                a.single_score_sum += sc;
+            }
+        }
 
         let mut present: HashMap<CardId, (bool, bool)> = HashMap::new(); // (has_base, has_upg)
         for (&cid, &(hb, hu, _)) in &r.ever_owned {
@@ -2347,6 +2464,12 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             a.act2 += a2;
             a.win += wn;
             a.score_sum += sc;
+            a.score_sq_sum += sc_sq;
+            if a1 > 0 {
+                a.a1_win += wn;
+                a.a1_score_sum += sc;
+                a.a1_score_sq_sum += sc_sq;
+            }
             if hu {
                 a.upg_n += 1;
                 a.upg_score_sum += sc;
@@ -2358,8 +2481,16 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
         for i in 0..keys.len() {
             for j in (i + 1)..keys.len() {
                 let p = pair_agg.entry((keys[i], keys[j])).or_default();
-                p.0 += 1;
-                p.1 += sc;
+                p.n += 1;
+                p.win += wn;
+                p.score_sum += sc;
+                p.score_sq_sum += sc_sq;
+                if a1 > 0 {
+                    p.a1_n += 1;
+                    p.a1_win += wn;
+                    p.a1_score_sum += sc;
+                    p.a1_score_sq_sum += sc_sq;
+                }
             }
         }
     }
@@ -2391,14 +2522,14 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             format!("{cid:?}"), n, lift, raw, a1*100.0, a2*100.0, wn*100.0);
     }
 
-    // Synergy pairs
+    // Synergy pairs (compute local preview; write ALL pairs with additive stats for exact shard merging)
     let mut syn_rows: Vec<(CardId, CardId, usize, f64)> = Vec::new();
-    for ((a, b), (cnt, sc_sum)) in &pair_agg {
-        if *cnt >= 8 {
-            let pair_lift = (sc_sum / *cnt as f64) - base_score;
+    for ((a, b), p) in &pair_agg {
+        if p.n >= 8 {
+            let pair_lift = (p.score_sum / p.n as f64) - base_score;
             let expected = single_lift.get(a).copied().unwrap_or(0.0) + single_lift.get(b).copied().unwrap_or(0.0);
-            let excess = (pair_lift - expected) * (*cnt as f64 / (*cnt as f64 + 8.0));
-            syn_rows.push((*a, *b, *cnt, excess));
+            let excess = (pair_lift - expected) * (p.n as f64 / (p.n as f64 + 8.0));
+            syn_rows.push((*a, *b, p.n, excess));
         }
     }
     syn_rows.sort_by(|a, b| b.3.partial_cmp(&a.3).unwrap());
@@ -2434,21 +2565,69 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
     let out_dir = Path::new(&out_dir_str);
     let _ = fs::create_dir_all(out_dir);
     if let Ok(mut f) = fs::File::create(out_dir.join("card_balance.csv")) {
-        let _ = writeln!(f, "card_id,n,shrunk_lift,raw_lift,act1_pct,act2_pct,win_pct,base_n,upg_n,upg_delta");
+        let _ = writeln!(
+            f,
+            "card_id,n,shrunk_lift,raw_lift,act1_pct,act2_pct,win_pct,base_n,upg_n,upg_delta,act1,act2,wins,score_sum,score_sq_sum,a1_wins,a1_score_sum,a1_score_sq_sum,base_score_sum,upg_score_sum,single_n,single_wins,single_score_sum,multi_n,multi_wins,multi_score_sum,offered_n,picked_n"
+        );
         for (cid, n, lift, raw, a1, a2, wn) in &card_rows {
-            let (bn, un, ud) = agg.get(cid).map(|a| {
-                let d = if a.upg_n > 0 && a.base_n > 0 {
-                    (a.upg_score_sum / a.upg_n as f64) - (a.base_score_sum / a.base_n as f64)
-                } else { 0.0 };
-                (a.base_n, a.upg_n, d)
-            }).unwrap_or((0, 0, 0.0));
-            let _ = writeln!(f, "{cid:?},{n},{lift:.3},{raw:.3},{:.2},{:.2},{:.2},{bn},{un},{ud:.3}", a1*100.0, a2*100.0, wn*100.0);
+            let d = agg.get(cid);
+            let bn = d.map(|x| x.base_n).unwrap_or(0);
+            let un = d.map(|x| x.upg_n).unwrap_or(0);
+            let ud = d
+                .filter(|x| x.upg_n > 0 && x.base_n > 0)
+                .map(|x| (x.upg_score_sum / x.upg_n as f64) - (x.base_score_sum / x.base_n as f64))
+                .unwrap_or(0.0);
+            let act1_c = d.map(|x| x.act1).unwrap_or(0);
+            let act2_c = d.map(|x| x.act2).unwrap_or(0);
+            let win_c = d.map(|x| x.win).unwrap_or(0);
+            let sc_sum = d.map(|x| x.score_sum).unwrap_or(0.0);
+            let sc_sq = d.map(|x| x.score_sq_sum).unwrap_or(0.0);
+            let a1_w = d.map(|x| x.a1_win).unwrap_or(0);
+            let a1_sc = d.map(|x| x.a1_score_sum).unwrap_or(0.0);
+            let a1_sq = d.map(|x| x.a1_score_sq_sum).unwrap_or(0.0);
+            let b_sc = d.map(|x| x.base_score_sum).unwrap_or(0.0);
+            let u_sc = d.map(|x| x.upg_score_sum).unwrap_or(0.0);
+            let s_n = d.map(|x| x.single_n).unwrap_or(0);
+            let s_w = d.map(|x| x.single_win).unwrap_or(0);
+            let s_sc = d.map(|x| x.single_score_sum).unwrap_or(0.0);
+            let m_n = d.map(|x| x.multi_n).unwrap_or(0);
+            let m_w = d.map(|x| x.multi_win).unwrap_or(0);
+            let m_sc = d.map(|x| x.multi_score_sum).unwrap_or(0.0);
+            let off_n = d.map(|x| x.offered_n).unwrap_or(0);
+            let pick_n = d.map(|x| x.picked_n).unwrap_or(0);
+            let _ = writeln!(
+                f,
+                "{cid:?},{n},{lift:.3},{raw:.3},{:.2},{:.2},{:.2},{bn},{un},{ud:.3},{act1_c},{act2_c},{win_c},{sc_sum:.4},{sc_sq:.4},{a1_w},{a1_sc:.4},{a1_sq:.4},{b_sc:.4},{u_sc:.4},{s_n},{s_w},{s_sc:.4},{m_n},{m_w},{m_sc:.4},{off_n},{pick_n}",
+                a1 * 100.0,
+                a2 * 100.0,
+                wn * 100.0
+            );
         }
     }
     if let Ok(mut f) = fs::File::create(out_dir.join("synergy_pairs.csv")) {
-        let _ = writeln!(f, "card_a,card_b,co_count,excess_lift");
-        for (a, b, cnt, ex) in syn_rows.iter().take(50) {
-            let _ = writeln!(f, "{a:?},{b:?},{cnt},{ex:.3}");
+        let _ = writeln!(
+            f,
+            "card_a,card_b,co_count,excess_lift,co_wins,co_score_sum,co_score_sq_sum,a1_co_n,a1_co_wins,a1_co_score_sum,a1_co_score_sq_sum"
+        );
+        let mut all_pairs: Vec<(&(CardId, CardId), &PairAgg)> = pair_agg.iter().collect();
+        all_pairs.sort_by_key(|(&(a, b), _)| (a, b));
+        for (&(a, b), p) in all_pairs {
+            let pair_lift = (p.score_sum / p.n.max(1) as f64) - base_score;
+            let expected = single_lift.get(&a).copied().unwrap_or(0.0)
+                + single_lift.get(&b).copied().unwrap_or(0.0);
+            let ex = (pair_lift - expected) * (p.n as f64 / (p.n as f64 + 8.0));
+            let _ = writeln!(
+                f,
+                "{a:?},{b:?},{},{ex:.3},{},{:.4},{:.4},{},{},{:.4},{:.4}",
+                p.n,
+                p.win,
+                p.score_sum,
+                p.score_sq_sum,
+                p.a1_n,
+                p.a1_win,
+                p.a1_score_sum,
+                p.a1_score_sq_sum
+            );
         }
     }
     if let Ok(mut f) = fs::File::create(out_dir.join("run_summary.csv")) {

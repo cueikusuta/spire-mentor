@@ -380,11 +380,13 @@ pub fn spawn_shady_goods_to_hand(
     }
     let extra = player_power_amount(state, PowerKind::SupplyRoute).max(0) as usize;
     let total = count.saturating_add(extra);
+    let before_hand = state.player.hand.len();
     if let Some(f) = SPAWN_SHADY_FN.get() {
         f(state, total, upgraded, cost_discount, add_retain);
     }
-    if player_has_relic(state, RelicKind::BlankNote) {
-        let _ = crate::card_effects::gain_block_player_unpowered(state, total as i32);
+    let added = state.player.hand.len().saturating_sub(before_hand);
+    if added > 0 && player_has_relic(state, RelicKind::BlankNote) {
+        let _ = crate::card_effects::gain_block_player_unpowered(state, added as i32);
     }
 }
 
@@ -653,8 +655,40 @@ pub const SHADY_GOODS_IDS: &[CardId] = &[
 
 #[inline]
 #[must_use]
-pub fn is_shady_goods(card_id: CardId) -> bool {
-    SHADY_GOODS_IDS.contains(&card_id)
+pub const fn is_shady_goods(card_id: CardId) -> bool {
+    matches!(
+        card_id,
+        CardId::PocketWatch
+            | CardId::BloodDagger
+            | CardId::MirrorShield
+            | CardId::HeavyWeight
+            | CardId::PolishingCloth
+            | CardId::Bookmark
+            | CardId::ThrowingKnife
+            | CardId::Amulet
+            | CardId::PriceTag
+            | CardId::Receipt
+            | CardId::Firecracker
+            | CardId::IncenseWood
+            | CardId::BalanceScale
+            | CardId::Hourglass
+            | CardId::TripleNeedles
+            | CardId::Chime
+            | CardId::BrassShield
+            | CardId::ForgedDeed
+            | CardId::SkullUrn
+            | CardId::TreasureChest
+            | CardId::LostCrown
+            | CardId::GuardianStatue
+            | CardId::PowderKeg
+            | CardId::HeavyHammer
+            | CardId::ScapegoatDoll
+            | CardId::LuckyMallet
+            | CardId::Guillotine
+            | CardId::ChainBomb
+            | CardId::ForbiddenTome
+            | CardId::Kaleidoscope
+    )
 }
 
 /// Initialize durability on a `Card` if it has `max_durability > 0` and has not yet
