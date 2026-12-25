@@ -2157,6 +2157,7 @@ mod tests {
         assert_eq!(cs9.cards[0].local_cost(), 1);
 
         let mut cs10 = make_combat();
+        cs10.player.energy = 10;
         let _ = spawn_card_into_hand(
             &mut cs10,
             card_pod_from_id(CardId::SpecialOrder, true).unwrap(),
