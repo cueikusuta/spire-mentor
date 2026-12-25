@@ -1729,10 +1729,6 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
 /// `softmax_weight` underflows to exact `0.0` against `EndTurn`.
 const FAST_CURSE_PRIORITY: i16 = END_TURN_PRIORITY + 5_000;
 
-/// Priority assigned to unbeneficial high-penalty statuses in
-/// [`pick_rollout_action_fast`].
-const FAST_STATUS_PRIORITY: i16 = END_TURN_PRIORITY + 4_500;
-
 /// Compute the `i16` rollout priority (lower = play earlier) for one action
 /// inside [`pick_rollout_action_fast`].
 #[inline]
@@ -1752,9 +1748,6 @@ fn fast_action_priority(state: &CombatState, action: &Action, ctx: &HpAwareCtx) 
                 return FAST_CURSE_PRIORITY;
             }
             let base = play_ordering_in(c.card_id, state.player.character, state.game_version);
-            if c.card_type == CardType::Status && base >= 65 {
-                return FAST_STATUS_PRIORITY;
-            }
             if ctx.is_lethal_turn {
                 if c.card_id == CardId::DefendBroker {
                     return LETHAL_DEFEND_PRIORITY;
