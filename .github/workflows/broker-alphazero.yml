@@ -41,8 +41,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: sts2-rs
-      - name: Build broker_balance (release)
+          shared-key: "broker-ab-v1"
+      - name: Build broker_balance (release + x86-64-v3)
         working-directory: sts2-rs
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v3"
         run: cargo build --release -p sts2-runai --example broker_balance
       - name: Prepare seed weights (either warm-start or fresh train)
         working-directory: sts2-rs
@@ -98,6 +101,8 @@ jobs:
           if [ -n "$VN_FILE" ]; then
             export BROKER_VALUENET_PATH="$PWD/$VN_FILE"
           fi
+          STS2_RUNAI_ROLLOUT_DEPTH=200 \
+          STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
           BROKER_WEIGHTS_PATH="$PWD/$WEIGHTS_FILE" \
           BROKER_SEED_OFFSET="$OFFSET" \
           BROKER_OUT_DIR="$PWD/shard_out" \
@@ -138,8 +143,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Cache pip wheels
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-torch-cpu-v1
       - name: Install PyTorch CPU & NumPy
-        run: pip install --no-cache-dir numpy torch --index-url https://download.pytorch.org/whl/cpu
+        run: pip install numpy torch --index-url https://download.pytorch.org/whl/cpu
       - name: Train BrokerValueNet (94 -> 128 -> 64 -> 2)
         run: |
           mkdir -p model_out
@@ -155,6 +165,8 @@ jobs:
           BIN_FILE=$(find work -name "broker_balance" -type f | head -n 1)
           echo "Using binary: $BIN_FILE"
           chmod +x "$BIN_FILE"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 \
+          STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
           BROKER_WEIGHTS_PATH="$PWD/model_out/broker_weights.tsv" \
           BROKER_VALUENET_PATH="$PWD/model_out/broker_valuenet.txt" \
           BROKER_OUT_DIR="$PWD/model_out" \
