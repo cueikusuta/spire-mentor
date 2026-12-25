@@ -157,20 +157,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Cache pip wheels
+      - name: Cache PyTorch CPU venv
+        id: venv-cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-torch-cpu-v1
-      - name: Install PyTorch CPU & NumPy
-        run: pip install numpy torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Train BrokerValueNet (94 -> 128 -> 64 -> 2)
+          path: ~/.venv-az
+          key: ${{ runner.os }}-py311-venv-torch-cpu-v1
+      - name: Install PyTorch CPU & NumPy (venv)
+        if: steps.venv-cache.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv ~/.venv-az
+          ~/.venv-az/bin/pip install --no-cache-dir numpy torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Train BrokerValueNet (94 -> 192 -> 96 -> 2)
         run: |
           mkdir -p model_out
           WEIGHTS_FILE=$(find work -name "broker_weights.tsv" | head -n 1)
           echo "Using weights: $WEIGHTS_FILE"
           cp "$WEIGHTS_FILE" model_out/broker_weights.tsv
-          python3 sts2-rs/scripts/train_broker_valuenet.py \
+          ~/.venv-az/bin/python sts2-rs/scripts/train_broker_valuenet.py \
             --traj-glob "traj_shards/**/traj_*.csv" \
             --out model_out/broker_valuenet.txt \
             --epochs 65 | tee model_out/valuenet_train.log

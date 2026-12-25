@@ -63,11 +63,16 @@ def main() -> None:
         p = Path(fp)
         if p.stat().st_size == 0:
             continue
-        arr = np.loadtxt(fp, delimiter=",", dtype=np.float32)
-        if arr.ndim == 1:
-            arr = arr[None, :]
-        if arr.shape[1] == 96:
-            arrays.append(arr)
+        raw = p.read_text(encoding="utf-8").replace("\n", ",")
+        flat = np.fromstring(raw, sep=",", dtype=np.float32)
+        if flat.size >= 96 and flat.size % 96 == 0:
+            arrays.append(flat.reshape(-1, 96))
+        else:
+            arr = np.loadtxt(fp, delimiter=",", dtype=np.float32)
+            if arr.ndim == 1:
+                arr = arr[None, :]
+            if arr.shape[1] == 96:
+                arrays.append(arr)
     if not arrays:
         raise SystemExit("No valid 96-column trajectory rows loaded.")
 
