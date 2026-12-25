@@ -6712,9 +6712,7 @@ pub fn fast_1ply_pick(
             }
         }
         let mut next = combat.clone();
-        if core_apply(&mut next, act.clone()).is_err() {
-            continue;
-        }
+        let _ = core_apply(&mut next, act.clone());
         let mut val = playout_return(&next, cfg, leaf_eval);
         if matches!(act, Action::EndTurn) && has_playable_card {
             val -= 0.005;
