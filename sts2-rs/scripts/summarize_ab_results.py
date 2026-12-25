@@ -147,8 +147,8 @@ def card_metrics(row):
     n = int(row.get("n", 0))
     off = int(row.get("offered_n", 0))
     pick_n = int(row.get("picked_n", 0))
-    a1_n = int(row.get("a1_n", 0))
-    a1_w = int(row.get("a1_win", 0))
+    a1_n = int(row.get("act1", 0))
+    a1_w = int(row.get("wins", 0))
     win_n = int(row.get("wins", 0))
     score_sum = float(row.get("score_sum", 0.0))
     return {

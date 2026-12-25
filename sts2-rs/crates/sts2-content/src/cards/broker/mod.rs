@@ -1020,7 +1020,6 @@ pub fn install_pool() {
     }
 
     for &id in &[
-        CardId::ExtraTab,
         CardId::CashIn,
         CardId::FlipOver,
         CardId::PawnRedemption,
@@ -1065,8 +1064,9 @@ pub fn install_pool() {
         card_effects::register_card_exhausts(id);
     }
 
-    for &id in &[CardId::KeepStrike, CardId::Safety] {
+    for &id in &[CardId::KeepStrike, CardId::Replica, CardId::Safety] {
         card_effects::register_card_retain(id);
     }
+    card_effects::register_card_ethereal(CardId::Extravaganza);
     card_effects::register_card_unplayable(CardId::BrokerCurse);
 }
