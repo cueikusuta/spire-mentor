@@ -46,8 +46,9 @@ def main() -> None:
     ap.add_argument("--traj-glob", required=True, help="Glob for trajectory CSV files")
     ap.add_argument("--out", required=True, help="Output VN1 weights file path")
     ap.add_argument("--epochs", type=int, default=30)
-    ap.add_argument("--batch-size", type=int, default=512)
+    ap.add_argument("--batch-size", type=int, default=1024)
     ap.add_argument("--lr", type=float, default=1.5e-3)
+    ap.add_argument("--patience", type=int, default=12)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -110,14 +111,18 @@ def main() -> None:
     bs = args.batch_size
     best_loss = math.inf
     best_state = None
+    no_improve = 0
     for ep in range(1, args.epochs + 1):
         model.train()
         perm = torch.randperm(n_train)
+        X_shuf = X_tr_t[perm]
+        yw_shuf = yw_tr_t[perm]
+        yp_shuf = yp_tr_t[perm]
         for start in range(0, n_train, bs):
-            idx = perm[start : start + bs]
-            xb = X_tr_t[idx]
-            ywb = yw_tr_t[idx]
-            ypb = yp_tr_t[idx]
+            end = start + bs
+            xb = X_shuf[start:end]
+            ywb = yw_shuf[start:end]
+            ypb = yp_shuf[start:end]
             opt.zero_grad(set_to_none=True)
             out = model(xb)
             loss = bce(out[:, 0], ywb) + 1.5 * huber(out[:, 1], ypb)
@@ -133,11 +138,17 @@ def main() -> None:
             v_loss = v_bce + 1.5 * v_hub
             probs = torch.sigmoid(vo[:, 0])
             acc = ((probs >= 0.5).float() == yw_va_t).float().mean().item()
-        if v_loss < best_loss:
+        if v_loss < best_loss - 1e-5:
             best_loss = v_loss
             best_state = {k: v.clone() for k, v in model.state_dict().items()}
-        if ep in (1, 5, 10, 15, 20, args.epochs):
+            no_improve = 0
+        else:
+            no_improve += 1
+        if ep in (1, 5, 10, 15, 20, args.epochs) or no_improve == args.patience:
             print(f"Epoch {ep:2d}/{args.epochs} | val_loss={v_loss:.4f} (bce={v_bce:.4f}, huber={v_hub:.4f}) | val_acc={acc*100:.2f}%")
+        if args.patience > 0 and no_improve >= args.patience:
+            print(f"Early stopping at epoch {ep} (best val_loss={best_loss:.4f})")
+            break
 
     if best_state is not None:
         model.load_state_dict(best_state)
