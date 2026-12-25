@@ -360,6 +360,10 @@ pub fn on_player_turn_start(state: &mut CombatState) {
             f(state, mallet as usize, false, true);
         }
     }
+    let cash_adv = player_power_amount(state, PowerKind::CashAdvance);
+    if cash_adv > 0 {
+        state.player.energy = state.player.energy.saturating_add(cash_adv);
+    }
 }
 
 /// Spawn `count` random Shady Goods into the player's hand, automatically applying
@@ -491,20 +495,8 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effectiv
     else {
         return;
     };
-    let is_durability = max_durability(card_id) > 0;
     let is_shady = is_shady_goods(card_id);
 
-    if is_durability {
-        let ins = player_power_amount(state, PowerKind::BreakageInsurance);
-        if ins > 0 {
-            let _ = crate::card_effects::deal_damage_to_all_alive_enemies(
-                state,
-                ins,
-                ValueProps::UNPOWERED,
-                None,
-            );
-        }
-    }
     if is_shady {
         let conn = player_power_amount(state, PowerKind::Connoisseur);
         if conn > 0 {
@@ -516,12 +508,16 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, effectiv
         }
         let bb = player_power_amount(state, PowerKind::BargainBlitz);
         if bb > 0 {
-            let _ = crate::card_effects::deal_damage_to_all_alive_enemies(
-                state,
-                bb,
-                ValueProps::UNPOWERED,
-                None,
-            );
+            if let Some(target_uid) = crate::card_effects::pick_random_alive_enemy(state) {
+                let _ = crate::damage::apply_damage(
+                    state,
+                    crate::hooks::CreatureRef::Player,
+                    target_uid,
+                    bb,
+                    ValueProps::UNPOWERED,
+                    None,
+                );
+            }
         }
     }
     if effective_cost >= 2 {

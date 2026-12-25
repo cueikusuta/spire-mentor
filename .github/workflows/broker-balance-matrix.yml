@@ -38,6 +38,15 @@ on:
         required: true
         default: "64"
         type: string
+      valuenet_run_id:
+        description: "Optional broker-alphazero run ID to download trained ValueNet + weights"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   build-and-train:
@@ -67,15 +76,23 @@ jobs:
 
       - name: Train ML weights & run Post-ML benchmark
         env:
+          GH_TOKEN: ${{ github.token }}
+          VALUENET_RUN_ID: ${{ inputs.valuenet_run_id }}
           BROKER_WEIGHTS_PATH: ${{ github.workspace }}/sts2-rs/train_out/broker_weights.tsv
           BROKER_OUT_DIR: ${{ github.workspace }}/sts2-rs/train_out
         run: |
           mkdir -p "$BROKER_OUT_DIR"
+          if [ -n "$VALUENET_RUN_ID" ]; then
+            gh run download "$VALUENET_RUN_ID" --name broker-alphazero-model --dir "$BROKER_OUT_DIR" || true
+          fi
+          if [ -f "$BROKER_OUT_DIR/broker_valuenet.txt" ]; then
+            export BROKER_VALUENET_PATH="$BROKER_OUT_DIR/broker_valuenet.txt"
+          fi
           if [ "${{ inputs.n_train }}" != "0" ]; then
             ./target/release/examples/broker_balance \
               ml "${{ inputs.n_train }}" 0 "${{ inputs.sims }}" "${{ inputs.eval_eps }}" skip_vanilla \
               | tee "$BROKER_OUT_DIR/train.log"
-          else
+          elif [ ! -f "$BROKER_WEIGHTS_PATH" ]; then
             cp broker_weights.tsv "$BROKER_WEIGHTS_PATH"
           fi
           if [ "${{ inputs.bench_runs }}" != "0" ]; then
@@ -95,7 +112,9 @@ jobs:
           path: |
             sts2-rs/target/release/examples/broker_balance
             sts2-rs/train_out/broker_weights.tsv
+            sts2-rs/train_out/broker_valuenet.txt
             sts2-rs/train_out/*.log
+          if-no-files-found: ignore
           retention-days: 14
 
   eval-matrix:
@@ -123,6 +142,9 @@ jobs:
         run: |
           chmod +x bundle/target/release/examples/broker_balance
           mkdir -p "$BROKER_OUT_DIR"
+          if [ -f "${{ github.workspace }}/bundle/train_out/broker_valuenet.txt" ]; then
+            export BROKER_VALUENET_PATH="${{ github.workspace }}/bundle/train_out/broker_valuenet.txt"
+          fi
           export BROKER_SEED_OFFSET=$((SHARD_IDX * RUNS_PER_SHARD))
           ./bundle/target/release/examples/broker_balance \
             ml 0 "$RUNS_PER_SHARD" "${{ inputs.sims }}" "${{ inputs.eval_eps }}" skip_vanilla \

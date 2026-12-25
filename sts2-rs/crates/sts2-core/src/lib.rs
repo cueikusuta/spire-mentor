@@ -17080,6 +17080,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         PowerKind::Backyard,
         PowerKind::SpecialOrder,
         PowerKind::BreakageInsurance,
+        PowerKind::CashAdvance,
         PowerKind::BlackCard,
         PowerKind::UnlimitedTab,
     ];
@@ -17262,8 +17263,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         score += 0.035 * combat_remaining;
     }
     if state.player.current_hp * 5 <= state.player.max_hp.max(1) * 2
-        && (crate::broker::player_power_amount(state, PowerKind::SilkVeil) > 0
-            || crate::broker::player_power_amount(state, PowerKind::BreakageInsurance) > 0)
+        && crate::broker::player_power_amount(state, PowerKind::SilkVeil) > 0
     {
         score += 0.015 * combat_remaining;
     }

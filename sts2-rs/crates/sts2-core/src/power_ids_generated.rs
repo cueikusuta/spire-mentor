@@ -811,6 +811,8 @@ pub enum PowerKind {
     VipTreatment,
     /// Broker Mod power (`VipElixirPower`).
     VipElixir,
+    /// Broker Mod power (`CashAdvancePower` — 設備投資: +Energy at start of turn).
+    CashAdvance,
 }
 
 impl PowerKind {
@@ -1171,6 +1173,7 @@ impl PowerKind {
             Self::OnARoll => "ON_A_ROLL",
             Self::VipTreatment => "VIP_TREATMENT",
             Self::VipElixir => "VIP_ELIXIR",
+            Self::CashAdvance => "CASH_ADVANCE",
         }
     }
 
@@ -1483,6 +1486,7 @@ impl PowerKind {
             Self::OnARoll,
             Self::VipTreatment,
             Self::VipElixir,
+            Self::CashAdvance,
         ]
     }
 

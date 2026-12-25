@@ -4419,6 +4419,16 @@ fn power_modify_damage_multiplicative(
                 DamageMul::ONE
             }
         }
+        PowerKind::BreakageInsurance => {
+            // Broker Mod `BreakageInsurancePower` (プレミア):
+            // `if dealer != Owner || props.HasFlag(ValueProp.Unpowered) return 1m;`
+            // `return 1m + Amount / 100m;`
+            if owner == Some(ctx.dealer) && ctx.props.is_powered() && power.amount > 0 {
+                DamageMul::new(100 + i64::from(power.amount), 100)
+            } else {
+                DamageMul::ONE
+            }
+        }
         PowerKind::Slow => {
             // C# `SlowPower.ModifyDamageMultiplicative`
             // (decompiled MegaCrit.Sts2.Core.Models.Powers/SlowPower.cs:32-43):
@@ -11387,6 +11397,7 @@ const MODIFY_DAMAGE_MULTIPLICATIVE_KINDS: crate::PowerKindSet = crate::PowerKind
     PowerKind::Hang,
     PowerKind::Weak,
     PowerKind::DoubleDamage,
+    PowerKind::BreakageInsurance,
     PowerKind::Slow,
     PowerKind::Shrink,
     PowerKind::Lethality,

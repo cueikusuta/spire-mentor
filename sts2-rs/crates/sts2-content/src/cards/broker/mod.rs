@@ -402,8 +402,6 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
 
     match card_id {
         CardId::AllIn if kills > 0 => {
-            let d = current_debt(state);
-            let _ = reduce_debt(state, d);
             state.combat_log.extra_card_rewards_this_combat = state
                 .combat_log
                 .extra_card_rewards_this_combat
@@ -414,8 +412,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             let _ = reduce_debt(state, before_living as i32);
         }
         CardId::CashAdvance => {
-            let n = fill_debt(state);
-            state.player.energy = state.player.energy.saturating_add(n * energy.max(1));
+            apply_self_power(state, PowerKind::CashAdvance, energy.max(1));
         }
         CardId::CashOut | CardId::PriceTag => {
             state.player.energy = state.player.energy.saturating_add(energy);
@@ -475,14 +472,33 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::MarginTrading => apply_self_power(state, PowerKind::MarginTrading, effect.max(1)),
         CardId::HaggleDown => apply_self_power(state, PowerKind::HaggleDown, effect.max(1)),
 
+        CardId::BulkPurchase => {
+            let best_uid = state
+                .player
+                .hand
+                .iter()
+                .copied()
+                .filter_map(|uid| {
+                    let c = state.cards.get(uid.0.get() as usize - 1)?;
+                    if c.card_id == CardId::ScatterShot {
+                        return None;
+                    }
+                    let lc = c.local_cost();
+                    (lc > 0).then_some((lc, uid))
+                })
+                .max_by_key(|&(lc, _)| lc)
+                .map(|(_, uid)| uid);
+            if let Some(uid) = best_uid {
+                state.add_card_cost_this_combat(uid, -1);
+            }
+        }
         CardId::Masterpiece
         | CardId::TrickBox
         | CardId::BargainBlitz
         | CardId::MoneyLaundering
         | CardId::BlackDeal
         | CardId::Shakedown
-        | CardId::Safety
-        | CardId::BulkPurchase => {
+        | CardId::Safety => {
             let upg_goods =
                 card_id == CardId::Masterpiece || (card_id == CardId::TrickBox && upgraded);
             let discount = i32::from(card_id == CardId::TrickBox);
@@ -621,7 +637,10 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 state.player.hand.push(uid);
             }
         }
-        CardId::StockSort | CardId::StopLoss => {
+        CardId::StockSort => {
+            open_hand_exhaust_choice(state, 1, None);
+        }
+        CardId::StopLoss => {
             if draw > 0 {
                 let _ = draw_via_state(state, draw);
             }
@@ -826,27 +845,36 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::Layaway => {
-            let mut options = hand_choice_options(state, |c| !card_effects::card_retain_inst(c));
-            if options.is_empty() {
-                options = hand_choice_options(state, |_| true);
-            }
-            match options.len() {
-                0 => {}
-                1 => {
-                    if let Some(uid) = options[0].card_uid {
-                        if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
-                            card_effects::apply_retain_keyword(c);
-                        }
+            if upgraded {
+                for &uid in &state.player.hand {
+                    if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
+                        card_effects::apply_retain_keyword(c);
                     }
                 }
-                _ => {
-                    state.request_card_choice(
-                        sts2_core::ChoiceKind::ApplyRetainInHand,
-                        options,
-                        1,
-                        1,
-                        false,
-                    );
+            } else {
+                let mut options =
+                    hand_choice_options(state, |c| !card_effects::card_retain_inst(c));
+                if options.is_empty() {
+                    options = hand_choice_options(state, |_| true);
+                }
+                match options.len() {
+                    0 => {}
+                    1 => {
+                        if let Some(uid) = options[0].card_uid {
+                            if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
+                                card_effects::apply_retain_keyword(c);
+                            }
+                        }
+                    }
+                    _ => {
+                        state.request_card_choice(
+                            sts2_core::ChoiceKind::ApplyRetainInHand,
+                            options,
+                            1,
+                            1,
+                            false,
+                        );
+                    }
                 }
             }
         }
@@ -992,7 +1020,6 @@ pub fn install_pool() {
     }
 
     for &id in &[
-        CardId::CashAdvance,
         CardId::ExtraTab,
         CardId::CashIn,
         CardId::FlipOver,
@@ -1038,7 +1065,7 @@ pub fn install_pool() {
         card_effects::register_card_exhausts(id);
     }
 
-    for &id in &[CardId::KeepStrike, CardId::CashAdvance, CardId::Safety] {
+    for &id in &[CardId::KeepStrike, CardId::Safety] {
         card_effects::register_card_retain(id);
     }
     card_effects::register_card_unplayable(CardId::BrokerCurse);
