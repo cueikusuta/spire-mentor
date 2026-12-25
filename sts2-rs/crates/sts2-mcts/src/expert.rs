@@ -1724,11 +1724,64 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
     }
 }
 
-/// Zero-allocation O(N) integer-only greedy rollout picker using the
+/// Priority assigned to unbeneficial curses (`BrokerCurse` etc.) in
+/// [`pick_rollout_action_fast`]: sits 5,000 above [`END_TURN_PRIORITY`] so
+/// `softmax_weight` underflows to exact `0.0` against `EndTurn`.
+const FAST_CURSE_PRIORITY: i16 = END_TURN_PRIORITY + 5_000;
+
+/// Priority assigned to unbeneficial high-penalty statuses in
+/// [`pick_rollout_action_fast`].
+const FAST_STATUS_PRIORITY: i16 = END_TURN_PRIORITY + 4_500;
+
+/// Compute the `i16` rollout priority (lower = play earlier) for one action
+/// inside [`pick_rollout_action_fast`].
+#[inline]
+fn fast_action_priority(state: &CombatState, action: &Action, ctx: &HpAwareCtx) -> i16 {
+    match action {
+        Action::PlayCard { .. } | Action::PlayCardAtAlly { .. } => {
+            let (hi, tgt) = action.card_play().expect("a card play");
+            let card = state
+                .player
+                .hand
+                .get(hi as usize)
+                .and_then(|uid| state.cards.get(uid.0.get() as usize - 1));
+            let Some(c) = card else {
+                return NEUTRAL_PRIORITY;
+            };
+            if c.card_type == CardType::Curse || c.card_id == CardId::BrokerCurse {
+                return FAST_CURSE_PRIORITY;
+            }
+            let base = play_ordering_in(c.card_id, state.player.character, state.game_version);
+            if c.card_type == CardType::Status && base >= 65 {
+                return FAST_STATUS_PRIORITY;
+            }
+            if ctx.is_lethal_turn || ctx.is_sustained_pressure {
+                if c.card_id == CardId::DefendBroker {
+                    return LETHAL_DEFEND_PRIORITY;
+                }
+                if c.card_id == CardId::StrikeBroker {
+                    return LETHAL_STRIKE_PRIORITY;
+                }
+            }
+            play_card_priority(state, c, tgt, base, ctx)
+        }
+        Action::ResolveChoice { selection } => {
+            let score = score_resolve_choice_fast(state, selection);
+            (50 - score).clamp(-80, 180) as i16
+        }
+        Action::EndTurn => END_TURN_PRIORITY,
+        _ => NEUTRAL_PRIORITY,
+    }
+}
+
+/// Zero-allocation O(N) stack-softmax rollout picker using the
 /// [`play_ordering_in`] priority table (including the 117-card Broker table),
-/// HP-aware defense/focus-fire context, curse play avoidance, and choice
-/// resolution scoring. Avoids `SmallVec`, `exp()` softmax, and neural-net
-/// forward passes while keeping strong tactical play order.
+/// HP-aware defense/focus-fire context, curse play avoidance (`EndTurn` beats
+/// `BrokerCurse` with exact zero curse weight), and [`Action::ResolveChoice`]
+/// scoring. Uses stack arrays and the memoized [`softmax_weight`] table
+/// (no heap allocation, no `exp()`, no coverage-gate pass, 1 RNG draw) so
+/// MCTS rollouts preserve UCT exploration diversity (`SOFTMAX_TAU = 32`)
+/// without Q-saturation.
 pub fn pick_rollout_action_fast<R: Rng>(
     rng: &mut R,
     state: &CombatState,
@@ -1739,96 +1792,65 @@ pub fn pick_rollout_action_fast<R: Rng>(
         !actions.is_empty(),
         "pick_rollout_action_fast: empty actions"
     );
-    if actions.len() == 1 {
+    let n = actions.len();
+    if n == 1 {
         return 0;
     }
     let ctx = HpAwareCtx::compute(state, incoming);
-    let early_turn = state.round <= 2;
-    let late_turn = state.round >= 6;
-    let mut best_idx = 0usize;
-    let mut best_score = i32::MIN;
-    for (idx, a) in actions.iter().enumerate() {
-        let jitter = (rng.next_u32() & 7) as i32;
-        let score = match a {
-            Action::PlayCard { .. } | Action::PlayCardAtAlly { .. } => {
-                let (hi, tgt) = a.card_play().expect("a card play");
-                let card = state
-                    .player
-                    .hand
-                    .get(hi as usize)
-                    .and_then(|uid| state.cards.get(uid.0.get() as usize - 1));
-                if let Some(c) = card {
-                    let ord = i32::from(play_ordering_in(
-                        c.card_id,
-                        state.player.character,
-                        state.game_version,
-                    ));
-                    if c.card_type == CardType::Curse || c.card_id == CardId::BrokerCurse {
-                        // Never play curses pointlessly ahead of EndTurn (-100).
-                        -150 + jitter
-                    } else if c.card_type == CardType::Status && ord >= 65 {
-                        -130 + jitter
-                    } else {
-                        // Map play_ordering [-20..70] (lower = earlier) -> [240..60] (higher = earlier).
-                        let mut s: i32 = 200 - ord * 2;
-                        if c.local_cost() == 0 && ord < 45 {
-                            s += 12;
-                        }
-                        if ctx.is_lethal_turn || ctx.is_sustained_pressure {
-                            if c.base_block > 0
-                                || is_defend_class(c.card_id)
-                                || c.card_id == CardId::DefendBroker
-                            {
-                                s += 95;
-                            } else if ctx.is_lethal_turn
-                                && (is_strike_basic(c.card_id) || c.card_id == CardId::StrikeBroker)
-                            {
-                                s -= 60;
-                            }
-                        } else if c.base_block > 0 {
-                            if ctx.defend_threat_bonus > 0 {
-                                s += i32::from(ctx.defend_threat_bonus) * 2;
-                            } else if c.card_type == CardType::Skill && ord >= 50 {
-                                // Enemy is not attacking this turn: deprioritize pure basic block.
-                                s -= 35;
-                            }
-                        }
-                        match c.card_type {
-                            CardType::Power => {
-                                if early_turn && !ctx.is_lethal_turn {
-                                    s += 16;
-                                } else if late_turn {
-                                    s -= 20;
-                                }
-                            }
-                            CardType::Attack => {
-                                s += c.base_damage.min(30) / 3;
-                                if let (Some(t), Some(focus)) = (tgt, ctx.lowest_hp_enemy_target) {
-                                    if t == focus {
-                                        s += 26;
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                        s + jitter
-                    }
-                } else {
-                    50 + jitter
-                }
+    if n <= 64 {
+        let mut prios = [0i16; 64];
+        let mut min_p = i16::MAX;
+        for (i, a) in actions.iter().enumerate() {
+            let p = fast_action_priority(state, a, &ctx);
+            prios[i] = p;
+            if p < min_p {
+                min_p = p;
             }
-            Action::ResolveChoice { selection } => {
-                score_resolve_choice_fast(state, selection) + jitter
-            }
-            Action::EndTurn => -100,
-            _ => 10 + jitter,
-        };
-        if score > best_score {
-            best_score = score;
-            best_idx = idx;
         }
+        let mut weights = [0.0f32; 64];
+        let mut total = 0.0f32;
+        for i in 0..n {
+            let w = softmax_weight(i32::from(prios[i]) - i32::from(min_p));
+            weights[i] = w;
+            total += w;
+        }
+        if !total.is_finite() || total <= 0.0 {
+            return rng.gen_range(0..n);
+        }
+        let mut x = rng.gen::<f32>() * total;
+        for (i, &w) in weights[..n].iter().enumerate() {
+            x -= w;
+            if x <= 0.0 {
+                return i;
+            }
+        }
+        n - 1
+    } else {
+        let mut min_p = i16::MAX;
+        for a in actions {
+            let p = fast_action_priority(state, a, &ctx);
+            if p < min_p {
+                min_p = p;
+            }
+        }
+        let mut total = 0.0f32;
+        for a in actions {
+            let p = fast_action_priority(state, a, &ctx);
+            total += softmax_weight(i32::from(p) - i32::from(min_p));
+        }
+        if !total.is_finite() || total <= 0.0 {
+            return rng.gen_range(0..n);
+        }
+        let mut x = rng.gen::<f32>() * total;
+        for (i, a) in actions.iter().enumerate() {
+            let p = fast_action_priority(state, a, &ctx);
+            x -= softmax_weight(i32::from(p) - i32::from(min_p));
+            if x <= 0.0 {
+                return i;
+            }
+        }
+        n - 1
     }
-    best_idx
 }
 
 pub fn pick_rollout_action_incoming<R: Rng>(
