@@ -1597,6 +1597,77 @@ pub fn pick_rollout_action_with<R: Rng>(
 /// the `incoming` way ([`crate::MctsConfig::effective_incoming`]): it moves
 /// the HP-aware arms (lethal turn, sustained pressure, the graded Defend
 /// bonus). At [`IncomingDamage::Base`] it is [`pick_rollout_action_with`].
+/// Zero-allocation O(N) integer-only greedy rollout picker designed for custom
+/// characters (such as Broker) not covered by the STS1 `play_ordering` table.
+/// Avoids `SmallVec`, `exp()` softmax, and neural-net forward passes, and never
+/// randomly picks `EndTurn` while playable cards remain.
+pub fn pick_rollout_action_fast<R: Rng>(
+    rng: &mut R,
+    state: &CombatState,
+    actions: &[Action],
+    incoming: IncomingDamage,
+) -> usize {
+    assert!(!actions.is_empty(), "pick_rollout_action_fast: empty actions");
+    if actions.len() == 1 {
+        return 0;
+    }
+    let ctx = HpAwareCtx::compute(state, incoming);
+    let need_block = ctx.defend_threat_bonus > 0;
+    let early_turn = state.round <= 2;
+    let mut best_idx = 0usize;
+    let mut best_score = i32::MIN;
+    for (idx, a) in actions.iter().enumerate() {
+        let jitter = (rng.next_u32() & 7) as i32;
+        let score = match a {
+            Action::PlayCard { .. } | Action::PlayCardAtAlly { .. } => {
+                let (hi, tgt) = a.card_play().expect("a card play");
+                let card = state
+                    .player
+                    .hand
+                    .get(hi as usize)
+                    .and_then(|uid| state.cards.get(uid.0.get() as usize - 1));
+                if let Some(c) = card {
+                    let mut s: i32 = 100;
+                    if c.local_cost() <= 0 {
+                        s += 35;
+                    }
+                    match c.card_type {
+                        CardType::Power => {
+                            s += if early_turn { 45 } else { 15 };
+                        }
+                        CardType::Skill => {
+                            if c.base_block > 0 && need_block {
+                                s += 30 + i32::from(ctx.defend_threat_bonus).min(40);
+                            } else {
+                                s += 15;
+                            }
+                        }
+                        CardType::Attack => {
+                            s += 25 + c.base_damage.min(30);
+                            if let (Some(t), Some(focus)) = (tgt, ctx.lowest_hp_enemy_target) {
+                                if t == focus {
+                                    s += 18;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    s + jitter
+                } else {
+                    50 + jitter
+                }
+            }
+            Action::EndTurn => -100,
+            _ => 10 + jitter,
+        };
+        if score > best_score {
+            best_score = score;
+            best_idx = idx;
+        }
+    }
+    best_idx
+}
+
 pub fn pick_rollout_action_incoming<R: Rng>(
     rng: &mut R,
     state: &CombatState,
@@ -2753,6 +2824,11 @@ pub enum RolloutPolicyKind {
     /// unchanged (all five characters ship a net today). The deployed honest
     /// dialect selects it ([`crate::MctsConfig::apply_mode_dialect`]).
     Net,
+    /// Zero-allocation O(N) integer-only greedy rollout picker designed for
+    /// custom characters (e.g. Broker) outside the STS1 `play_ordering` table.
+    /// Plays 0-cost/Power/Block/focus-fire Attacks and never randomly ends turn
+    /// while playable cards remain.
+    FastGreedy,
 }
 
 #[cfg(test)]

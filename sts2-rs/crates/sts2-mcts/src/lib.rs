@@ -2812,6 +2812,15 @@ impl<P: Policy> Mcts<P> {
         tree.node_mut(root).search_hash = sts2_core::search_hash(&root_state_clone);
         tree.node_mut(root).realized = Some(Box::new(root_state_clone));
         let rng = Xoshiro256PlusPlus::seed_from_u64(config.seed);
+        // Wave 4 perf: size the open-addressing TT proportionally to `max_simulations`
+        // (keeping load factor < 15%, min 256 slots = 4 KiB L1-resident, max CHANCE_TT_SIZE_LOG2 = 1 MiB)
+        // instead of allocating & zero-filling 1 MiB on every single card play at low sims.
+        let tt_log2 = (config.max_simulations as usize)
+            .saturating_mul(16)
+            .max(256)
+            .next_power_of_two()
+            .trailing_zeros()
+            .min(crate::tt::CHANCE_TT_SIZE_LOG2);
         Self {
             config,
             tree,
@@ -2820,9 +2829,7 @@ impl<P: Policy> Mcts<P> {
             sim_index: 0,
             root_stats: Vec::new(),
             #[allow(clippy::disallowed_methods)]
-            transposition: Some(TranspositionTable::with_log2(
-                crate::tt::CHANCE_TT_SIZE_LOG2,
-            )),
+            transposition: Some(TranspositionTable::with_log2(tt_log2)),
             nodes_allocated: 0,
             illegal_root_actions: 0,
             tree_q_sum: 0.0,
@@ -6605,6 +6612,9 @@ fn rollout(
                 cfg.rollout_end_turn_priority,
                 incoming,
             ),
+            RolloutPolicyKind::FastGreedy => {
+                expert::pick_rollout_action_fast(rng, state, &acts, incoming)
+            }
         };
         let action = acts[idx].clone();
         let _ = core_apply(state, action);
@@ -6718,6 +6728,9 @@ pub fn sample_rollout_leaf_state(
             ),
             RolloutPolicyKind::Net => {
                 rollout_net::pick(rng, state, &acts, expert::END_TURN_PRIORITY)
+            }
+            RolloutPolicyKind::FastGreedy => {
+                expert::pick_rollout_action_fast(rng, state, &acts, enemy_eval::IncomingDamage::Base)
             }
         };
         let action = acts[idx].clone();

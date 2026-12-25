@@ -759,6 +759,12 @@ pub struct MctsCombatPolicy<M> {
     /// advisor runs with `--threads N` — so its win-rate cost can be
     /// measured here.
     combat_threads: u32,
+    /// Wave 2 perf: env knobs cached once in `new` instead of calling `std::env::var`
+    /// 5 times on every single combat decision under Rayon parallelism.
+    cached_rollout_depth: u32,
+    cached_terminal_mode: sts2_mcts::TerminalEvalMode,
+    cached_leaf_eval: LeafEval,
+    cached_hidden_info: sts2_mcts::HiddenInfoMode,
 }
 
 /// What the turn-plan root filter did at one combat decision (GH #830),
@@ -1568,6 +1574,7 @@ fn parse_mcts_overrides(env_value: Option<&str>) -> MctsKnobOverrides {
                 out.rollout_policy = Some(match val {
                     "heuristic" => sts2_mcts::RolloutPolicyKind::Heuristic,
                     "uniform" => sts2_mcts::RolloutPolicyKind::Uniform,
+                    "fast" => sts2_mcts::RolloutPolicyKind::FastGreedy,
                     "net" => {
                         // Load (or fail) a STS2_ROLLOUT_NET file now, at
                         // policy construction, not inside the first rollout
@@ -1803,6 +1810,25 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
             combat_threads: resolve_combat_threads(
                 std::env::var("STS2_RUNAI_COMBAT_THREADS").ok().as_deref(),
             ),
+            cached_rollout_depth: std::env::var("STS2_RUNAI_ROLLOUT_DEPTH")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(COMBAT_ROLLOUT_DEPTH),
+            cached_terminal_mode: match std::env::var("STS2_RUNAI_TERMINAL_MODE").ok().as_deref() {
+                Some("binary") => sts2_mcts::TerminalEvalMode::Binary,
+                Some("richloss") => sts2_mcts::TerminalEvalMode::RichLoss,
+                Some("richboth") => sts2_mcts::TerminalEvalMode::RichBoth,
+                _ => MctsConfig::default().terminal_eval_mode,
+            },
+            cached_leaf_eval: match std::env::var("STS2_RUNAI_LEAF").ok().as_deref() {
+                Some("texel") => LeafEval::Texel,
+                Some("texelwide") => LeafEval::TexelWide,
+                Some("learned") => LeafEval::Learned(combat_net_from_env().unwrap_or_else(|| {
+                    panic!("STS2_RUNAI_LEAF=learned requires STS2_RUNAI_COMBAT_NET")
+                })),
+                _ => resolve_leaf_eval(budget.leaf),
+            },
+            cached_hidden_info: deployed_hidden_info(),
         }
     }
 
@@ -2461,51 +2487,10 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
         seed: u64,
         character: Option<CharacterId>,
     ) -> (MctsConfig, LeafEval) {
-        // Combat-search value-study ablation knobs. Absent env ⇒ deployed
-        // defaults (depth 200, RichBoth terminals, budget's TexelWide leaf), so
-        // production behavior is byte-identical unless a knob is explicitly set.
-        let rollout_depth = std::env::var("STS2_RUNAI_ROLLOUT_DEPTH")
-            .ok()
-            .and_then(|v| v.parse::<u32>().ok())
-            .unwrap_or(COMBAT_ROLLOUT_DEPTH);
-        let terminal_mode = match std::env::var("STS2_RUNAI_TERMINAL_MODE").ok().as_deref() {
-            Some("binary") => sts2_mcts::TerminalEvalMode::Binary,
-            Some("richloss") => sts2_mcts::TerminalEvalMode::RichLoss,
-            Some("richboth") => sts2_mcts::TerminalEvalMode::RichBoth,
-            _ => MctsConfig::default().terminal_eval_mode,
-        };
-        let leaf_eval = match std::env::var("STS2_RUNAI_LEAF").ok().as_deref() {
-            // Explicit STS2_RUNAI_LEAF wins over the net env so an A/B
-            // can flip the leaf off without unsetting the asset path.
-            Some("texel") => LeafEval::Texel,
-            Some("texelwide") => LeafEval::TexelWide,
-            Some("learned") => LeafEval::Learned(combat_net_from_env().unwrap_or_else(|| {
-                panic!("STS2_RUNAI_LEAF=learned requires STS2_RUNAI_COMBAT_NET")
-            })),
-            _ => resolve_leaf_eval(self.budget.leaf),
-        };
-        // Honest-search gate (bead `sts2-rs-vqckz` F0 / `sts2-rs-i8bgu` F1 /
-        // `sts2-rs-09x5n` F2). Unlike the knobs above, an unrecognized value
-        // PANICS instead of silently falling back to the deployed default.
-        // This flag exists specifically to gate multi-hour
-        // honest-vs-clairvoyant measurement campaigns (plan
-        // `docs/plans/2026-07-12-clairvoyance-removal-plan.md` G1/G2/G4); a
-        // typo silently collapsing away from the deployed default would
-        // poison such a run without any signal that it happened. Every
-        // other ablation knob here is a value-study convenience where a
-        // silent fallback to "deployed behavior" is the safe choice — this
-        // one is not.
-        //
-        // Honest-by-default per the G4 bless (2026-07-12,
-        // `docs/plans/2026-07-12-clairvoyance-removal-plan.md`): unset now
-        // resolves to `BeliefDraw`, the champion of the G2 3-way A/B
-        // (release-2000: clairvoyant 40.35%, F0/RootScramble 13.65%,
-        // F2/BeliefDraw-retuned 17.40%, +3.75pp over F0, p=4.7e-5). The F2
-        // retune (c_puct/draw_widening_c below) applies automatically since
-        // it's keyed on the resolved mode, not on env presence. Rollback:
-        // set `STS2_RUNAI_HONEST=0` to restore the old (leaky) Clairvoyant
-        // default for an ablation or emergency revert.
-        let hidden_info = deployed_hidden_info();
+        let rollout_depth = self.cached_rollout_depth;
+        let terminal_mode = self.cached_terminal_mode;
+        let leaf_eval = self.cached_leaf_eval.clone();
+        let hidden_info = self.cached_hidden_info;
         let mut config = mcts_config_for(hidden_info, sims, seed, rollout_depth, terminal_mode);
         // Per-run tie-band + loss-gradient + root-guard overrides
         // (`STS2_RUNAI_TIE_EPS` / `STS2_RUNAI_LOSS_GRADIENT` /
@@ -2546,7 +2531,7 @@ impl<M: RunPolicy> MctsCombatPolicy<M> {
     /// layer only there.
     #[must_use]
     pub fn ironclad_layer_on(&self) -> bool {
-        deployed_hidden_info() == sts2_mcts::HiddenInfoMode::BeliefDraw
+        self.cached_hidden_info == sts2_mcts::HiddenInfoMode::BeliefDraw
             || self.overrides.belief_dialect == Some(true)
     }
 
