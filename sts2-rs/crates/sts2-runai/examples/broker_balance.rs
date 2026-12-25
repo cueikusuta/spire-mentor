@@ -2269,18 +2269,28 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
 fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bool) {
     let boss_sims = sims * 2;
     let test_seeds: Vec<i32> = (1001..=1064).collect();
+    let skip_heldout = std::env::var("BROKER_SKIP_HELDOUT")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let skip_500_eval = std::env::var("BROKER_SKIP_500_EVAL")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
 
     println!("=== PHASE 3: BROKER FULL-GAME ML OPTIMIZATION & CARD BALANCE (sims={sims}/{boss_sims}) ===");
     let mut weights = BrokerWeights::default();
 
     // 1. Pre-training baseline on held-out test seeds
-    let t0 = Instant::now();
-    let pre_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
-    let pre_score = summarize_runs(
-        "Held-out Test (Pre-ML)",
-        &pre_runs,
-        t0.elapsed().as_secs_f64(),
-    );
+    let pre_score = if skip_heldout {
+        0.0
+    } else {
+        let t0 = Instant::now();
+        let pre_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
+        summarize_runs(
+            "Held-out Test (Pre-ML)",
+            &pre_runs,
+            t0.elapsed().as_secs_f64(),
+        )
+    };
 
     // 2. 5-epoch iterative policy learning + Stage-2 high-sim refinement epoch
     weights.skip_bias = 0.04;
@@ -2489,84 +2499,85 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
     }
 
     // 3. Post-training evaluation on same held-out test seeds (1001..=1064)
-    let t1 = Instant::now();
-    let post_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
-    let post_score = summarize_runs(
-        "Held-out Test (Post-ML)",
-        &post_runs,
-        t1.elapsed().as_secs_f64(),
-    );
-    println!(
-        "  => Held-out ML lift: {:+.2} progress score",
-        post_score - pre_score
-    );
-
-    // 3b. Higher-budget MCTS (100/200) comparison on same held-out seeds (1001..=1064):
-    //     Post-ML Broker vs Vanilla Ironclad / Silent / Defect
-    println!("\n=== HELD-OUT HEAD-TO-HEAD (seeds 1001..=1064, n=64, A0, MCTS 100/200) ===");
-    let t_b = Instant::now();
-    let post_runs_100 = eval_batch(&test_seeds, &weights, 0.0, 100, 200);
-    summarize_runs(
-        "Broker (Post-ML 100/200)",
-        &post_runs_100,
-        t_b.elapsed().as_secs_f64(),
-    );
-    let t_b250 = Instant::now();
-    let post_runs_250 = eval_batch(&test_seeds, &weights, 0.0, 250, 600);
-    summarize_runs(
-        "Broker (Post-ML 250/600)",
-        &post_runs_250,
-        t_b250.elapsed().as_secs_f64(),
-    );
-    if global_valuenet().is_some() {
-        let t_b500 = Instant::now();
-        let post_runs_500 = eval_batch(&test_seeds, &weights, 0.0, 500, 1200);
-        summarize_runs(
-            "Broker (Post-ML 500/1200)",
-            &post_runs_500,
-            t_b500.elapsed().as_secs_f64(),
+    if !skip_heldout {
+        let t1 = Instant::now();
+        let post_runs = eval_batch(&test_seeds, &weights, 0.0, sims, boss_sims);
+        let post_score = summarize_runs(
+            "Held-out Test (Post-ML)",
+            &post_runs,
+            t1.elapsed().as_secs_f64(),
         );
-    }
-    if !skip_vanilla {
-        for (vname, vch) in [
-            ("Ironclad", CharacterId::Ironclad),
-            ("Silent", CharacterId::Silent),
-            ("Defect", CharacterId::Defect),
-            ("Regent", CharacterId::Regent),
-            ("Necrobinder", CharacterId::Necrobinder),
-        ] {
-            let tv = Instant::now();
-            let cells: Vec<CellSpec> = test_seeds
-                .iter()
-                .map(|&seed| CellSpec {
-                    seed,
-                    character: vch,
-                    ascension: 0,
-                    policy: PolicyKind::Heuristic,
-                    combat: CombatBudgetKind::EvalStrong,
-                    sims_override: Some(100),
-                    boss_sims_override: Some(200),
-                    max_steps: 12000,
-                    livelock_stall_limit: 350,
-                    act1: Act1Choice::Roll,
-                    game_version: GameVersion::default(),
-                    game_mode: GameMode::Standard,
-                    audit: false,
-                    ablate: None,
-                })
-                .collect();
-            let res = run_panel(&cells, 0);
-            let rows: Vec<_> = res.into_iter().map(|(r, _)| r).collect();
-            let ok = rows
-                .iter()
-                .filter(|r| r.outcome == "won" || r.outcome == "lost")
-                .count();
-            let a1 = rows.iter().filter(|r| r.won || r.act_index >= 2).count();
-            let a2 = rows.iter().filter(|r| r.won || r.act_index >= 3).count();
-            let wn = rows.iter().filter(|r| r.won).count();
-            let avg_r =
-                rows.iter().map(|r| r.final_relics as f64).sum::<f64>() / rows.len().max(1) as f64;
-            println!(
+        println!(
+            "  => Held-out ML lift: {:+.2} progress score",
+            post_score - pre_score
+        );
+
+        // 3b. Higher-budget MCTS (100/200) comparison on same held-out seeds (1001..=1064):
+        //     Post-ML Broker vs Vanilla Ironclad / Silent / Defect
+        println!("\n=== HELD-OUT HEAD-TO-HEAD (seeds 1001..=1064, n=64, A0, MCTS 100/200) ===");
+        let t_b = Instant::now();
+        let post_runs_100 = eval_batch(&test_seeds, &weights, 0.0, 100, 200);
+        summarize_runs(
+            "Broker (Post-ML 100/200)",
+            &post_runs_100,
+            t_b.elapsed().as_secs_f64(),
+        );
+        let t_b250 = Instant::now();
+        let post_runs_250 = eval_batch(&test_seeds, &weights, 0.0, 250, 600);
+        summarize_runs(
+            "Broker (Post-ML 250/600)",
+            &post_runs_250,
+            t_b250.elapsed().as_secs_f64(),
+        );
+        if global_valuenet().is_some() && !skip_500_eval {
+            let t_b500 = Instant::now();
+            let post_runs_500 = eval_batch(&test_seeds, &weights, 0.0, 500, 1200);
+            summarize_runs(
+                "Broker (Post-ML 500/1200)",
+                &post_runs_500,
+                t_b500.elapsed().as_secs_f64(),
+            );
+        }
+        if !skip_vanilla {
+            for (vname, vch) in [
+                ("Ironclad", CharacterId::Ironclad),
+                ("Silent", CharacterId::Silent),
+                ("Defect", CharacterId::Defect),
+                ("Regent", CharacterId::Regent),
+                ("Necrobinder", CharacterId::Necrobinder),
+            ] {
+                let tv = Instant::now();
+                let cells: Vec<CellSpec> = test_seeds
+                    .iter()
+                    .map(|&seed| CellSpec {
+                        seed,
+                        character: vch,
+                        ascension: 0,
+                        policy: PolicyKind::Heuristic,
+                        combat: CombatBudgetKind::EvalStrong,
+                        sims_override: Some(100),
+                        boss_sims_override: Some(200),
+                        max_steps: 12000,
+                        livelock_stall_limit: 350,
+                        act1: Act1Choice::Roll,
+                        game_version: GameVersion::default(),
+                        game_mode: GameMode::Standard,
+                        audit: false,
+                        ablate: None,
+                    })
+                    .collect();
+                let res = run_panel(&cells, 0);
+                let rows: Vec<_> = res.into_iter().map(|(r, _)| r).collect();
+                let ok = rows
+                    .iter()
+                    .filter(|r| r.outcome == "won" || r.outcome == "lost")
+                    .count();
+                let a1 = rows.iter().filter(|r| r.won || r.act_index >= 2).count();
+                let a2 = rows.iter().filter(|r| r.won || r.act_index >= 3).count();
+                let wn = rows.iter().filter(|r| r.won).count();
+                let avg_r = rows.iter().map(|r| r.final_relics as f64).sum::<f64>()
+                    / rows.len().max(1) as f64;
+                println!(
                 "[{:<26}] n={} ({:5.1}s) | ok={ok} | Act1={:5.1}% | Act2={:5.1}% | Win={:5.1}% | relics={avg_r:.1}",
                 format!("{vname} (Vanilla 100/200)"),
                 rows.len(),
@@ -2575,6 +2586,7 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
                 100.0 * a2 as f64 / rows.len().max(1) as f64,
                 100.0 * wn as f64 / rows.len().max(1) as f64,
             );
+            }
         }
     }
 

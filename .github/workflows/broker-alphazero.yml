@@ -23,6 +23,10 @@ on:
         description: "Optional previous GHA run ID to warm-start ValueNet + weights (for Gen 2+)"
         required: false
         default: ""
+      skip_500_eval:
+        description: "Skip 500/1200 held-out tier (still runs 100/200 and 250/600)"
+        required: false
+        default: "true"
 
 permissions:
   contents: read
@@ -37,12 +41,21 @@ jobs:
       shard_matrix: ${{ steps.mkmatrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
+      - name: Restore cached broker_balance binary
+        id: bin-cache
+        uses: actions/cache@v4
+        with:
+          path: sts2-rs/target/release/examples/broker_balance
+          key: broker-balance-bin-x86v3-${{ hashFiles('sts2-rs/Cargo.toml', 'sts2-rs/Cargo.lock', 'sts2-rs/crates/**/*.rs') }}
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.bin-cache.outputs.cache-hit != 'true'
       - uses: Swatinem/rust-cache@v2
+        if: steps.bin-cache.outputs.cache-hit != 'true'
         with:
           workspaces: sts2-rs
           shared-key: "broker-ab-v1"
       - name: Build broker_balance (release + x86-64-v3)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
         working-directory: sts2-rs
         env:
           RUSTFLAGS: "-C target-cpu=x86-64-v3"
@@ -101,6 +114,7 @@ jobs:
           if [ -n "$VN_FILE" ]; then
             export BROKER_VALUENET_PATH="$PWD/$VN_FILE"
           fi
+          BROKER_SKIP_HELDOUT=1 \
           STS2_RUNAI_ROLLOUT_DEPTH=200 \
           STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
           BROKER_WEIGHTS_PATH="$PWD/$WEIGHTS_FILE" \
@@ -165,6 +179,7 @@ jobs:
           BIN_FILE=$(find work -name "broker_balance" -type f | head -n 1)
           echo "Using binary: $BIN_FILE"
           chmod +x "$BIN_FILE"
+          BROKER_SKIP_500_EVAL="${{ github.event.inputs.skip_500_eval }}" \
           STS2_RUNAI_ROLLOUT_DEPTH=200 \
           STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
           BROKER_WEIGHTS_PATH="$PWD/model_out/broker_weights.tsv" \
