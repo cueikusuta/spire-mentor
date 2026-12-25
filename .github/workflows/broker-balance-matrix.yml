@@ -69,12 +69,83 @@ jobs:
           shared-key: "broker-ab-v1"
 
       - name: Apply balance preset
+        if: inputs.preset != 'speedbench'
         run: python3 scripts/apply_balance_preset.py "${{ inputs.preset }}"
 
-      - name: Build broker_balance (release)
+      - name: Build broker_balance (release + x86-64-v3 + mimalloc)
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v3"
         run: cargo build --release -p sts2-runai --example broker_balance
 
+      - name: Run speedbench comparison suite
+        if: inputs.preset == 'speedbench'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALUENET_RUN_ID: ${{ inputs.valuenet_run_id }}
+          N_RUNS: ${{ inputs.runs_per_shard }}
+          BROKER_OUT_DIR: ${{ github.workspace }}/sts2-rs/train_out
+        run: |
+          mkdir -p "$BROKER_OUT_DIR"
+          if [ -n "$VALUENET_RUN_ID" ]; then
+            gh run download "$VALUENET_RUN_ID" --name broker-alphazero-model --dir "$BROKER_OUT_DIR" || true
+          fi
+          export BROKER_WEIGHTS_PATH="$BROKER_OUT_DIR/broker_weights.tsv"
+          if [ ! -f "$BROKER_WEIGHTS_PATH" ]; then
+            export BROKER_WEIGHTS_PATH="$PWD/broker_weights.tsv"
+          fi
+          if [ -f "$BROKER_OUT_DIR/broker_valuenet.txt" ]; then
+            export BROKER_VALUENET_PATH="$BROKER_OUT_DIR/broker_valuenet.txt"
+          fi
+          BIN="./target/release/examples/broker_balance"
+          LOG="$BROKER_OUT_DIR/speedbench.log"
+          : > "$LOG"
+
+          echo "=== [1] BASELINE (depth=200, rollout=net, early_stop=0, tree_reuse=0) ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=net,early_stop=0,tree_reuse=0" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [2] OPT-1: rollout=heuristic, depth=200, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [3] OPT-2: rollout=heuristic, depth=12, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=12 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [4] OPT-3: rollout=heuristic, depth=6, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [5] OPT-4: pure leaf eval (depth=0), early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [6] OPT-5: pure leaf eval (depth=0), sims=60, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 60 0.00 | tee -a "$LOG"
+
+          echo "=== [7] OPT-6: rollout=uniform, depth=8, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=8 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=uniform,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [8] OPT-7: depth=0 + clairvoyant (HONEST=0), sims=30, early_stop=1, tree_reuse=1 ===" | tee -a "$LOG"
+          STS2_RUNAI_HONEST=0 STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench "$N_RUNS" 30 0.00 | tee -a "$LOG"
+
+          echo "=== [9] HIGH-SIMS BASELINE (16 runs, sims=250, depth=200, rollout=net) ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=net,early_stop=0,tree_reuse=0" \
+            "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
+
+          echo "=== [10] HIGH-SIMS OPT (16 runs, sims=250, depth=0, early_stop=1, tree_reuse=1) ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=0 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
+
+          echo "=== [11] HIGH-SIMS OPT (16 runs, sims=250, depth=6, rollout=heuristic, early_stop=1, tree_reuse=1) ===" | tee -a "$LOG"
+          STS2_RUNAI_ROLLOUT_DEPTH=6 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=heuristic,early_stop=1,tree_reuse=1" \
+            "$BIN" speedbench 16 250 0.00 | tee -a "$LOG"
+
       - name: Train ML weights & run Post-ML benchmark
+        if: inputs.preset != 'speedbench'
         env:
           GH_TOKEN: ${{ github.token }}
           VALUENET_RUN_ID: ${{ inputs.valuenet_run_id }}
@@ -103,7 +174,11 @@ jobs:
       - name: Generate shard matrix list
         id: gen-shards
         run: |
-          python3 -c "import json; n=max(1,min(100,int('${{ inputs.shards }}'))); print('shard_list='+json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.preset }}" = "speedbench" ]; then
+            echo 'shard_list=[]' >> "$GITHUB_OUTPUT"
+          else
+            python3 -c "import json; n=max(1,min(100,int('${{ inputs.shards }}'))); print('shard_list='+json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload binary and trained weights
         uses: actions/upload-artifact@v4
@@ -120,6 +195,7 @@ jobs:
   eval-matrix:
     name: Eval Shard ${{ matrix.shard }}
     needs: build-and-train
+    if: inputs.preset != 'speedbench'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
