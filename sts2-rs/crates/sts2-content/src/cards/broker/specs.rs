@@ -270,7 +270,7 @@ pub const fn installment() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 5,
+        base_block: 6,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -334,7 +334,7 @@ pub const fn ward_off() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 7,
+        base_block: 8,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -398,7 +398,7 @@ pub const fn layaway() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Common,
         base_damage: 0,
-        base_block: 9,
+        base_block: 10,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -589,7 +589,7 @@ pub const fn clearance_sale() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 9,
+        base_damage: 10,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -701,7 +701,7 @@ pub const fn write_off() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 16,
+        base_damage: 14,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -798,7 +798,7 @@ pub const fn pawn_redemption() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
-        base_block: 8,
+        base_block: 9,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -1161,13 +1161,13 @@ pub const fn extravaganza() -> CardSpec {
     CardSpec {
         id: CardId::Extravaganza,
         name: "EXTRAVAGANZA",
-        cost: 1,
+        cost: 2,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::ETHEREAL.union(CardKeywords::EXHAUST),
+        keywords: CardKeywords::EXHAUST,
         ..CardSpec::base()
     }
 }
@@ -1886,10 +1886,10 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
             keywords: None,
         }),
         CardId::Extravaganza => Some(CardUpgradeDelta {
-            cost: None,
+            cost: Some(1),
             base_damage: None,
             base_block: None,
-            keywords: Some(CardKeywords::EXHAUST),
+            keywords: None,
         }),
         CardId::StrikeBroker => Some(CardUpgradeDelta {
             cost: None,
@@ -1966,7 +1966,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::Installment => Some(CardUpgradeDelta {
             cost: None,
             base_damage: None,
-            base_block: Some(7),
+            base_block: Some(8),
             keywords: None,
         }),
         CardId::HushMoney => Some(CardUpgradeDelta {
@@ -1990,7 +1990,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::WardOff => Some(CardUpgradeDelta {
             cost: None,
             base_damage: None,
-            base_block: Some(10),
+            base_block: Some(11),
             keywords: None,
         }),
         CardId::PolishUp => Some(CardUpgradeDelta {
@@ -2008,7 +2008,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::Layaway => Some(CardUpgradeDelta {
             cost: None,
             base_damage: None,
-            base_block: Some(11),
+            base_block: Some(12),
             keywords: None,
         }),
         CardId::SilkVeil => Some(CardUpgradeDelta {
@@ -2025,7 +2025,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::ClearanceSale => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(12),
+            base_damage: Some(13),
             base_block: None,
             keywords: None,
         }),
@@ -2043,7 +2043,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::WriteOff => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(20),
+            base_damage: Some(18),
             base_block: None,
             keywords: None,
         }),
@@ -2062,7 +2062,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::PawnRedemption => Some(CardUpgradeDelta {
             cost: None,
             base_damage: None,
-            base_block: Some(11),
+            base_block: Some(12),
             keywords: None,
         }),
         CardId::CurseReturn => Some(CardUpgradeDelta {

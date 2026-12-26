@@ -1155,7 +1155,7 @@ fn test_audit_e2e_regressions() {
         );
         let ex_b = card_pod_from_id(CardId::Extravaganza, false).unwrap();
         let ex_u = card_pod_from_id(CardId::Extravaganza, true).unwrap();
-        assert!(card_ethereal_inst(&ex_b) && card_exhausts_inst(&ex_b));
+        assert!(!card_ethereal_inst(&ex_b) && card_exhausts_inst(&ex_b));
         assert!(
             !card_ethereal_inst(&ex_u) && card_exhausts_inst(&ex_u),
             "Extravaganza+ drops ETHEREAL but keeps EXHAUST"
