@@ -681,7 +681,7 @@ impl BrokerMetaPolicy {
                 .get(&cid)
                 .unwrap_or(&0.0);
         // Card-type-aware duplicate penalty: only truly non-stacking Powers suffer sharp 2nd-copy penalty;
-        // stackable engine Powers (CompoundInterest, Backyard, Connoisseur, MarginTrading, FireSale, VipTreatment, etc.) stay lightly penalized.
+        // stackable engine Powers (CompoundInterest, Backyard, Connoisseur, HaggleDown, FireSale, VipTreatment, etc.) stay lightly penalized.
         let copies = deck.iter().filter(|(id, _)| *id == cid).count();
         let is_non_stacking_power = matches!(
             cid,

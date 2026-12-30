@@ -133,9 +133,12 @@ fn broker_option_adjustment(
     if combat.player.character != Some(CharacterId::Broker) {
         return 0.0;
     }
-    let dir = match kind_direction(kind) {
-        Some(d) => d,
-        None => return 0.0,
+    let dir = match kind {
+        ChoiceKind::UpgradeInHand => Dir::Max,
+        _ => match kind_direction(kind) {
+            Some(d) => d,
+            None => return 0.0,
+        },
     };
     let mut adj = 0.0;
 
@@ -152,10 +155,7 @@ fn broker_option_adjustment(
     if max_dur > 0 {
         let cur_dur = opt
             .card_uid
-            .and_then(|uid| {
-                let idx = (uid.0.get() as usize).checked_sub(1)?;
-                combat.cards.get(idx)
-            })
+            .and_then(|uid| sts2_core::card_by_uid(&combat.cards, uid))
             .map(|c| c.combat_var(VarKey::BrokerDurability))
             .unwrap_or(max_dur);
         let rough = combat.player_power_amount(PowerKind::RoughHandling);

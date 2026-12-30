@@ -1281,7 +1281,6 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         CardId::BlackDeal
         | CardId::CashOut
         | CardId::ExtraTab
-        | CardId::UnlimitedTab
         | CardId::PreOpen
         | CardId::Extravaganza
         | CardId::Sorting
@@ -1322,7 +1321,6 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::DoubleContract
         | CardId::CurseBurst
         | CardId::FireSale
-        | CardId::MarginTrading
         | CardId::Tsukumogami => -5,
         // 0: high-cost powers (8)
         CardId::OnARoll
@@ -1664,7 +1662,7 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
             continue;
         };
         let (qual, cost) = fast_choice_option_quality(state, opt);
-        let item_score = match pc.post_effect {
+        let mut item_score = match pc.post_effect {
             Some(PostChoiceEffect::BrokerCashInEnergy) => {
                 // CashIn exhausts the chosen card and gains energy equal to its cost:
                 // prefer exhausting higher-cost, lower-value cards.
@@ -1714,6 +1712,60 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
                 _ => qual,
             },
         };
+        // Broker tactical adjustments (synced with sts2-runai::policy::surfaces::combat_choice):
+        if state.player.character == Some(sts2_core::CharacterId::Broker) {
+            // 1. CurseBurst: exhausting BrokerCurse triggers AoE payoff.
+            if opt.card_id == CardId::BrokerCurse
+                && matches!(pc.kind, ChoiceKind::ExhaustFromHand | ChoiceKind::ExhaustPile)
+                && state.player_power_amount(sts2_core::PowerKind::CurseBurst) > 0
+            {
+                item_score += 80;
+            }
+            // 2. Remaining Durability awareness (RoughHandling / BreakageInsurance / cur_dur == 1).
+            let max_dur = sts2_core::broker::max_durability(opt.card_id);
+            if max_dur > 0 {
+                let cur_dur = opt
+                    .card_uid
+                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, uid))
+                    .map(|c| c.combat_var(VarKey::BrokerDurability))
+                    .unwrap_or(max_dur);
+                let rough = state.player_power_amount(sts2_core::PowerKind::RoughHandling);
+                let insured = state.player_power_amount(sts2_core::PowerKind::BreakageInsurance) > 0;
+                if cur_dur > 0 {
+                    if rough > 0 && !is_removal {
+                        item_score += (rough.min(300) * 24) / 100;
+                    }
+                    if cur_dur == 1 && !insured && rough <= 0 {
+                        if is_removal {
+                            item_score += 20;
+                        } else {
+                            item_score -= 25;
+                        }
+                    }
+                }
+            }
+            // 3. Debt-limit pressure: prefer 0-cost / repayment over expensive (2+) cards on keep/acquire.
+            if !is_removal {
+                let debt = sts2_core::broker::current_debt(state);
+                let cap = sts2_core::broker::debt_limit(state);
+                let free_debt = state.player_power_amount(sts2_core::PowerKind::FreeDebt) > 0;
+                if debt >= cap && !free_debt {
+                    let is_repay = matches!(
+                        opt.card_id,
+                        CardId::EarlyRepayment
+                            | CardId::WriteOff
+                            | CardId::CashOut
+                            | CardId::MassCollection
+                            | CardId::NightFlight
+                    );
+                    if is_repay || cost <= 0 {
+                        item_score += 28;
+                    } else if cost >= 2 {
+                        item_score -= 28;
+                    }
+                }
+            }
+        }
         total += item_score;
         count += 1;
     }
