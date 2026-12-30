@@ -2012,10 +2012,10 @@ fn assert_combat_invariants(cs: &CombatState, ctx: &str) {
     );
     let mut seen = std::collections::HashSet::new();
     for (pile_name, pile) in [
-        ("hand", &cs.player.hand),
-        ("draw", &cs.player.draw),
-        ("discard", &cs.player.discard),
-        ("exhaust", &cs.player.exhaust),
+        ("hand", cs.player.hand.as_slice()),
+        ("draw", cs.player.draw.as_slice()),
+        ("discard", cs.player.discard.as_slice()),
+        ("exhaust", cs.player.exhaust.as_slice()),
     ] {
         for &uid in pile {
             let idx = (uid.0.get() as usize).saturating_sub(1);
@@ -2048,7 +2048,7 @@ fn drain_pending_choices(cs: &mut CombatState, ctx: &str) {
             !acts.is_empty(),
             "[{ctx}] pending_choice open but legal_actions is empty"
         );
-        let _ = apply(cs, acts[0]);
+        let _ = apply(cs, acts[0].clone());
     }
 }
 
@@ -2130,16 +2130,17 @@ fn test_all_cards_suspicious_combos() {
 
             let ctx = format!("ComboA-Debt({cid:?})");
             if base_pod.local_cost() > 0 && !is_x_cost && !is_unplayable {
+                let eff_cost = base_pod.local_cost() as i32;
                 let lim = debt_limit(&cs);
                 add_debt(&mut cs, lim);
                 assert!(
-                    !can_pay_card_energy(&cs, &cs.cards[uid.0.get() as usize - 1]),
+                    !can_pay_card_energy(&cs, &cs.cards[uid.0.get() as usize - 1], eff_cost),
                     "[{ctx}] must NOT be playable on Debt when already at debt_limit ({lim})"
                 );
                 // Reset debt to 0 and play via Debt at 0 Energy
                 let _ = sts2_core::broker::reduce_debt(&mut cs, lim);
                 assert!(
-                    can_pay_card_energy(&cs, &cs.cards[uid.0.get() as usize - 1]),
+                    can_pay_card_energy(&cs, &cs.cards[uid.0.get() as usize - 1], eff_cost),
                     "[{ctx}] must be playable on Debt at 0 Energy when debt=0"
                 );
             }
@@ -2256,7 +2257,7 @@ fn test_all_cards_suspicious_combos() {
             if !cs.is_over {
                 on_player_turn_end(&mut cs);
                 assert_combat_invariants(&cs, &format!("{ctx}/turn_end"));
-                on_player_turn_start_after_draw(&mut cs);
+                sts2_core::broker::on_player_turn_start(&mut cs);
                 drain_pending_choices(&mut cs, &format!("{ctx}/next_turn_locker"));
                 assert_combat_invariants(&cs, &format!("{ctx}/next_turn"));
             }
