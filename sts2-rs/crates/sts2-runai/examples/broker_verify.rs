@@ -1474,9 +1474,9 @@ fn test_audit_e2e_regressions() {
 }
 
 fn test_v1610_parity_and_reworks() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
     use sts2_core::cards::VarKey;
-    use sts2_core::combat_loop::apply;
-    use sts2_core::{Action, ChoiceKind};
+    use sts2_core::{apply, Action, ChoiceKind};
 
     let enemy_hp = |cs: &CombatState| -> i32 {
         cs.creatures
