@@ -80,14 +80,29 @@ struct Overrides {
     scaling: bool,
 }
 
-fn overrides(card_id: CardId, upgraded: bool) -> Overrides {
+fn overrides(spec: &CardSpec, upgraded: bool, is_broker: bool) -> Overrides {
     let mut o = Overrides {
         hits: 1.0,
         draw: 0.0,
         energy: 0.0,
         scaling: false,
     };
-    match card_id {
+    if is_broker {
+        // Derive Broker hits, draw, energy, and Power/Str/Dex scaling directly
+        // from the C#-audited `sts2-content` params table so v1.6.10+ changes
+        // never drift out of sync.
+        let bp = sts2_content::cards::broker::params::params_for(spec.id);
+        let hits = (bp.hits + if upgraded { bp.upg_hits } else { 0 }).max(1);
+        let draw = (bp.draw + if upgraded { bp.upg_draw } else { 0 }).max(0);
+        let energy = (bp.energy + if upgraded { bp.upg_energy } else { 0 }).max(0);
+        let str_gain = bp.strength + if upgraded { bp.upg_str } else { 0 };
+        let dex_gain = bp.dex + if upgraded { bp.upg_dex } else { 0 };
+        o.hits = f64::from(hits);
+        o.draw = f64::from(draw);
+        o.energy = f64::from(energy);
+        o.scaling = spec.card_type == CardType::Power || str_gain > 0 || dex_gain > 0;
+    }
+    match spec.id {
         // Multi-hit attacks (per-hit base_damage in the spec).
         CardId::TwinStrike => o.hits = 2.0, // twin_strike.rs (2 hits)
         CardId::SwordBoomerang => o.hits = if upgraded { 4.0 } else { 3.0 }, // sword_boomerang.rs:24
@@ -114,61 +129,36 @@ fn overrides(card_id: CardId, upgraded: bool) -> Overrides {
         | CardId::Rampage
         | CardId::PerfectedStrike
         | CardId::Feed => o.scaling = true,
-        // Broker multi-hit, draw, energy, and scaling supplements (v1.4.1 parity).
-        CardId::QuickRush | CardId::RustyFlurry | CardId::BargainBlitz => o.hits = 2.0,
-        CardId::TripleNeedles => o.hits = 3.0,
-        CardId::StockSort | CardId::PocketWatch | CardId::StopLoss => {
-            o.draw = if upgraded { 2.0 } else { 1.0 };
-        }
-        CardId::KeepStrike | CardId::GlassKnife | CardId::WriteOff => {
-            o.draw = 1.0;
-        }
-        CardId::Sorting => o.draw = if upgraded { 6.0 } else { 4.0 },
-        CardId::TreasureChest => o.draw = if upgraded { 3.0 } else { 2.0 },
-        CardId::Restock => {
-            o.draw = if upgraded { 3.0 } else { 2.0 };
-            o.scaling = true;
-        }
+        // Broker bespoke handlers whose draw/energy/scaling live outside
+        // `BrokerCardParams`'s generic numeric columns (v1.6.10 parity).
+        CardId::Bookmark => o.draw = o.draw.max(1.0),
+        CardId::BulkPurchase => o.draw = o.draw.max(if upgraded { 3.0 } else { 2.0 }),
         CardId::SpecialOrder => {
-            o.draw = 2.0;
-            o.scaling = true;
-        }
-        CardId::PreOpen => {
-            o.draw = 2.0;
-            o.scaling = true;
-        }
-        CardId::Replica => {
-            o.draw = if upgraded { 3.0 } else { 2.0 };
+            o.draw = o.draw.max(2.0);
             o.scaling = true;
         }
         CardId::Extravaganza => {
-            o.draw = 3.0;
+            o.draw = o.draw.max(3.0);
             o.scaling = true;
         }
-        CardId::CashAdvance | CardId::ExtraTab => o.energy = if upgraded { 3.0 } else { 2.0 },
-        CardId::CashIn => o.energy = 1.5,
-        CardId::FireSale
-        | CardId::MoneyLaundering
-        | CardId::CompoundInterest
+        CardId::SilkVeil => {
+            o.draw = o.draw.max(1.0);
+            o.energy = o.energy.max(1.0);
+            o.scaling = true;
+        }
+        CardId::CashIn => o.energy = o.energy.max(1.5),
+        CardId::NightParade
+        | CardId::BargainBlitz
         | CardId::DoubleDown
-        | CardId::HiddenLedger
-        | CardId::UnlimitedTab
-        | CardId::CurseBurst
-        | CardId::ChainOfCurses
         | CardId::CurseReturn
         | CardId::NightFlight
         | CardId::Imitation
-        | CardId::Tsukumogami
-        | CardId::VipTreatment
-        | CardId::GrandMerchant
-        | CardId::MarginTrading
-        | CardId::DoubleContract
-        | CardId::BreakageInsurance
-        | CardId::Connoisseur
         | CardId::ForbiddenTome
-        | CardId::Backyard
         | CardId::MasterRepair
-        | CardId::Overflow => o.scaling = true,
+        | CardId::Overflow
+        | CardId::Restock
+        | CardId::PreOpen
+        | CardId::Replica => o.scaling = true,
         _ => {}
     }
     o
@@ -177,13 +167,15 @@ fn overrides(card_id: CardId, upgraded: bool) -> Overrides {
 /// Build the stats for one `(spec, upgraded)` flavor. Upgraded numeric
 /// values come from [`card_pod_from_id`], which routes through the
 /// spec-level `upgrade_delta` table (`apply_spec_upgrade`).
-fn build_stats(spec: &CardSpec, upgraded: bool) -> CardStats {
+fn build_stats(spec: &CardSpec, upgraded: bool, is_broker: bool) -> CardStats {
     let (cost, damage, block) = match card_pod_from_id(spec.id, upgraded) {
         Some(pod) => (pod.base_cost(), pod.base_damage, pod.base_block),
         None => (spec.cost, spec.base_damage, spec.base_block),
     };
 
-    let o = overrides(spec.id, upgraded);
+    let o = overrides(spec, upgraded, is_broker);
+    let aoe = spec.target_type == TargetType::AllEnemies
+        || (is_broker && sts2_content::cards::broker::params::params_for(spec.id).is_aoe);
     let eff_cost = if cost < 0 {
         X_COST_EFFECTIVE
     } else {
@@ -196,7 +188,7 @@ fn build_stats(spec: &CardSpec, upgraded: bool) -> CardStats {
         cost: eff_cost,
         damage_per_play: f64::from(damage.max(0)) * o.hits,
         block_per_play: f64::from(block.max(0)),
-        aoe: spec.target_type == TargetType::AllEnemies,
+        aoe,
         scaling: o.scaling,
         draw: o.draw,
         energy: o.energy,
@@ -220,13 +212,19 @@ fn stats_index() -> &'static BTreeMap<CardId, [CardStats; 2]> {
             CharacterId::Broker,
         ]
         .into_iter()
-        .map(specs_for_character);
-        for slice in char_slices.chain([COLORLESS_SPECS, STATUS_SPECS]) {
+        .map(|ch| (ch == CharacterId::Broker, specs_for_character(ch)));
+        for (is_broker, slice) in char_slices.chain([
+            (false, COLORLESS_SPECS),
+            (false, STATUS_SPECS),
+        ]) {
             for factory in slice {
                 let spec = factory();
                 map.insert(
                     spec.id,
-                    [build_stats(&spec, false), build_stats(&spec, true)],
+                    [
+                        build_stats(&spec, false, is_broker),
+                        build_stats(&spec, true, is_broker),
+                    ],
                 );
             }
         }
@@ -279,5 +277,46 @@ mod tests {
         assert!(card_stats(CardId::Thunderclap, false).aoe);
         assert!(card_stats(CardId::Whirlwind, false).aoe);
         assert!(!card_stats(CardId::Bludgeon, false).aoe);
+    }
+
+    #[test]
+    fn broker_v1610_stats_sync_from_params() {
+        // Multi-hit derived from params_for
+        let flurry = card_stats(CardId::RustyFlurry, false);
+        let flurry_upg = card_stats(CardId::RustyFlurry, true);
+        assert!(flurry_upg.damage_per_play > flurry.damage_per_play);
+
+        // Draw / Energy derived from params_for
+        assert_eq!(card_stats(CardId::WriteOff, false).draw, 3.0);
+        assert_eq!(card_stats(CardId::WriteOff, true).draw, 4.0);
+        assert_eq!(card_stats(CardId::GlassKnife, false).draw, 2.0);
+        assert_eq!(card_stats(CardId::GlassKnife, true).draw, 3.0);
+        assert_eq!(card_stats(CardId::PreOpen, false).draw, 2.0);
+        assert_eq!(card_stats(CardId::PreOpen, true).draw, 3.0);
+        assert_eq!(card_stats(CardId::PreOpen, false).energy, 2.0);
+        assert_eq!(card_stats(CardId::PreOpen, true).energy, 3.0);
+        assert_eq!(card_stats(CardId::CashAdvance, false).energy, 1.0);
+        assert_eq!(card_stats(CardId::CashAdvance, true).energy, 2.0);
+
+        // BargainBlitz is 1-hit + draw 1 + scaling in v1.6.10
+        let bb = card_stats(CardId::BargainBlitz, false);
+        assert_eq!(bb.draw, 1.0);
+        assert!(bb.scaling);
+
+        // NightParade (Muramasa) is AoE + scaling
+        let np = card_stats(CardId::NightParade, false);
+        assert!(np.aoe);
+        assert!(np.scaling);
+
+        // Broker Powers automatically tagged scaling
+        for cid in [
+            CardId::Backyard,
+            CardId::VipTreatment,
+            CardId::BlackCard,
+            CardId::HiddenLedger,
+            CardId::CashAdvance,
+        ] {
+            assert!(card_stats(cid, false).scaling, "{cid:?} should be scaling");
+        }
     }
 }
