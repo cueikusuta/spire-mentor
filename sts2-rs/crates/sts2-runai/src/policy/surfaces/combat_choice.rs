@@ -376,6 +376,8 @@ mod tests {
     fn broker_curse_burst_prioritizes_exhausting_broker_curse() {
         let mut cs = CombatState::default();
         cs.player.character = Some(CharacterId::Broker);
+        cs.player.hp = 80;
+        cs.player.max_hp = 80;
         let pid = cs.init_player_creature();
         let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
             &mut cs,
@@ -399,6 +401,8 @@ mod tests {
     fn broker_debt_cap_prefers_repayment_on_retain() {
         let mut cs = CombatState::default();
         cs.player.character = Some(CharacterId::Broker);
+        cs.player.hp = 80;
+        cs.player.max_hp = 80;
         let pid = cs.init_player_creature();
         let cap = sts2_core::broker::debt_limit(&cs);
         let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
