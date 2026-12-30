@@ -1940,11 +1940,13 @@ fn test_v1610_parity_and_reworks() {
         let mut cs = make_test_combat();
         cs.player.energy = 3;
         cs.player.block = 0;
-        let by1 = cs.spawn_card(card_pod_from_id(CardId::Backyard, false).unwrap());
-        let h1 = cs.spawn_card(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-        let h2 = cs.spawn_card(card_pod_from_id(CardId::DefendBroker, false).unwrap());
-        let h3 = cs.spawn_card(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-        cs.player.hand.extend([by1, h1, h2, h3]);
+        let _by1 = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Backyard, false).unwrap());
+        let _h1 =
+            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _h2 =
+            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::DefendBroker, false).unwrap());
+        let _h3 =
+            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
         let _ = apply(
             &mut cs,
             Action::PlayCard {
@@ -1966,12 +1968,12 @@ fn test_v1610_parity_and_reworks() {
 
         // Playing a second Backyard stacks to 2 -> (3 + 3) * 2 = 12 Block
         cs.player.block = 0;
-        let by2 = cs.spawn_card(card_pod_from_id(CardId::Backyard, true).unwrap());
-        cs.player.hand.insert(0, by2);
+        let _by2 = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Backyard, true).unwrap());
+        let by2_idx = cs.player.hand.len() - 1;
         let _ = apply(
             &mut cs,
             Action::PlayCard {
-                hand_index: 0,
+                hand_index: by2_idx,
                 target: None,
             },
         );
