@@ -317,7 +317,6 @@ fn is_debt_payoff(id: CardId) -> bool {
         id,
         CardId::CompoundInterest
             | CardId::HiddenLedger
-            | CardId::FreeDebt
             | CardId::HaggleDown
             | CardId::NightFlight
             | CardId::MassCollection
@@ -566,7 +565,7 @@ fn extract_state_features(
         if is_curse_or_exhaust_payoff(cid) {
             curse_payoff_cnt += 1.0;
         }
-        let st = card_stats(cid, upg);
+        let st = sts2_runai::eval::card_stats::card_stats(cid, upg);
         if st.scaling {
             scaling_cnt += 1.0;
         }
