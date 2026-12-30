@@ -117,8 +117,10 @@ fn overrides(card_id: CardId, upgraded: bool) -> Overrides {
         // Broker multi-hit, draw, energy, and scaling supplements (v1.4.1 parity).
         CardId::QuickRush | CardId::RustyFlurry | CardId::BargainBlitz => o.hits = 2.0,
         CardId::TripleNeedles => o.hits = 3.0,
-        CardId::StockSort | CardId::PocketWatch => o.draw = if upgraded { 2.0 } else { 1.0 },
-        CardId::StopLoss | CardId::GlassKnife | CardId::NightParade | CardId::WriteOff => {
+        CardId::StockSort | CardId::PocketWatch | CardId::StopLoss => {
+            o.draw = if upgraded { 2.0 } else { 1.0 };
+        }
+        CardId::KeepStrike | CardId::GlassKnife | CardId::WriteOff => {
             o.draw = 1.0;
         }
         CardId::Sorting => o.draw = if upgraded { 6.0 } else { 4.0 },

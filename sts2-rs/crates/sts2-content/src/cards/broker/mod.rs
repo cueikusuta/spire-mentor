@@ -1112,7 +1112,33 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 apply_self_power(state, PowerKind::DrawCardsNextTurn, draw);
             }
         }
-        CardId::UnlimitedTab => apply_self_power(state, PowerKind::UnlimitedTab, 1),
+        CardId::UnlimitedTab => {
+            // C# `UnlimitedTab` (バブル / Bubble): +1 cost this combat and double damage this combat.
+            let idx = (card_uid.0.get() as usize).saturating_sub(1);
+            if let Some(c) = state.cards.get_mut(idx) {
+                c.cost.add_this_combat(1);
+                c.base_damage = c.base_damage.saturating_mul(2);
+            }
+        }
+        CardId::NightParade if fatal_kills > 0 && broker::card_has_durability(state, card_uid) => {
+            // C# `NightParade` (ムラマサ / Muramasa): on Fatal, +1 permanent Durability
+            // (with `DeferMasterDeckBreakUntilAfterEffect`: survives if Durability just hit 0).
+            let idx = (card_uid.0.get() as usize).saturating_sub(1);
+            if let Some(c) = state.cards.get_mut(idx) {
+                if state.player.broker.current_play_broke_durability {
+                    state.player.broker.current_play_broke_durability = false;
+                    c.set_combat_var(VarKey::BrokerDurability, 1);
+                } else {
+                    let cur = c.combat_var(VarKey::BrokerDurability);
+                    let eff = if cur <= 0 {
+                        max_durability(CardId::NightParade)
+                    } else {
+                        cur
+                    };
+                    c.set_combat_var(VarKey::BrokerDurability, eff + 1);
+                }
+            }
+        }
         CardId::BlackCard => apply_self_power(state, PowerKind::BlackCard, 1),
         CardId::Tsukumogami => apply_self_power(state, PowerKind::Tsukumogami, 1),
         CardId::RoughHandling => apply_self_power(state, PowerKind::RoughHandling, effect.max(50)),
@@ -1150,12 +1176,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
             apply_self_power(state, PowerKind::OnARoll, effect.max(1));
         }
-        CardId::VipTreatment => {
-            if sts2_core::broker::player_power_amount(state, PowerKind::VipTreatment) == 0 {
-                state.player.broker.vip_treatment_used_this_turn = u8::MAX;
-            }
-            apply_self_power(state, PowerKind::VipTreatment, effect.max(1));
-        }
+        CardId::VipTreatment => apply_self_power(state, PowerKind::VipTreatment, effect.max(1)),
         CardId::MarginTrading => apply_self_power(state, PowerKind::MarginTrading, effect.max(1)),
         CardId::HaggleDown => apply_self_power(state, PowerKind::HaggleDown, effect.max(1)),
 
@@ -1477,8 +1498,10 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::ClearanceSale => {
-            // C# `ClearanceSale` (`UncommonCardsPart1.cs:204-225`): draw until a non-Curse
-            // card is drawn (handling `RoyalDuVu` auto-exhausting a drawn Curse).
+            // C# `ClearanceSale` (v1.6.7): draw until 1 (2 if upgraded) non-Curse
+            // cards are drawn (handling `RoyalDuVu` auto-exhausting a drawn Curse).
+            let target_non_curse = if upgraded { 2 } else { 1 };
+            let mut non_curse_drawn = 0;
             for _ in 0..50 {
                 if state.player.hand.len() >= sts2_core::cards::HAND_LIMIT || state.is_over {
                     break;
@@ -1496,7 +1519,10 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                         .get((drawn.0.get() as usize).saturating_sub(1))
                         .is_some_and(|c| c.card_type == CardType::Curse);
                     if !is_curse {
-                        break;
+                        non_curse_drawn += 1;
+                        if non_curse_drawn >= target_non_curse {
+                            break;
+                        }
                     }
                 } else if state.player.exhaust.len() <= before_exhaust {
                     break;
@@ -1504,24 +1530,32 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::PolishUp => {
-            // C# `BrokerCurse.cs:87-94`: unupgraded `BrokerCurse` IS upgradable to `BrokerCurse+`.
-            let options =
-                hand_choice_options(state, |c| !c.upgraded && c.card_type != CardType::Status);
-            match options.len() {
-                0 => {}
-                1 => {
-                    if let Some(uid) = options[0].card_uid {
-                        let _ = sts2_core::card_effects::upgrade_card_uid(state, uid);
-                    }
+            // C# `PolishUp` (v1.6.7): upgrade 1 card in Hand (all cards in Hand when upgraded).
+            if upgraded {
+                let hand_uids: Vec<sts2_core::CardUid> = state.player.hand.to_vec();
+                for uid in hand_uids {
+                    let _ = sts2_core::card_effects::upgrade_card_uid(state, uid);
                 }
-                _ => {
-                    state.request_card_choice(
-                        sts2_core::ChoiceKind::UpgradeInHand,
-                        options,
-                        1,
-                        1,
-                        false,
-                    );
+            } else {
+                // C# `BrokerCurse.cs:87-94`: unupgraded `BrokerCurse` IS upgradable to `BrokerCurse+`.
+                let options =
+                    hand_choice_options(state, |c| !c.upgraded && c.card_type != CardType::Status);
+                match options.len() {
+                    0 => {}
+                    1 => {
+                        if let Some(uid) = options[0].card_uid {
+                            let _ = sts2_core::card_effects::upgrade_card_uid(state, uid);
+                        }
+                    }
+                    _ => {
+                        state.request_card_choice(
+                            sts2_core::ChoiceKind::UpgradeInHand,
+                            options,
+                            1,
+                            1,
+                            false,
+                        );
+                    }
                 }
             }
         }
@@ -1755,7 +1789,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 }
             }
         }
-        CardId::GlassKnife | CardId::NightParade | CardId::WriteOff if draw > 0 => {
+        CardId::GlassKnife | CardId::KeepStrike | CardId::WriteOff if draw > 0 => {
             let _ = draw_via_state(state, draw);
         }
         _ => {}
@@ -1994,10 +2028,10 @@ mod tests {
 
     #[test]
     fn broker_audit_e2e_mechanics() {
-        // N2: VipTreatment suppresses Exhaust without firing BlackBrazier
+        // N2: VipElixir suppresses Exhaust without firing BlackBrazier
         let mut cs = make_combat();
         add_relic(&mut cs, RelicKind::BlackBrazier);
-        add_power(&mut cs, PowerKind::VipTreatment, 1);
+        add_power(&mut cs, PowerKind::VipElixir, 1);
         let po = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::PreOpen, false).unwrap());
         let _ = apply(
             &mut cs,

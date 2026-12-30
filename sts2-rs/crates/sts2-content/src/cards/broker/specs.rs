@@ -93,7 +93,7 @@ pub const fn keep_strike() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Common,
-        base_damage: 10,
+        base_damage: 8,
         base_block: 0,
         keywords: CardKeywords::RETAIN,
         ..CardSpec::base()
@@ -701,7 +701,7 @@ pub const fn write_off() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 14,
+        base_damage: 12,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -1049,13 +1049,13 @@ pub const fn unlimited_tab() -> CardSpec {
     CardSpec {
         id: CardId::UnlimitedTab,
         name: "UNLIMITED_TAB",
-        cost: 1,
-        card_type: CardType::Skill,
-        target_type: TargetType::Self_,
+        cost: 0,
+        card_type: CardType::Attack,
+        target_type: TargetType::Enemy,
         rarity: CardRarity::Rare,
-        base_damage: 0,
+        base_damage: 5,
         base_block: 0,
-        keywords: CardKeywords::EXHAUST,
+        keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
 }
@@ -1241,12 +1241,12 @@ pub const fn night_parade() -> CardSpec {
     CardSpec {
         id: CardId::NightParade,
         name: "NIGHT_PARADE",
-        cost: 2,
+        cost: 0,
         card_type: CardType::Attack,
         target_type: TargetType::AllEnemies,
         rarity: CardRarity::Rare,
-        base_damage: 10,
-        base_block: 10,
+        base_damage: 8,
+        base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -1353,7 +1353,7 @@ pub const fn vip_treatment() -> CardSpec {
     CardSpec {
         id: CardId::VipTreatment,
         name: "VIP_TREATMENT",
-        cost: 3,
+        cost: 2,
         card_type: CardType::Power,
         target_type: TargetType::Self_,
         rarity: CardRarity::Rare,
@@ -1917,7 +1917,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::KeepStrike => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(13),
+            base_damage: Some(11),
             base_block: None,
             keywords: None,
         }),
@@ -1953,7 +1953,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::Shakedown => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(10),
+            base_damage: None,
             base_block: None,
             keywords: None,
         }),
@@ -1983,7 +1983,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::StopLoss => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(12),
+            base_damage: Some(10),
             base_block: None,
             keywords: None,
         }),
@@ -1995,7 +1995,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::PolishUp => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(11),
+            base_damage: None,
             base_block: None,
             keywords: None,
         }),
@@ -2012,9 +2012,9 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
             keywords: None,
         }),
         CardId::SilkVeil => Some(CardUpgradeDelta {
-            cost: None,
+            cost: Some(0),
             base_damage: None,
-            base_block: Some(13),
+            base_block: None,
             keywords: None,
         }),
         CardId::MasterBlade => Some(CardUpgradeDelta {
@@ -2025,7 +2025,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::ClearanceSale => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(13),
+            base_damage: Some(11),
             base_block: None,
             keywords: None,
         }),
@@ -2043,7 +2043,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::WriteOff => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(18),
+            base_damage: Some(14),
             base_block: None,
             keywords: None,
         }),
@@ -2121,7 +2121,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::NightParade => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(13),
+            base_damage: Some(11),
             base_block: Some(13),
             keywords: None,
         }),
@@ -2258,10 +2258,10 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
             keywords: None,
         }),
         CardId::ReturnToSender => Some(CardUpgradeDelta {
-            cost: Some(0),
+            cost: None,
             base_damage: None,
             base_block: None,
-            keywords: None,
+            keywords: Some(CardKeywords::NONE),
         }),
         CardId::Tsukumogami => Some(CardUpgradeDelta {
             cost: Some(0),
@@ -2288,7 +2288,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
             keywords: None,
         }),
         CardId::VipTreatment => Some(CardUpgradeDelta {
-            cost: Some(2),
+            cost: Some(1),
             base_damage: None,
             base_block: None,
             keywords: None,
@@ -2312,8 +2312,8 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
             keywords: Some(CardKeywords::EXHAUST),
         }),
         CardId::UnlimitedTab => Some(CardUpgradeDelta {
-            cost: Some(0),
-            base_damage: None,
+            cost: None,
+            base_damage: Some(7),
             base_block: None,
             keywords: None,
         }),

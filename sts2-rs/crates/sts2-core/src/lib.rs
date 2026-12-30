@@ -3025,6 +3025,10 @@ pub enum PostChoiceEffect {
     /// Broker `BulkPurchase` (つるはし): reduce the chosen hand card's cost by 1
     /// for the rest of combat. Rides [`ChoiceKind::UpgradeInHand`].
     BrokerBulkPurchaseDiscount,
+    /// Broker `VipTreatment` (ロッカー / Locker): exhaust the chosen hand card,
+    /// store it to return next turn start at cost 0, draw 1, and continue for
+    /// `remaining - 1` stacks. Rides [`ChoiceKind::ExhaustFromHand`].
+    BrokerLockerExhaust(u8),
 }
 
 /// A potion's `Hook.AfterPotionUsed` dispatch deferred because the potion's
@@ -14567,6 +14571,18 @@ fn resolve_exhaust_from_hand(state: &mut CombatState, pc: &PendingChoice, select
     if pc.post_effect == Some(PostChoiceEffect::BrokerCashInEnergy) && cash_in_gain > 0 {
         state.player.energy = state.player.energy.saturating_add(cash_in_gain);
     }
+    if let Some(PostChoiceEffect::BrokerLockerExhaust(remaining)) = pc.post_effect {
+        for &uid in &uids {
+            crate::broker::store_locker_card(state, uid);
+        }
+        if !uids.is_empty() {
+            let _ = crate::cards::draw_via_state(state, 1);
+        }
+        if remaining > 1 {
+            crate::broker::trigger_locker_step(state, remaining - 1);
+        }
+        return;
+    }
     apply_post_choice_effect(state, pc.post_effect);
 }
 
@@ -17263,10 +17279,10 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         score += (0.003 * (total_durability.min(20) as f32)) * combat_remaining;
     }
 
-    // 6. Backyard end-of-turn hand block, BlockNextTurn, ForbiddenTome, VipElixir, NightFlight readiness.
+    // 6. Backyard end-of-turn hand block ((3 + hand) * stacks), BlockNextTurn, ForbiddenTome, VipElixir, NightFlight readiness.
     let backyard = crate::broker::player_power_amount(state, PowerKind::Backyard).max(0);
-    if backyard > 0 && !state.player.hand.is_empty() {
-        let h = state.player.hand.len().min(10) as f32;
+    if backyard > 0 {
+        let h = (state.player.hand.len().min(10) as f32) + 3.0;
         let low_blk_boost = if state.player.block < 10 { 1.25 } else { 1.0 };
         let low_hp_boost = if state.player.current_hp * 2 <= state.player.max_hp.max(1) {
             1.15

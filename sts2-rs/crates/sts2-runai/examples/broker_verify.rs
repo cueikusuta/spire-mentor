@@ -164,7 +164,7 @@ fn test_debt_caps_and_hooks() {
         "FreeDebt zeroes IDebtCard"
     );
     let mut s3 = make_test_combat();
-    add_player_power(&mut s3, PowerKind::VipTreatment, 1);
+    add_player_power(&mut s3, PowerKind::VipElixir, 1);
     assert_eq!(broker_effective_cost_override(&s3, &strike, 2), 0);
 
     // Borrow + CompoundInterest (+Str) + 1-per-turn repay + LetterOfCredit free repay + PawnTicket draw
@@ -612,17 +612,16 @@ fn test_five_parity_fixes() {
             0
         );
 
-        // VipTreatment: first Amount cards cost 0 AND don't Exhaust
+        // VipElixir: next Amount cards cost 0 AND don't Exhaust
         let mut cs4 = make_test_combat();
-        add_player_power(&mut cs4, PowerKind::VipTreatment, 2);
-        cs4.player.cards_played_this_turn[0] = 1;
+        add_player_power(&mut cs4, PowerKind::VipElixir, 2);
         let pw_card = make_card(CardId::PocketWatch);
         assert_eq!(
             sts2_core::broker::broker_effective_cost_override(&cs4, &pw_card, 2),
             0
         );
         let _ = sts2_core::broker::spend_card_energy_or_borrow(&mut cs4, &pw_card, 2);
-        assert!(cs4.player.broker.current_play_vip_no_exhaust);
+        assert!(cs4.player.broker.current_play_vip_protected);
         let shady = make_card(CardId::PocketWatch);
         let suid = sts2_core::card_effects::spawn_card_into_hand(&mut cs4, shady);
         cs4.player.hand.retain(|u| *u != suid);
@@ -630,7 +629,7 @@ fn test_five_parity_fixes() {
         sts2_core::broker::on_play_finished(&mut cs4, suid);
         assert!(
             cs4.player.discard.contains(&suid),
-            "VipTreatment must redirect Exhaust card to Discard"
+            "VipElixir must redirect Exhaust card to Discard"
         );
 
         // Bookmark applies RetainHand power
@@ -1221,10 +1220,10 @@ fn test_audit_e2e_regressions() {
             "DoubleContract must return Debt-paid LoanStrike to Hand E2E"
         );
 
-        // VipTreatment prevents PreOpen from exhausting and does NOT bump BlackBrazier
+        // VipElixir prevents PreOpen from exhausting and does NOT bump BlackBrazier
         let mut cs2 = make_test_combat();
         add_relic(&mut cs2, RelicKind::BlackBrazier);
-        add_player_power(&mut cs2, PowerKind::VipTreatment, 1);
+        add_player_power(&mut cs2, PowerKind::VipElixir, 1);
         let po_uid =
             spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::PreOpen, false).unwrap());
         let _ = apply(
@@ -1236,11 +1235,11 @@ fn test_audit_e2e_regressions() {
         );
         assert!(
             cs2.player.discard.contains(&po_uid),
-            "VipTreatment must route PreOpen to Discard E2E"
+            "VipElixir must route PreOpen to Discard E2E"
         );
         assert!(
             !cs2.player.exhaust.contains(&po_uid),
-            "VipTreatment must prevent PreOpen from Exhausting"
+            "VipElixir must prevent PreOpen from Exhausting"
         );
         assert_eq!(
             cs2.relics[0].counter, 0,
@@ -1474,6 +1473,467 @@ fn test_audit_e2e_regressions() {
     println!("[PASS] audit_e2e_regressions (8/8)");
 }
 
+fn test_v1610_parity_and_reworks() {
+    use sts2_core::cards::VarKey;
+    use sts2_core::combat_loop::apply;
+    use sts2_core::{Action, ChoiceKind};
+
+    let enemy_hp = |cs: &CombatState| -> i32 {
+        cs.creatures
+            .iter()
+            .find(|c| c.id == cs.enemy_uids[0].0)
+            .map_or(0, |c| c.current_hp)
+    };
+
+    // 1. KeepStrike: 8(11) dmg + draw 1
+    {
+        let mut cs = make_test_combat();
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _ = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::KeepStrike, false).unwrap(),
+        );
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 92, "KeepStrike base dmg = 8");
+        assert_eq!(cs.player.hand.len(), 1, "KeepStrike draws 1 card");
+
+        let mut cs_u = make_test_combat();
+        let _ = cs_u.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _ = spawn_card_into_hand(
+            &mut cs_u,
+            card_pod_from_id(CardId::KeepStrike, true).unwrap(),
+        );
+        let _ = apply(
+            &mut cs_u,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs_u), 89, "KeepStrike+ dmg = 11");
+        assert_eq!(cs_u.player.hand.len(), 1, "KeepStrike+ draws 1 card");
+    }
+
+    // 2. StopLoss: 9(10) dmg, draw 1(2), exhaust 1
+    {
+        let mut cs = make_test_combat();
+        for _ in 0..3 {
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        }
+        let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StopLoss, true).unwrap());
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 90, "StopLoss+ dmg = 10");
+        assert_eq!(
+            cs.player.hand.len(),
+            2,
+            "StopLoss+ draws 2 before exhaust choice"
+        );
+        assert_eq!(
+            cs.pending_choice.as_ref().map(|p| p.kind),
+            Some(ChoiceKind::ExhaustFromHand)
+        );
+        let _ = apply(
+            &mut cs,
+            Action::ResolveChoice {
+                selection: smallvec::smallvec![0],
+            },
+        );
+        assert_eq!(cs.player.hand.len(), 1);
+        assert_eq!(cs.player.exhaust.len(), 1);
+    }
+
+    // 3. PolishUp: 8(8) dmg; upgraded upgrades ALL in hand
+    {
+        let mut cs = make_test_combat();
+        let c1 = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+        );
+        let c2 = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::DefendBroker, false).unwrap(),
+        );
+        let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::PolishUp, true).unwrap());
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 2,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 92, "PolishUp+ dmg = 8");
+        assert!(
+            cs.cards[c1.0.get() as usize - 1].upgraded,
+            "PolishUp+ upgrades card 1"
+        );
+        assert!(
+            cs.cards[c2.0.get() as usize - 1].upgraded,
+            "PolishUp+ upgrades card 2"
+        );
+        assert!(cs.pending_choice.is_none());
+    }
+
+    // 4. Shakedown: 7(7) dmg, 1(2) Shady Goods
+    {
+        let mut cs = make_test_combat();
+        let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Shakedown, true).unwrap());
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 93, "Shakedown+ dmg = 7");
+        assert_eq!(cs.player.hand.len(), 2, "Shakedown+ adds 2 Shady Goods");
+    }
+
+    // 5. WriteOff: 12(14) dmg
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 10;
+        let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::WriteOff, false).unwrap());
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 88, "WriteOff dmg = 12");
+
+        let mut cs_u = make_test_combat();
+        cs_u.player.energy = 10;
+        let _ = spawn_card_into_hand(&mut cs_u, card_pod_from_id(CardId::WriteOff, true).unwrap());
+        let _ = apply(
+            &mut cs_u,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs_u), 86, "WriteOff+ dmg = 14");
+    }
+
+    // 6. ClearanceSale: 10(11) dmg, draw until 1(2) non-Curse cards
+    {
+        let mut cs = make_test_combat();
+        // Top of draw pile is index 0: push in order [Curse, Strike, Curse, Defend, Strike]
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _ = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::ClearanceSale, true).unwrap(),
+        );
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 89, "ClearanceSale+ dmg = 11");
+        assert_eq!(
+            cs.player.hand.len(),
+            4,
+            "ClearanceSale+ draws 2 curses + 2 non-curses"
+        );
+        assert_eq!(cs.player.draw.len(), 1, "1 card remains in draw pile");
+    }
+
+    // 7. SilkVeil+: cost 0, block 9
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 0;
+        let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::SilkVeil, true).unwrap());
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(cs.player.block, 9, "SilkVeil+ gives 9 block at 0 cost");
+    }
+
+    // 8. Backyard: (3 + hand) * stacks block at turn end (works at 0 hand!)
+    {
+        let mut cs = make_test_combat();
+        add_player_power(&mut cs, PowerKind::Backyard, 1);
+        on_player_turn_end(&mut cs);
+        assert_eq!(cs.player.block, 3, "Backyard with 0 hand gives 3 block");
+
+        let mut cs2 = make_test_combat();
+        add_player_power(&mut cs2, PowerKind::Backyard, 2);
+        for _ in 0..4 {
+            let _ = spawn_card_into_hand(
+                &mut cs2,
+                card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+            );
+        }
+        on_player_turn_end(&mut cs2);
+        assert_eq!(
+            cs2.player.block, 14,
+            "Backyard x2 with 4 hand gives (3+4)*2 = 14 block"
+        );
+    }
+
+    // 9. ReturnToSender+: cost 1, does NOT Exhaust
+    {
+        let mut cs = make_test_combat();
+        let uid = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::ReturnToSender, true).unwrap(),
+        );
+        assert_eq!(cs.cards[uid.0.get() as usize - 1].local_cost(), 1);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert!(
+            cs.player.discard.contains(&uid),
+            "ReturnToSender+ goes to Discard"
+        );
+        assert!(
+            !cs.player.exhaust.contains(&uid),
+            "ReturnToSender+ must NOT Exhaust"
+        );
+    }
+
+    // 10. NightParade (ムラマサ): cost 0, 8(11) AoE, MaxDurability 9, Fatal +1 (deferred break!)
+    {
+        assert_eq!(sts2_core::broker::max_durability(CardId::NightParade), 9);
+        let mut cs = make_test_combat();
+        let np = card_pod_from_id(CardId::NightParade, false).unwrap();
+        assert_eq!(np.local_cost(), 0);
+        let np_uid = spawn_card_into_hand(&mut cs, np);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 92, "Muramasa deals 8 AoE");
+        assert_eq!(cs.player.block, 0, "Muramasa no longer gives block");
+        assert_eq!(
+            cs.cards[np_uid.0.get() as usize - 1].combat_var(VarKey::BrokerDurability),
+            8
+        );
+
+        // Fatal at durability 1: survives with durability 1 (DeferMasterDeckBreakUntilAfterEffect)
+        let mut cs2 = make_test_combat();
+        if let Some(e) = cs2
+            .creatures
+            .iter_mut()
+            .find(|c| c.id == cs2.enemy_uids[0].0)
+        {
+            e.current_hp = 5;
+        }
+        let mut np2 = card_pod_from_id(CardId::NightParade, false).unwrap();
+        np2.set_combat_var(VarKey::BrokerDurability, 1);
+        let np2_uid = spawn_card_into_hand(&mut cs2, np2);
+        let _ = apply(
+            &mut cs2,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(
+            cs2.cards[np2_uid.0.get() as usize - 1].card_id,
+            CardId::NightParade,
+            "Fatal at Dur 1 must NOT break"
+        );
+        assert_eq!(
+            cs2.cards[np2_uid.0.get() as usize - 1].combat_var(VarKey::BrokerDurability),
+            1
+        );
+
+        // Non-fatal at durability 1: breaks into BrokerCurse in Hand
+        let mut cs3 = make_test_combat();
+        let mut np3 = card_pod_from_id(CardId::NightParade, false).unwrap();
+        np3.set_combat_var(VarKey::BrokerDurability, 1);
+        let np3_uid = spawn_card_into_hand(&mut cs3, np3);
+        let _ = apply(
+            &mut cs3,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(
+            cs3.cards[np3_uid.0.get() as usize - 1].card_id,
+            CardId::BrokerCurse,
+            "Non-fatal at Dur 1 must break"
+        );
+        assert!(cs3.player.hand.contains(&np3_uid));
+    }
+
+    // 11. UnlimitedTab (バブル): cost 0 Attack 5(7), on play cost+1 & dmg x2, turn end in hand cost-1
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 5;
+        let b_uid = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::UnlimitedTab, false).unwrap(),
+        );
+        assert_eq!(cs.cards[b_uid.0.get() as usize - 1].local_cost(), 0);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 95, "Bubble play 1 deals 5");
+        assert_eq!(
+            cs.cards[b_uid.0.get() as usize - 1].local_cost(),
+            1,
+            "Bubble cost +1 after play"
+        );
+        assert_eq!(
+            cs.cards[b_uid.0.get() as usize - 1].base_damage,
+            10,
+            "Bubble dmg x2 after play"
+        );
+
+        // Move back to hand and play again
+        cs.player.discard.retain(|u| *u != b_uid);
+        cs.player.hand.push(b_uid);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: Some(0),
+            },
+        );
+        assert_eq!(enemy_hp(&cs), 85, "Bubble play 2 deals 10");
+        assert_eq!(cs.cards[b_uid.0.get() as usize - 1].local_cost(), 2);
+        assert_eq!(cs.cards[b_uid.0.get() as usize - 1].base_damage, 20);
+
+        // Turn end while in hand: cost reduces 2 -> 1 -> 0 -> 0
+        cs.player.discard.retain(|u| *u != b_uid);
+        cs.player.hand.push(b_uid);
+        on_player_turn_end(&mut cs);
+        assert_eq!(cs.cards[b_uid.0.get() as usize - 1].local_cost(), 1);
+        on_player_turn_end(&mut cs);
+        assert_eq!(cs.cards[b_uid.0.get() as usize - 1].local_cost(), 0);
+        on_player_turn_end(&mut cs);
+        assert_eq!(
+            cs.cards[b_uid.0.get() as usize - 1].local_cost(),
+            0,
+            "Bubble cost floors at 0"
+        );
+    }
+
+    // 12. VipTreatment (ロッカー): cost 2(1) Power; turn start exhaust 1 + draw 1 -> next turn return at cost 0
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 3;
+        let vt = card_pod_from_id(CardId::VipTreatment, true).unwrap();
+        assert_eq!(vt.local_cost(), 1, "Locker+ costs 1");
+        let _ = spawn_card_into_hand(&mut cs, vt);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(
+            sts2_core::broker::player_power_amount(&cs, PowerKind::VipTreatment),
+            1
+        );
+
+        // Set up hand [LoanStrike (cost 2), StrikeBroker (cost 1)] and draw pile [DefendBroker]
+        let ls_uid = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::LoanStrike, false).unwrap(),
+        );
+        let sb_uid = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+        );
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+
+        sts2_core::broker::on_player_turn_start_after_draw(&mut cs);
+        assert_eq!(
+            cs.pending_choice.as_ref().map(|p| p.kind),
+            Some(ChoiceKind::ExhaustFromHand)
+        );
+        // Pick index 0 (LoanStrike)
+        let _ = apply(
+            &mut cs,
+            Action::ResolveChoice {
+                selection: smallvec::smallvec![0],
+            },
+        );
+        assert!(
+            cs.player.exhaust.contains(&ls_uid),
+            "Locker exhausts chosen card"
+        );
+        assert_eq!(
+            cs.player.hand.len(),
+            2,
+            "Locker draws 1 after exhausting (hand: StrikeBroker + DefendBroker)"
+        );
+        assert!(cs.player.hand.contains(&sb_uid));
+
+        // Next turn start: LoanStrike returns to hand with cost 0!
+        cs.player.hand.clear();
+        sts2_core::broker::on_player_turn_start_after_draw(&mut cs);
+        assert!(cs.player.hand.contains(&ls_uid) || cs.player.exhaust.contains(&ls_uid));
+        // Since hand only had ls_uid after returning, Locker auto-exhausted it if hand.len()==1;
+        // verify with 2 cards in hand so LoanStrike stays in hand for inspection:
+        let mut cs2 = make_test_combat();
+        add_player_power(&mut cs2, PowerKind::VipTreatment, 1);
+        let heavy =
+            spawn_card_into_hand(&mut cs2, card_pod_from_id(CardId::WriteOff, false).unwrap());
+        let _ = cs2.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        sts2_core::broker::on_player_turn_start_after_draw(&mut cs2);
+        // Only 1 card in hand -> auto-exhausted & stored, drew StrikeBroker
+        assert!(cs2.player.exhaust.contains(&heavy));
+        assert_eq!(cs2.player.hand.len(), 1);
+        // Next turn start: heavy returns to hand (now 2 cards in hand) with cost 0, and choice opens!
+        sts2_core::broker::on_player_turn_start_after_draw(&mut cs2);
+        assert!(
+            cs2.player.hand.contains(&heavy),
+            "Stored card returns to hand next turn"
+        );
+        assert_eq!(
+            cs2.cards[heavy.0.get() as usize - 1].local_cost(),
+            0,
+            "Returned card costs 0 this turn"
+        );
+        assert_eq!(
+            cs2.pending_choice.as_ref().map(|p| p.kind),
+            Some(ChoiceKind::ExhaustFromHand)
+        );
+    }
+
+    println!("[PASS] v1610_parity_and_reworks (12/12 cards verified)");
+}
+
 fn main() {
     test_catalog_counts();
     test_debt_caps_and_hooks();
@@ -1482,6 +1942,7 @@ fn main() {
     test_mcts_choice_branching_and_specs();
     test_wave2_choices_and_combat_eval();
     test_audit_e2e_regressions();
+    test_v1610_parity_and_reworks();
     test_full_runs_32_seeds();
     println!("ALL BROKER PHASE 2.3 VERIFICATION TESTS PASSED!");
 }

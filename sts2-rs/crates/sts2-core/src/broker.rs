@@ -47,17 +47,17 @@ pub struct BrokerCombatState {
     pub forbidden_tome_active: bool,
     /// `DoubleContract`: number of Debt-paid cards returned to hand this turn.
     pub double_contract_returned_this_turn: u8,
-    /// `VipTreatment`: number of cards discounted/protected this turn (`u8::MAX` on play turn).
-    pub vip_treatment_used_this_turn: u8,
+    /// `VipTreatment` (ロッカー / Locker): `CardUid`s exiled this turn to return at next turn start with cost 0.
+    pub locker_stored: [u16; 10],
+    /// Number of valid entries in `locker_stored`.
+    pub locker_stored_len: u8,
     /// Whether the currently resolving card play borrowed Debt (including `FreeDebt`).
     pub current_play_borrowed: bool,
     /// Actual cost spent on the currently resolving card play (Energy paid + Debt added;
-    /// `0` when paid with `FreeDebt`/`VipTreatment`/`VipElixir`). Read by `FireSale`.
+    /// `0` when paid with `FreeDebt`/`VipElixir`). Read by `FireSale`.
     pub current_play_spent_cost: i32,
     /// Whether the currently resolving card play is protected by `VipElixirPower` (no Exhaust + no Durability loss).
     pub current_play_vip_protected: bool,
-    /// Whether the currently resolving card play is protected from Exhaust by `VipTreatmentPower`.
-    pub current_play_vip_no_exhaust: bool,
     /// Whether the currently resolving card play broke Durability (must transform to `BrokerCurse` and go to Hand).
     pub current_play_broke_durability: bool,
     /// `SpecialOrder+`: number of upgraded `SpecialOrder` stacks applied this combat.
@@ -206,10 +206,6 @@ pub fn broker_effective_cost_override(state: &CombatState, card: &Card, base_cos
     if player_power_amount(state, PowerKind::VipElixir) > 0 {
         return 0;
     }
-    let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-    if vip_t > 0 && i32::from(state.player.broker.vip_treatment_used_this_turn) < vip_t {
-        return 0;
-    }
     base_cost
 }
 
@@ -237,28 +233,17 @@ pub fn spend_card_energy_or_borrow(
     state.player.broker.current_play_borrowed = false;
     state.player.broker.current_play_spent_cost = 0;
     state.player.broker.current_play_vip_protected = false;
-    state.player.broker.current_play_vip_no_exhaust = false;
     state.player.broker.current_play_broke_durability = false;
 
     let raw_cost = effective_cost.max(0);
     let has_debt = card_has_debt(state, card);
 
-    // C# `VipTreatmentPower.BeforeCardPlayed` & `VipElixirPower.BeforeCardPlayed`:
-    // both protect/consume on every played card (including 0-cost cards).
-    if state.player.character == Some(CharacterId::Broker) {
-        let vip_t = player_power_amount(state, PowerKind::VipTreatment);
-        if vip_t > 0 && i32::from(state.player.broker.vip_treatment_used_this_turn) < vip_t {
-            state.player.broker.current_play_vip_no_exhaust = true;
-            state.player.broker.vip_treatment_used_this_turn = state
-                .player
-                .broker
-                .vip_treatment_used_this_turn
-                .saturating_add(1);
-        }
-        if player_power_amount(state, PowerKind::VipElixir) > 0 {
-            state.player.broker.current_play_vip_protected = true;
-            decrement_player_power(state, PowerKind::VipElixir, 1);
-        }
+    // C# `VipElixirPower.BeforeCardPlayed`: protects/consumes on every played card (including 0-cost).
+    if state.player.character == Some(CharacterId::Broker)
+        && player_power_amount(state, PowerKind::VipElixir) > 0
+    {
+        state.player.broker.current_play_vip_protected = true;
+        decrement_player_power(state, PowerKind::VipElixir, 1);
     }
 
     // C# `BrokerDebt.Spend`: `useFreeDebt = freeDebtPower > 0 && HasDebt(card)`.
@@ -271,8 +256,7 @@ pub fn spend_card_energy_or_borrow(
         return 0;
     }
 
-    let free_by_vip = state.player.broker.current_play_vip_no_exhaust
-        || state.player.broker.current_play_vip_protected;
+    let free_by_vip = state.player.broker.current_play_vip_protected;
     if free_by_vip || raw_cost == 0 {
         state.player.broker.current_play_spent_cost = 0;
         return 0;
@@ -447,7 +431,6 @@ pub fn on_player_turn_start_early(state: &mut CombatState) {
         return;
     }
     state.player.broker.double_contract_returned_this_turn = 0;
-    state.player.broker.vip_treatment_used_this_turn = 0;
     state.player.broker.on_a_roll_counter = 0;
     state.player.broker.on_a_roll_ignore_current = false;
     if player_power_amount(state, PowerKind::ForbiddenTome) > 0 {
@@ -518,6 +501,93 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
     let cash_adv = player_power_amount(state, PowerKind::CashAdvance);
     if cash_adv > 0 {
         state.player.energy = state.player.energy.saturating_add(cash_adv);
+    }
+    // C# `VipTreatmentPower` (ロッカー / Locker):
+    // 1. Return previously stored cards from Exhaust to Hand at cost 0 this turn.
+    let stored_len = usize::from(state.player.broker.locker_stored_len)
+        .min(state.player.broker.locker_stored.len());
+    if stored_len > 0 {
+        let mut stored = [0u16; 10];
+        stored[..stored_len].copy_from_slice(&state.player.broker.locker_stored[..stored_len]);
+        state.player.broker.locker_stored_len = 0;
+        for &raw in &stored[..stored_len] {
+            if state.player.hand.len() >= crate::cards::HAND_LIMIT || state.is_over {
+                break;
+            }
+            let Some(nz) = std::num::NonZeroU16::new(raw) else {
+                continue;
+            };
+            let uid = CardUid(nz);
+            if let Some(pos) = state.player.exhaust.iter().position(|&u| u == uid) {
+                state.player.exhaust.remove(pos);
+                state.player.hand.push(uid);
+                let idx = (raw as usize).saturating_sub(1);
+                if let Some(card) = state.cards.get_mut(idx) {
+                    card.cost.set_this_turn(0, false);
+                }
+                on_card_entered_hand(state, uid);
+            }
+        }
+    }
+    // 2. For each Locker stack, choose 1 card in Hand to Exhaust (storing it for next turn) and draw 1.
+    let locker = player_power_amount(state, PowerKind::VipTreatment);
+    if locker > 0 && !state.player.hand.is_empty() && !state.is_over {
+        trigger_locker_step(state, locker.min(i32::from(u8::MAX)) as u8);
+    }
+}
+
+/// Record a card exiled by `VipTreatmentPower` (ロッカー / Locker) to return next turn at cost 0.
+pub fn store_locker_card(state: &mut CombatState, card_uid: CardUid) {
+    let len = usize::from(state.player.broker.locker_stored_len);
+    if len < state.player.broker.locker_stored.len() {
+        state.player.broker.locker_stored[len] = card_uid.0.get();
+        state.player.broker.locker_stored_len = (len + 1) as u8;
+    }
+}
+
+/// Execute remaining `VipTreatmentPower` (ロッカー / Locker) turn-start exhaust+draw steps.
+/// When Hand has 1 card, auto-exhausts it without opening a choice; otherwise opens
+/// [`crate::ChoiceKind::ExhaustFromHand`] with [`crate::PostChoiceEffect::BrokerLockerExhaust`].
+pub fn trigger_locker_step(state: &mut CombatState, mut remaining: u8) {
+    while remaining > 0 && !state.player.hand.is_empty() && !state.is_over {
+        if state.pending_choice.is_some() {
+            break;
+        }
+        if state.player.hand.len() == 1 {
+            let uid = state.player.hand[0];
+            let _ = crate::card_effects::exhaust_card_uid(state, uid);
+            store_locker_card(state, uid);
+            let _ = crate::cards::draw_via_state(state, 1);
+            remaining -= 1;
+        } else {
+            let options: Vec<crate::ChoiceOption> = state
+                .player
+                .hand
+                .iter()
+                .filter_map(|&uid| {
+                    let c = state.cards.get((uid.0.get() as usize).checked_sub(1)?)?;
+                    Some(crate::ChoiceOption {
+                        card_id: c.card_id,
+                        upgraded: c.upgraded,
+                        card_uid: Some(uid),
+                        source_pile: Some(crate::cards::PileKind::Hand),
+                    })
+                })
+                .collect();
+            if options.is_empty() {
+                break;
+            }
+            state.open_hand_choice(crate::PendingChoice {
+                kind: crate::ChoiceKind::ExhaustFromHand,
+                options,
+                min_select: 1,
+                max_select: 1,
+                can_skip: false,
+                post_effect: Some(crate::PostChoiceEffect::BrokerLockerExhaust(remaining)),
+                picked: smallvec::SmallVec::new(),
+            });
+            break;
+        }
     }
 }
 
@@ -859,8 +929,18 @@ pub fn on_player_turn_end(state: &mut CombatState) {
     let backyard = player_power_amount(state, PowerKind::Backyard);
     if backyard > 0 {
         let hand_cnt = state.player.hand.len() as i32;
-        if hand_cnt > 0 {
-            let _ = crate::card_effects::gain_block_player_unpowered(state, backyard * hand_cnt);
+        let total_block = backyard.saturating_mul(3i32.saturating_add(hand_cnt));
+        if total_block > 0 {
+            let _ = crate::card_effects::gain_block_player_unpowered(state, total_block);
+        }
+    }
+    // C# `UnlimitedTab` (バブル / Bubble): while in Hand at player turn end, reduce cost by 1 this combat (floor 0).
+    for &uid in &state.player.hand {
+        let idx = (uid.0.get() as usize).saturating_sub(1);
+        if let Some(card) = state.cards.get_mut(idx) {
+            if card.card_id == CardId::UnlimitedTab && card.local_cost() > 0 {
+                card.cost.add_this_combat(-1);
+            }
         }
     }
     let haggle = player_power_amount(state, PowerKind::HaggleDown);
@@ -929,7 +1009,7 @@ pub const fn max_durability(card_id: CardId) -> i32 {
         CardId::TrickBox => 3,
         CardId::ClosedToday => 2,
         CardId::LastShot => 1,
-        CardId::NightParade => 2,
+        CardId::NightParade => 9,
         _ => 0,
     }
 }
@@ -1158,12 +1238,10 @@ pub fn broker_extra_replays_for_play(state: &mut CombatState, card_uid: CardUid)
 #[inline]
 pub fn take_play_disposal_flags(state: &mut CombatState) -> (bool, bool, bool) {
     let broke = state.player.broker.current_play_broke_durability;
-    let no_exh = state.player.broker.current_play_vip_protected
-        || state.player.broker.current_play_vip_no_exhaust;
+    let no_exh = state.player.broker.current_play_vip_protected;
     let borrowed = state.player.broker.current_play_borrowed;
     state.player.broker.current_play_broke_durability = false;
     state.player.broker.current_play_vip_protected = false;
-    state.player.broker.current_play_vip_no_exhaust = false;
     state.player.broker.current_play_borrowed = false;
     state.player.broker.current_play_spent_cost = 0;
     (broke, no_exh, borrowed)
