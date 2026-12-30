@@ -376,11 +376,13 @@ mod tests {
     fn broker_curse_burst_prioritizes_exhausting_broker_curse() {
         let mut cs = CombatState::default();
         cs.player.character = Some(CharacterId::Broker);
-        cs.player.powers.push(sts2_core::PowerInstance {
-            kind: PowerKind::CurseBurst,
-            amount: 1,
-            internal_data: 0,
-        });
+        let pid = cs.init_player_creature();
+        let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
+            &mut cs,
+            pid,
+            PowerKind::CurseBurst,
+            1,
+        );
         let pc = choice(
             ChoiceKind::ExhaustFromHand,
             vec![opt(CardId::Decay, false), opt(CardId::BrokerCurse, false)],
@@ -397,11 +399,14 @@ mod tests {
     fn broker_debt_cap_prefers_repayment_on_retain() {
         let mut cs = CombatState::default();
         cs.player.character = Some(CharacterId::Broker);
-        cs.player.powers.push(sts2_core::PowerInstance {
-            kind: PowerKind::BrokerDebt,
-            amount: sts2_core::broker::debt_limit(&cs),
-            internal_data: 0,
-        });
+        let pid = cs.init_player_creature();
+        let cap = sts2_core::broker::debt_limit(&cs);
+        let _ = sts2_core::card_effects::apply_power_to_creature_cardless(
+            &mut cs,
+            pid,
+            PowerKind::BrokerDebt,
+            cap,
+        );
         let pc = choice(
             ChoiceKind::ApplyRetainInHand,
             vec![
