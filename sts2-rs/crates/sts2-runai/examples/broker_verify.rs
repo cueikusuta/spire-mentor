@@ -1969,7 +1969,7 @@ fn test_v1610_parity_and_reworks() {
         // Playing a second Backyard stacks to 2 -> (3 + 3) * 2 = 12 Block
         cs.player.block = 0;
         let _by2 = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Backyard, true).unwrap());
-        let by2_idx = cs.player.hand.len() - 1;
+        let by2_idx = (cs.player.hand.len() - 1) as u8;
         let _ = apply(
             &mut cs,
             Action::PlayCard {
