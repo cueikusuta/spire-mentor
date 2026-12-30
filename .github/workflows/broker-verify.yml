@@ -30,8 +30,10 @@ jobs:
       - name: Run Broker core unit tests (sts2-core)
         run: cargo test -p sts2-core --lib broker -- --nocapture
 
-      - name: Run Broker eval unit tests (sts2-runai)
-        run: cargo test -p sts2-runai --lib eval::card_stats -- --nocapture
+      - name: Run Broker eval & choice unit tests (sts2-runai)
+        run: |
+          cargo test -p sts2-runai --lib eval::card_stats -- --nocapture
+          cargo test -p sts2-runai --lib policy::surfaces::combat_choice -- --nocapture
 
       - name: Run broker_smoke
         run: cargo run --release -p sts2-runai --example broker_smoke

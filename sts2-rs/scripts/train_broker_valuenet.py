@@ -60,30 +60,47 @@ def main() -> None:
         raise SystemExit(f"No trajectory files matched: {args.traj_glob}")
 
     arrays = []
+    n_cols = None
     for fp in files:
         p = Path(fp)
         if p.stat().st_size == 0:
             continue
+        first_line = ""
+        with p.open("r", encoding="utf-8") as fh:
+            for ln in fh:
+                if ln.strip():
+                    first_line = ln.strip()
+                    break
+        if not first_line:
+            continue
+        file_cols = len(first_line.split(","))
+        if file_cols < 12:
+            continue
+        if n_cols is None:
+            n_cols = file_cols
+        elif file_cols != n_cols:
+            continue
         raw = p.read_text(encoding="utf-8").replace("\n", ",")
         flat = np.fromstring(raw, sep=",", dtype=np.float32)
-        if flat.size >= 96 and flat.size % 96 == 0:
-            arrays.append(flat.reshape(-1, 96))
+        if flat.size >= n_cols and flat.size % n_cols == 0:
+            arrays.append(flat.reshape(-1, n_cols))
         else:
             arr = np.loadtxt(fp, delimiter=",", dtype=np.float32)
             if arr.ndim == 1:
                 arr = arr[None, :]
-            if arr.shape[1] == 96:
+            if arr.shape[1] == n_cols:
                 arrays.append(arr)
-    if not arrays:
-        raise SystemExit("No valid 96-column trajectory rows loaded.")
+    if not arrays or n_cols is None:
+        raise SystemExit("No valid trajectory rows loaded.")
 
+    d_in = n_cols - 2
     data = np.concatenate(arrays, axis=0)
     rng = np.random.default_rng(args.seed)
     data = data[rng.permutation(len(data))]
 
-    X = data[:, :94]
-    y_win = data[:, 94]
-    y_prog = data[:, 95]
+    X = data[:, :d_in]
+    y_win = data[:, d_in]
+    y_prog = data[:, d_in + 1]
     n_val = max(1, int(0.10 * len(data)))
     X_tr, X_va = X[n_val:], X[:n_val]
     yw_tr, yw_va = y_win[n_val:], y_win[:n_val]
@@ -101,7 +118,7 @@ def main() -> None:
     yw_va_t = torch.from_numpy(yw_va)
     yp_va_t = torch.from_numpy(yp_va)
 
-    model = BrokerValueNet()
+    model = BrokerValueNet(d_in=d_in)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
     bce = nn.BCEWithLogitsLoss()

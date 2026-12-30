@@ -208,7 +208,9 @@ impl HeuristicPolicy {
     fn choose_combat(&mut self, rm: &RunManager, actions: &[RunAction]) -> usize {
         if let Some(combat) = rm.combat.as_ref() {
             if let Some(pc) = combat.pending_choice.as_ref() {
-                if let Some((idx, scores)) = combat_choice::choose_combat_choice(pc, actions) {
+                if let Some((idx, scores)) =
+                    combat_choice::choose_combat_choice_in_combat(Some(combat), pc, actions)
+                {
                     self.set_scores(scores);
                     return idx.min(actions.len().saturating_sub(1));
                 }

@@ -28,9 +28,9 @@
 //! curse picks, the character-specific transforms) returns `None` and the
 //! caller falls back to first-option — never a regression vs. today.
 
-use sts2_core::cards::CardId;
+use sts2_core::cards::{CardId, VarKey};
 use sts2_core::run_manager::RunAction;
-use sts2_core::{ChoiceKind, PendingChoice};
+use sts2_core::{CharacterId, ChoiceKind, ChoiceOption, CombatState, PendingChoice, PowerKind};
 
 use crate::eval::card_stats::card_stats;
 use crate::policy::surfaces::picks::argmax;
@@ -121,7 +121,97 @@ fn option_score(kind: ChoiceKind, card_id: CardId, upgraded: bool) -> Option<f64
     }
 }
 
-/// Resolve one greedy pick of an open combat choice.
+/// Broker-specific tactical adjustment for an option when live `CombatState`
+/// is available: accounts for `BrokerCurse` exhaust payoffs (`CurseBurst`),
+/// remaining Durability (1-durability breakage risk vs. `RoughHandling` /
+/// `BreakageInsurance`), and Debt-limit pressure.
+fn broker_option_adjustment(
+    combat: &CombatState,
+    kind: ChoiceKind,
+    opt: &ChoiceOption,
+) -> f64 {
+    if combat.player.character != Some(CharacterId::Broker) {
+        return 0.0;
+    }
+    let dir = match kind_direction(kind) {
+        Some(d) => d,
+        None => return 0.0,
+    };
+    let mut adj = 0.0;
+
+    // 1. Curse synergy: exhausting BrokerCurse under CurseBurst triggers AoE payoff.
+    if opt.card_id == CardId::BrokerCurse
+        && matches!(kind, ChoiceKind::ExhaustFromHand | ChoiceKind::ExhaustPile)
+        && combat.player_power_amount(PowerKind::CurseBurst) > 0
+    {
+        adj += 10.0;
+    }
+
+    // 2. Durability awareness: check remaining durability on the specific card instance.
+    let max_dur = sts2_core::broker::max_durability(opt.card_id);
+    if max_dur > 0 {
+        let cur_dur = opt
+            .card_uid
+            .and_then(|uid| {
+                let idx = (uid.0.get() as usize).checked_sub(1)?;
+                combat.cards.get(idx)
+            })
+            .map(|c| c.combat_var(VarKey::BrokerDurability))
+            .unwrap_or(max_dur);
+        let rough = combat.player_power_amount(PowerKind::RoughHandling);
+        let insured = combat.player_power_amount(PowerKind::BreakageInsurance) > 0;
+        if cur_dur > 0 {
+            if rough > 0 && dir == Dir::Max {
+                // RoughHandling boosts Durability cards by +RoughHandling% damage/block.
+                adj += (f64::from(rough) / 100.0) * 3.0;
+            }
+            if cur_dur == 1 && !insured && rough <= 0 {
+                // About to break into BrokerCurse on next play: slightly discourage
+                // retaining/putting back/cloning, and prefer shedding over full-durability cards.
+                match dir {
+                    Dir::Max => adj -= 2.5,
+                    Dir::Min => adj += 2.0,
+                }
+            }
+        }
+    }
+
+    // 3. Debt-limit pressure: when at debt limit (without FreeDebt), prefer
+    // retaining/acquiring 0-cost or debt-repaying cards over expensive cards.
+    let debt = sts2_core::broker::current_debt(combat);
+    let cap = sts2_core::broker::debt_limit(combat);
+    let free_debt = combat.player_power_amount(PowerKind::FreeDebt) > 0;
+    if dir == Dir::Max && debt >= cap && !free_debt {
+        let st = card_stats(opt.card_id, opt.upgraded);
+        if matches!(
+            opt.card_id,
+            CardId::EarlyRepayment
+                | CardId::WriteOff
+                | CardId::CashOut
+                | CardId::MassCollection
+                | CardId::NightFlight
+        ) || st.cost <= 0.0
+        {
+            adj += 3.0;
+        } else if st.cost >= 2.0 {
+            adj -= 3.0;
+        }
+    }
+
+    adj
+}
+
+/// Resolve one greedy pick of an open combat choice (stateless fallback).
+#[must_use]
+pub fn choose_combat_choice(
+    pc: &PendingChoice,
+    actions: &[RunAction],
+) -> Option<(usize, Vec<f64>)> {
+    choose_combat_choice_in_combat(None, pc, actions)
+}
+
+/// Resolve one greedy pick of an open combat choice with optional live
+/// `CombatState` context (enabling Broker durability / curse / debt awareness).
 ///
 /// Returns `(index into `actions`, per-action scores for the audit log)`,
 /// or `None` to defer to the caller's first-option default. The returned
@@ -132,7 +222,8 @@ fn option_score(kind: ChoiceKind, card_id: CardId, upgraded: bool) -> Option<f64
 /// positive, and an acquire skips only when every option is a net
 /// negative.
 #[must_use]
-pub fn choose_combat_choice(
+pub fn choose_combat_choice_in_combat(
+    combat: Option<&CombatState>,
     pc: &PendingChoice,
     actions: &[RunAction],
 ) -> Option<(usize, Vec<f64>)> {
@@ -142,7 +233,11 @@ pub fn choose_combat_choice(
             RunAction::CombatResolveChoice { option: Some(i) } => {
                 let opt = pc.options.get(*i)?;
                 // A kind with no card-value signal bails the whole choice.
-                option_score(pc.kind, opt.card_id, opt.upgraded)?
+                let base = option_score(pc.kind, opt.card_id, opt.upgraded)?;
+                let adj = combat
+                    .map(|cs| broker_option_adjustment(cs, pc.kind, opt))
+                    .unwrap_or(0.0);
+                base + adj
             }
             // FINALIZE / skip: the do-nothing baseline.
             RunAction::CombatResolveChoice { option: None } => 0.0,
@@ -275,5 +370,53 @@ mod tests {
     fn card_value_orders_curse_below_real_cards() {
         assert!(card_value(CardId::Decay, false) < card_value(CardId::StrikeIronclad, false));
         assert!(card_value(CardId::StrikeIronclad, false) < card_value(CardId::Bludgeon, false));
+    }
+
+    #[test]
+    fn broker_curse_burst_prioritizes_exhausting_broker_curse() {
+        let mut cs = CombatState::default();
+        cs.player.character = Some(CharacterId::Broker);
+        cs.player.powers.push(sts2_core::PowerInstance {
+            kind: PowerKind::CurseBurst,
+            amount: 1,
+            internal_data: 0,
+        });
+        let pc = choice(
+            ChoiceKind::ExhaustFromHand,
+            vec![opt(CardId::Decay, false), opt(CardId::BrokerCurse, false)],
+            false,
+        );
+        let actions = pick_actions(2);
+        let (idx, scores) =
+            choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
+        assert_eq!(idx, 1, "CurseBurst should prefer exhausting BrokerCurse");
+        assert!(scores[1] > scores[0]);
+    }
+
+    #[test]
+    fn broker_debt_cap_prefers_repayment_on_retain() {
+        let mut cs = CombatState::default();
+        cs.player.character = Some(CharacterId::Broker);
+        cs.player.powers.push(sts2_core::PowerInstance {
+            kind: PowerKind::BrokerDebt,
+            amount: sts2_core::broker::debt_limit(&cs),
+            internal_data: 0,
+        });
+        let pc = choice(
+            ChoiceKind::ApplyRetainInHand,
+            vec![
+                opt(CardId::JointLiability, false),
+                opt(CardId::EarlyRepayment, false),
+            ],
+            false,
+        );
+        let actions = pick_actions(2);
+        let (_, scores_at_cap) =
+            choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
+        let (_, scores_no_debt) = choose_combat_choice(&pc, &actions).expect("scored");
+        assert!(
+            scores_at_cap[1] > scores_no_debt[1],
+            "repayment card should receive debt-cap bonus"
+        );
     }
 }

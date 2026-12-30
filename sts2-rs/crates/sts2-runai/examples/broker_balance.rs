@@ -276,7 +276,6 @@ fn is_shady_gen(id: CardId) -> bool {
             | CardId::TrickBox
             | CardId::ClearanceSale
             | CardId::BulkPurchase
-            | CardId::Backyard
             | CardId::Extravaganza
             | CardId::SpecialOrder
             | CardId::PreOpen
@@ -306,7 +305,7 @@ fn is_debt_gen(id: CardId) -> bool {
             | CardId::TripleLoan
             | CardId::ExtraTab
             | CardId::CashAdvance
-            | CardId::UnlimitedTab
+            | CardId::BlackCard
             | CardId::JointLiability
             | CardId::DoubleContract
             | CardId::BlackDeal
@@ -317,8 +316,9 @@ fn is_debt_payoff(id: CardId) -> bool {
     matches!(
         id,
         CardId::CompoundInterest
-            | CardId::MarginTrading
             | CardId::HiddenLedger
+            | CardId::FreeDebt
+            | CardId::HaggleDown
             | CardId::NightFlight
             | CardId::MassCollection
             | CardId::EarlyRepayment
@@ -334,7 +334,6 @@ fn is_curse_or_exhaust_payoff(id: CardId) -> bool {
             | CardId::ChainOfCurses
             | CardId::CurseReturn
             | CardId::Patchwork
-            | CardId::ReturnStock
             | CardId::PawnRedemption
             | CardId::ReturnToSender
             | CardId::RipOff
@@ -359,7 +358,8 @@ fn is_durability_payoff(id: CardId) -> bool {
     )
 }
 
-const VN_FEAT_DIM: usize = 94; // 14 global state features + 80 Broker pool cards
+const VN_GLOBAL_FEATS: usize = 20;
+const VN_FEAT_DIM: usize = VN_GLOBAL_FEATS + 80; // 20 global state/archetype features + 80 Broker pool cards
 
 struct BrokerValueNet {
     d_in: usize,
@@ -529,9 +529,15 @@ fn extract_state_features(
     let pool_idx = broker_pool_index_map();
     let mut curse_cnt = 0.0f32;
     let mut upg_cnt = 0.0f32;
-    let mut shady_cnt = 0.0f32;
-    let mut debt_cnt = 0.0f32;
+    let mut shady_gen_cnt = 0.0f32;
+    let mut shady_payoff_cnt = 0.0f32;
+    let mut debt_gen_cnt = 0.0f32;
+    let mut debt_payoff_cnt = 0.0f32;
     let mut dur_cnt = 0.0f32;
+    let mut dur_payoff_cnt = 0.0f32;
+    let mut curse_payoff_cnt = 0.0f32;
+    let mut scaling_cnt = 0.0f32;
+    let mut draw_energy_cnt = 0.0f32;
     for &(cid, upg) in deck {
         if cid == CardId::BrokerCurse {
             curse_cnt += 1.0;
@@ -539,18 +545,37 @@ fn extract_state_features(
         if upg {
             upg_cnt += 1.0;
         }
-        if is_shady_gen(cid) || is_shady_payoff(cid) {
-            shady_cnt += 1.0;
+        if is_shady_gen(cid) {
+            shady_gen_cnt += 1.0;
         }
-        if is_debt_gen(cid) || is_debt_payoff(cid) {
-            debt_cnt += 1.0;
+        if is_shady_payoff(cid) {
+            shady_payoff_cnt += 1.0;
+        }
+        if is_debt_gen(cid) {
+            debt_gen_cnt += 1.0;
+        }
+        if is_debt_payoff(cid) {
+            debt_payoff_cnt += 1.0;
         }
         if sts2_core::broker::max_durability(cid) > 0 {
             dur_cnt += 1.0;
         }
+        if is_durability_payoff(cid) {
+            dur_payoff_cnt += 1.0;
+        }
+        if is_curse_or_exhaust_payoff(cid) {
+            curse_payoff_cnt += 1.0;
+        }
+        let st = card_stats(cid, upg);
+        if st.scaling {
+            scaling_cnt += 1.0;
+        }
+        if st.draw > 0.0 || st.energy > 0.0 {
+            draw_energy_cnt += 1.0;
+        }
         if let Some(&pos) = pool_idx.get(&cid) {
-            if 14 + pos < VN_FEAT_DIM {
-                f[14 + pos] += if upg { 0.42 } else { 0.33 };
+            if VN_GLOBAL_FEATS + pos < VN_FEAT_DIM {
+                f[VN_GLOBAL_FEATS + pos] += if upg { 0.42 } else { 0.33 };
             }
         }
     }
@@ -565,9 +590,15 @@ fn extract_state_features(
     f[8] = curse_cnt / 6.0;
     f[9] = upg_cnt / dlen;
     f[10] = (relic_count as f32) / 15.0;
-    f[11] = shady_cnt / 8.0;
-    f[12] = debt_cnt / 8.0;
+    f[11] = shady_gen_cnt / 6.0;
+    f[12] = debt_gen_cnt / 6.0;
     f[13] = dur_cnt / 6.0;
+    f[14] = shady_payoff_cnt / 5.0;
+    f[15] = (debt_payoff_cnt / (debt_gen_cnt + 1.0)).min(2.0);
+    f[16] = (dur_payoff_cnt / (dur_cnt + 1.0)).min(2.0);
+    f[17] = curse_payoff_cnt / 5.0;
+    f[18] = scaling_cnt / 8.0;
+    f[19] = draw_energy_cnt / 8.0;
     f
 }
 
