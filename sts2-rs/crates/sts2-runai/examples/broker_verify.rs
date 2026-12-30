@@ -1631,12 +1631,13 @@ fn test_v1610_parity_and_reworks() {
     // 6. ClearanceSale: 10(11) dmg, draw until 1(2) non-Curse cards
     {
         let mut cs = make_test_combat();
-        // Top of draw pile is index 0: push in order [Curse, Strike, Curse, Defend, Strike]
-        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+        // Draw pile is LIFO (top = last pushed): push bottom-to-top so draw order is
+        // [BrokerCurse, StrikeBroker, BrokerCurse, DefendBroker] leaving 1 StrikeBroker.
         let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::BrokerCurse, false).unwrap());
         let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::BrokerCurse, false).unwrap());
         let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::BrokerCurse, false).unwrap());
         let _ = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::ClearanceSale, true).unwrap(),
