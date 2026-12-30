@@ -1992,6 +1992,286 @@ fn test_v1610_parity_and_reworks() {
     println!("[PASS] v1610_parity_and_reworks (12/12 cards + Backyard E2E verified)");
 }
 
+fn assert_combat_invariants(cs: &CombatState, ctx: &str) {
+    assert!(
+        cs.player.hand.len() <= sts2_core::cards::HAND_LIMIT,
+        "[{ctx}] hand exceeded HAND_LIMIT: {}",
+        cs.player.hand.len()
+    );
+    assert!(
+        cs.player.current_hp >= 0 && cs.player.current_hp <= cs.player.max_hp,
+        "[{ctx}] invalid player hp: {}/{}",
+        cs.player.current_hp,
+        cs.player.max_hp
+    );
+    assert!(cs.player.block >= 0, "[{ctx}] negative block: {}", cs.player.block);
+    assert!(
+        current_debt(cs) >= 0,
+        "[{ctx}] negative debt: {}",
+        current_debt(cs)
+    );
+    let mut seen = std::collections::HashSet::new();
+    for (pile_name, pile) in [
+        ("hand", &cs.player.hand),
+        ("draw", &cs.player.draw),
+        ("discard", &cs.player.discard),
+        ("exhaust", &cs.player.exhaust),
+    ] {
+        for &uid in pile {
+            let idx = (uid.0.get() as usize).saturating_sub(1);
+            assert!(
+                idx < cs.cards.len(),
+                "[{ctx}] {pile_name} contains out-of-bounds uid {}",
+                uid.0.get()
+            );
+            assert!(
+                seen.insert(uid.0.get()),
+                "[{ctx}] duplicate CardUid {} across piles (seen again in {pile_name})",
+                uid.0.get()
+            );
+        }
+    }
+}
+
+fn drain_pending_choices(cs: &mut CombatState, ctx: &str) {
+    use sts2_core::{apply, legal_actions};
+    let mut steps = 0usize;
+    while cs.pending_choice.is_some() && !cs.is_over {
+        steps += 1;
+        assert!(
+            steps <= 24,
+            "[{ctx}] infinite pending_choice loop detected: {:?}",
+            cs.pending_choice.as_ref().map(|p| p.kind)
+        );
+        let acts = legal_actions(cs);
+        assert!(
+            !acts.is_empty(),
+            "[{ctx}] pending_choice open but legal_actions is empty"
+        );
+        let _ = apply(cs, acts[0]);
+    }
+}
+
+/// Comprehensive 2-combo-per-card matrix audit across all 115 active v1.6.10 Broker cards (230 cases).
+fn test_all_cards_suspicious_combos() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
+    use sts2_core::cards::CardType;
+    use sts2_core::{apply, legal_actions, Action};
+
+    let active_cards: Vec<CardId> = BROKER_SPECS
+        .iter()
+        .map(|f| f().id)
+        .filter(|id| !matches!(id, CardId::MarginTrading | CardId::ReturnStock))
+        .collect();
+    assert_eq!(active_cards.len(), 115, "Expected 115 active v1.6.10 Broker cards");
+
+    let mut combo_a_count = 0usize;
+    let mut combo_b_count = 0usize;
+
+    for &cid in &active_cards {
+        let base_pod = card_pod_from_id(cid, false).expect("card_pod_from_id(false)");
+        let upg_pod = card_pod_from_id(cid, true).expect("card_pod_from_id(true)");
+        let max_dur = sts2_core::broker::max_durability(cid);
+        let probe = make_test_combat();
+        let is_debt = sts2_core::broker::card_has_debt(&probe, &base_pod);
+        let is_shady = is_shady_goods(cid);
+        let is_power = base_pod.card_type == CardType::Power;
+        let is_unplayable = sts2_core::card_effects::card_unplayable_inst(&base_pod);
+        let is_x_cost = base_pod.cost.base() < 0 && !is_unplayable;
+
+        // =========================================================================
+        // Combo A: Category-specific high-risk mechanics collision (unupgraded)
+        // =========================================================================
+        if max_dur > 0 {
+            // Durability card at Dur=1 + AntiqueTrunk (replay) + RoughHandling(100) + BreakageInsurance(25)
+            let mut cs = make_test_combat();
+            cs.player.energy = 6;
+            add_relic(&mut cs, RelicKind::AntiqueTrunk);
+            add_player_power(&mut cs, PowerKind::RoughHandling, 100);
+            add_player_power(&mut cs, PowerKind::BreakageInsurance, 25);
+            let mut card = base_pod.clone();
+            card.set_combat_var(VarKey::BrokerDurability, 1);
+            let uid = spawn_card_into_hand(&mut cs, card);
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::DefendBroker, false).unwrap());
+            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+
+            let ctx = format!("ComboA-Durability({cid:?})");
+            if let Some(act) = legal_actions(&cs)
+                .into_iter()
+                .find(|a| matches!(a, Action::PlayCard { hand_index: 0, .. }))
+            {
+                let _ = apply(&mut cs, act);
+                drain_pending_choices(&mut cs, &ctx);
+                if !is_power && cid != CardId::NightParade && !cs.is_over {
+                    let after_id = cs.cards[uid.0.get() as usize - 1].card_id;
+                    assert_eq!(
+                        after_id,
+                        CardId::BrokerCurse,
+                        "[{ctx}] Dur=1 non-power card must transform into BrokerCurse after play+replay"
+                    );
+                }
+            }
+            assert_combat_invariants(&cs, &ctx);
+        } else if is_debt {
+            // Debt card at Energy=0 + DoubleContract + FireSale + HiddenLedger + PawnTicket
+            // Also verify debt-cap block when current_debt == debt_limit and cost > 0.
+            let mut cs = make_test_combat();
+            cs.player.energy = 0;
+            add_relic(&mut cs, RelicKind::PawnTicket);
+            add_player_power(&mut cs, PowerKind::DoubleContract, 1);
+            add_player_power(&mut cs, PowerKind::FireSale, 1);
+            add_player_power(&mut cs, PowerKind::HiddenLedger, 1);
+            let uid = spawn_card_into_hand(&mut cs, base_pod.clone());
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+
+            let ctx = format!("ComboA-Debt({cid:?})");
+            if base_pod.local_cost() > 0 && !is_x_cost && !is_unplayable {
+                let lim = debt_limit(&cs);
+                add_debt(&mut cs, lim);
+                assert!(
+                    !can_pay_card_energy(&cs, &cs.cards[uid.0.get() as usize - 1]),
+                    "[{ctx}] must NOT be playable on Debt when already at debt_limit ({lim})"
+                );
+                // Reset debt to 0 and play via Debt at 0 Energy
+                let _ = sts2_core::broker::reduce_debt(&mut cs, lim);
+                assert!(
+                    can_pay_card_energy(&cs, &cs.cards[uid.0.get() as usize - 1]),
+                    "[{ctx}] must be playable on Debt at 0 Energy when debt=0"
+                );
+            }
+            if let Some(act) = legal_actions(&cs)
+                .into_iter()
+                .find(|a| matches!(a, Action::PlayCard { hand_index: 0, .. }))
+            {
+                let _ = apply(&mut cs, act);
+                drain_pending_choices(&mut cs, &ctx);
+            }
+            assert_combat_invariants(&cs, &ctx);
+        } else if is_shady {
+            // Shady Goods + VipElixir(1) (0 cost & no exhaust) + MoneyLaundering(1) + BargainBlitz(5) + Tsukumogami(1)
+            let mut cs = make_test_combat();
+            cs.player.energy = 0;
+            add_player_power(&mut cs, PowerKind::VipElixir, 1);
+            add_player_power(&mut cs, PowerKind::MoneyLaundering, 1);
+            add_player_power(&mut cs, PowerKind::BargainBlitz, 5);
+            add_player_power(&mut cs, PowerKind::Tsukumogami, 1);
+            let uid = spawn_card_into_hand(&mut cs, base_pod.clone());
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+
+            let ctx = format!("ComboA-ShadyVip({cid:?})");
+            if let Some(act) = legal_actions(&cs)
+                .into_iter()
+                .find(|a| matches!(a, Action::PlayCard { hand_index: 0, .. }))
+            {
+                let _ = apply(&mut cs, act);
+                drain_pending_choices(&mut cs, &ctx);
+                if !is_power && !cs.is_over {
+                    assert!(
+                        !cs.player.exhaust.contains(&uid),
+                        "[{ctx}] VipElixir must prevent Shady Goods from exhausting"
+                    );
+                }
+            }
+            assert_combat_invariants(&cs, &ctx);
+        } else {
+            // General card + BlackCard(1) (Debt-for-all) at Energy=0 + DoubleContract(1) + OnARoll(1)
+            // + SupplyRoute(1) + near-full Hand (9 cards) to stress hand-limit overflow & power non-return.
+            let mut cs = make_test_combat();
+            cs.player.energy = 0;
+            add_player_power(&mut cs, PowerKind::BlackCard, 1);
+            add_player_power(&mut cs, PowerKind::DoubleContract, 1);
+            add_player_power(&mut cs, PowerKind::OnARoll, 1);
+            add_player_power(&mut cs, PowerKind::SupplyRoute, 1);
+            let uid = spawn_card_into_hand(&mut cs, base_pod.clone());
+            for _ in 0..8 {
+                let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            }
+            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+
+            let ctx = format!("ComboA-BlackCardFullHand({cid:?})");
+            let play_act = legal_actions(&cs)
+                .into_iter()
+                .find(|a| matches!(a, Action::PlayCard { hand_index: 0, .. }));
+            if is_unplayable {
+                assert!(
+                    play_act.is_none(),
+                    "[{ctx}] Unplayable card must NOT be playable even with BlackCard"
+                );
+            } else if let Some(act) = play_act {
+                let _ = apply(&mut cs, act);
+                drain_pending_choices(&mut cs, &ctx);
+                if is_power {
+                    assert!(
+                        !cs.player.hand.contains(&uid),
+                        "[{ctx}] Power card must NOT return to hand via DoubleContract"
+                    );
+                }
+            }
+            assert_combat_invariants(&cs, &ctx);
+        }
+        combo_a_count += 1;
+
+        // =========================================================================
+        // Combo B: Upgraded card + FreeDebt + BreakageInsurance + ChainOfCurses +
+        //          BlackBrazier + RoyalDuVu + Locker(VipTreatment) + Backyard + full turn cycle
+        // =========================================================================
+        {
+            let mut cs = make_test_combat();
+            cs.player.energy = 5;
+            add_relic(&mut cs, RelicKind::BlackBrazier);
+            add_relic(&mut cs, RelicKind::RoyalDuVu);
+            add_player_power(&mut cs, PowerKind::FreeDebt, 1);
+            add_player_power(&mut cs, PowerKind::BreakageInsurance, 25);
+            add_player_power(&mut cs, PowerKind::ChainOfCurses, 1);
+            add_player_power(&mut cs, PowerKind::VipTreatment, 1);
+            add_player_power(&mut cs, PowerKind::Backyard, 1);
+            let _uid = spawn_card_into_hand(&mut cs, upg_pod.clone());
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::CurseReturn, false).unwrap());
+            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            for id in [
+                CardId::StrikeBroker,
+                CardId::DefendBroker,
+                CardId::BrokerCurse,
+                CardId::LoanStrike,
+            ] {
+                let _ = cs.add_card_to_draw_pile(card_pod_from_id(id, false).unwrap());
+            }
+
+            let ctx = format!("ComboB-UpgradedTurnCycle({cid:?})");
+            if let Some(act) = legal_actions(&cs)
+                .into_iter()
+                .find(|a| matches!(a, Action::PlayCard { hand_index: 0, .. }))
+            {
+                let _ = apply(&mut cs, act);
+                drain_pending_choices(&mut cs, &ctx);
+            }
+            assert_combat_invariants(&cs, &ctx);
+
+            if !cs.is_over {
+                on_player_turn_end(&mut cs);
+                assert_combat_invariants(&cs, &format!("{ctx}/turn_end"));
+                on_player_turn_start_after_draw(&mut cs);
+                drain_pending_choices(&mut cs, &format!("{ctx}/next_turn_locker"));
+                assert_combat_invariants(&cs, &format!("{ctx}/next_turn"));
+            }
+        }
+        combo_b_count += 1;
+    }
+
+    assert_eq!(combo_a_count, 115);
+    assert_eq!(combo_b_count, 115);
+    println!(
+        "[PASS] all_cards_suspicious_combos (115 cards x 2 combos = {} cases verified)",
+        combo_a_count + combo_b_count
+    );
+}
+
 fn main() {
     test_catalog_counts();
     test_debt_caps_and_hooks();
@@ -2001,6 +2281,7 @@ fn main() {
     test_wave2_choices_and_combat_eval();
     test_audit_e2e_regressions();
     test_v1610_parity_and_reworks();
+    test_all_cards_suspicious_combos();
     test_full_runs_32_seeds();
     println!("ALL BROKER PHASE 2.3 VERIFICATION TESTS PASSED!");
 }
