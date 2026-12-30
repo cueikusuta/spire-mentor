@@ -146,9 +146,11 @@ fn test_debt_caps_and_hooks() {
     add_player_power(&mut state, PowerKind::HiddenLedger, 2);
     assert_eq!(debt_limit(&state), 36);
 
-    // UnlimitedTab (=999)
-    add_player_power(&mut state, PowerKind::UnlimitedTab, 1);
-    assert_eq!(debt_limit(&state), 999);
+    // HiddenLedger(1) + BlackCard without LetterOfCredit -> (5+2)*3 = 21
+    let mut s_cap = make_test_combat();
+    add_player_power(&mut s_cap, PowerKind::HiddenLedger, 1);
+    add_player_power(&mut s_cap, PowerKind::BlackCard, 1);
+    assert_eq!(debt_limit(&s_cap), 21);
 
     // Cost overrides: FreeDebt (only Debt cards!) & VipTreatment (any card)
     let mut s2 = make_test_combat();
@@ -1932,7 +1934,60 @@ fn test_v1610_parity_and_reworks() {
         );
     }
 
-    println!("[PASS] v1610_parity_and_reworks (12/12 cards verified)");
+    // 13. Backyard E2E card-play parity: playing Backyard grants exactly 1 stack (params.effect=1),
+    // yielding (3 + hand_len) * stacks unpowered Block at turn end.
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 3;
+        cs.player.block = 0;
+        let by1 = cs.spawn_card(card_pod_from_id(CardId::Backyard, false).unwrap());
+        let h1 = cs.spawn_card(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let h2 = cs.spawn_card(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+        let h3 = cs.spawn_card(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        cs.player.hand.extend([by1, h1, h2, h3]);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(
+            sts2_core::broker::player_power_amount(&cs, PowerKind::Backyard),
+            1,
+            "Playing Backyard once must grant exactly 1 stack"
+        );
+        assert_eq!(cs.player.hand.len(), 3);
+        sts2_core::broker::on_player_turn_end(&mut cs);
+        assert_eq!(
+            cs.player.block, 6,
+            "Backyard(1 stack) with 3 cards in hand must grant 3 + 3 = 6 Block"
+        );
+
+        // Playing a second Backyard stacks to 2 -> (3 + 3) * 2 = 12 Block
+        cs.player.block = 0;
+        let by2 = cs.spawn_card(card_pod_from_id(CardId::Backyard, true).unwrap());
+        cs.player.hand.insert(0, by2);
+        let _ = apply(
+            &mut cs,
+            Action::PlayCard {
+                hand_index: 0,
+                target: None,
+            },
+        );
+        assert_eq!(
+            sts2_core::broker::player_power_amount(&cs, PowerKind::Backyard),
+            2,
+            "Playing Backyard+ must stack Backyard to 2"
+        );
+        sts2_core::broker::on_player_turn_end(&mut cs);
+        assert_eq!(
+            cs.player.block, 12,
+            "Backyard(2 stacks) with 3 cards in hand must grant (3 + 3) * 2 = 12 Block"
+        );
+    }
+
+    println!("[PASS] v1610_parity_and_reworks (12/12 cards + Backyard E2E verified)");
 }
 
 fn main() {

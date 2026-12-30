@@ -17060,11 +17060,10 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
 
     let mut score: f32 = 0.0;
 
-    // 1. Debt management: penalize high debt/limit ratio unless UnlimitedTab is active;
+    // 1. Debt management: penalize high debt/limit ratio;
     // mitigate when CompoundInterest / MarginTrading / DoubleContract leverage debt.
     let debt = crate::broker::current_debt(state).max(0) as f32;
     let limit = crate::broker::debt_limit(state).max(1) as f32;
-    let unlimited = crate::broker::player_power_amount(state, PowerKind::UnlimitedTab) > 0;
     let has_debt_discount_in_hand = state.player.hand.iter().any(|&uid| {
         state
             .cards
@@ -17076,7 +17075,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
                 )
             })
     });
-    if !unlimited && debt > 0.0 {
+    if debt > 0.0 {
         let ratio = (debt / limit).min(1.5);
         let debt_synergy = crate::broker::player_power_amount(state, PowerKind::CompoundInterest)
             > 0
@@ -17124,7 +17123,6 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         PowerKind::BreakageInsurance,
         PowerKind::CashAdvance,
         PowerKind::BlackCard,
-        PowerKind::UnlimitedTab,
     ];
     let med_engines = [
         PowerKind::MarginTrading,

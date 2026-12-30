@@ -105,13 +105,9 @@ pub fn current_debt(state: &CombatState) -> i32 {
 /// - `+3` with `LetterOfCredit`
 /// - `+2 * HiddenLedger` (folds C# `CreditLinePower(2)` granted by `HiddenLedger`)
 /// - `×3` with `BlackCard`
-/// - Unlimited (`999`) with `UnlimitedTab`
 #[inline]
 #[must_use]
 pub fn debt_limit(state: &CombatState) -> i32 {
-    if player_power_amount(state, PowerKind::UnlimitedTab) > 0 {
-        return 999;
-    }
     let mut cap = BASE_DEBT_LIMIT;
     if player_has_relic(state, RelicKind::LetterOfCredit) {
         cap += 3;
@@ -169,23 +165,17 @@ pub fn card_has_debt(state: &CombatState, card: &Card) -> bool {
     if player_power_amount(state, PowerKind::BlackCard) > 0 {
         return true;
     }
-    if player_power_amount(state, PowerKind::UnlimitedTab) > 0 {
-        return true;
-    }
     false
 }
 
 /// Returns `true` if `card` can be paid with Debt right now (`BrokerDebt.CanPlayWithDebt`):
-/// requires `HasDebt(card)` AND (`UnlimitedTab` OR `current_debt < debt_limit`).
+/// requires `HasDebt(card)` AND `current_debt < debt_limit`.
 /// Note: allows exceeding `debt_limit` on the play as long as `current_debt < debt_limit`.
 #[inline]
 #[must_use]
 pub fn can_play_with_debt(state: &CombatState, card: &Card) -> bool {
     if !card_has_debt(state, card) {
         return false;
-    }
-    if player_power_amount(state, PowerKind::UnlimitedTab) > 0 {
-        return true;
     }
     current_debt(state) < debt_limit(state)
 }
@@ -958,7 +948,6 @@ pub fn on_player_turn_end(state: &mut CombatState) {
         remove_player_power(state, PowerKind::ForbiddenTome);
     }
     for kind in [
-        PowerKind::UnlimitedTab,
         PowerKind::DoubleDown,
         PowerKind::MoneyLaundering,
         PowerKind::BargainBlitz,
