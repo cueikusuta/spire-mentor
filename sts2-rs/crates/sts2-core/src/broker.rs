@@ -48,7 +48,7 @@ pub struct BrokerCombatState {
     /// `DoubleContract`: number of Debt-paid cards returned to hand this turn.
     pub double_contract_returned_this_turn: u8,
     /// `VipTreatment` (ロッカー / Locker): `CardUid`s exiled this turn to return at next turn start with cost 0.
-    pub locker_stored: [u16; 10],
+    pub locker_stored: [u32; 10],
     /// Number of valid entries in `locker_stored`.
     pub locker_stored_len: u8,
     /// Whether the currently resolving card play borrowed Debt (including `FreeDebt`).
@@ -507,14 +507,14 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
     let stored_len = usize::from(state.player.broker.locker_stored_len)
         .min(state.player.broker.locker_stored.len());
     if stored_len > 0 {
-        let mut stored = [0u16; 10];
+        let mut stored = [0u32; 10];
         stored[..stored_len].copy_from_slice(&state.player.broker.locker_stored[..stored_len]);
         state.player.broker.locker_stored_len = 0;
         for &raw in &stored[..stored_len] {
             if state.player.hand.len() >= crate::cards::HAND_LIMIT || state.is_over {
                 break;
             }
-            let Some(nz) = std::num::NonZeroU16::new(raw) else {
+            let Some(nz) = std::num::NonZeroU32::new(raw) else {
                 continue;
             };
             let uid = CardUid(nz);
