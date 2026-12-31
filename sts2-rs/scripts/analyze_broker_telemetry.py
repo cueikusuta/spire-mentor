@@ -167,7 +167,9 @@ def main() -> int:
         f"Act 1: 100.0% ({act_wr[1]*100:.1f}%) / "
         f"Act 2: {act_reach[2]/n_runs*100:.1f}% ({act_wr[2]*100:.1f}%) / "
         f"Act 3: {act_reach[3]/n_runs*100:.1f}% ({act_wr[3]*100:.1f}%)",
-        f"- **平均到達フロア**: {sum(r[2] for r in runs)/n_runs:.2f} / **平均最終デッキ枚数**: {sum(r[3] for r in runs)/n_runs:.2f}",
+        f"- **最終Act内平均フロア**: {sum(r[2] for r in runs)/n_runs:.2f}"
+        f"（推定累積フロア: {sum((max(1, r[1]) - 1) * 17 + r[2] for r in runs)/n_runs:.2f}）"
+        f" / **平均最終デッキ枚数**: {sum(r[3] for r in runs)/n_runs:.2f}",
         "",
         "## 2. Broker 報酬カード統計（Act 補正リフト・反実仮想 Pick vs Skip・95% Wilson CI）",
         "| カード | 保有 n | 勝率 (95% CI) | Act補正リフト | Pick−Skip差 (p) | 強化勝率 (n) | ピック率 |",
