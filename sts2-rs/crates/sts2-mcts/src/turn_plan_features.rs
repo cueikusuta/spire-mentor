@@ -69,7 +69,7 @@ fn played_card(state: &CombatState, action: &Action) -> Option<Card> {
             .player
             .hand
             .get(usize::from(*hand_index))
-            .and_then(|uid| state.cards.get(uid.0.get() as usize - 1))
+            .and_then(|&uid| sts2_core::card_by_uid(&state.cards, uid))
             .copied(),
         _ => None,
     }
@@ -242,7 +242,7 @@ pub fn deck_context(state: &CombatState) -> DeckContext {
     let mut cards: Vec<String> = [&p.hand[..], &p.draw[..], &p.discard[..], &p.exhaust[..]]
         .into_iter()
         .flatten()
-        .filter_map(|uid| state.cards.get(uid.0.get() as usize - 1))
+        .filter_map(|&uid| sts2_core::card_by_uid(&state.cards, uid))
         .map(card_name)
         .collect();
     cards.sort_unstable();

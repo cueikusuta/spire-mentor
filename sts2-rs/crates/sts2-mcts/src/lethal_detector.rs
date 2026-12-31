@@ -267,8 +267,7 @@ pub fn detect_lethal(state: &CombatState) -> bool {
     // that the knapsack assumed was available for damage).
     let mut playable: Vec<PlayableCard> = Vec::with_capacity(state.player.hand.len());
     for card_uid in &state.player.hand {
-        let idx = card_uid.0.get() as usize - 1;
-        let Some(card) = state.cards.get(idx) else {
+        let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) else {
             return false;
         };
         let Some(shape) = card_shape(card.card_id) else {

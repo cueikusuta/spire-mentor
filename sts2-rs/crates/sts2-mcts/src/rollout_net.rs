@@ -1022,7 +1022,7 @@ impl StepCtx {
         let afflicted = p
             .hand
             .iter()
-            .filter_map(|uid| state.cards.get(uid.0.get() as usize - 1))
+            .filter_map(|&uid| sts2_core::card_by_uid(&state.cards, uid))
             .filter(|c| c.affliction.is_some())
             .count();
         s[V4_AFFLICTED_HAND] = clampf(afflicted as f32 / 5.0, 0.0, 2.0);
@@ -1266,7 +1266,7 @@ fn fill_action_features(
                 .player
                 .hand
                 .get(*hand_index as usize)
-                .and_then(|uid| state.cards.get(uid.0.get() as usize - 1))
+                .and_then(|&uid| sts2_core::card_by_uid(&state.cards, uid))
             else {
                 x[4] = 1.0;
                 return ActionKey::Other;
