@@ -471,8 +471,10 @@ mod tests {
         cs.player.current_hp = 80;
         cs.player.max_hp = 80;
         let _ = cs.init_player_creature();
-        let uid_full = cs.add_card_to_hand(CardId::SawBlade, false);
-        let uid_low = cs.add_card_to_hand(CardId::SawBlade, false);
+        let c_full = sts2_content::cards::card_pod_from_id(CardId::SawBlade, false).expect("spec");
+        let c_low = sts2_content::cards::card_pod_from_id(CardId::SawBlade, false).expect("spec");
+        let uid_full = sts2_core::card_effects::spawn_card_into_hand(&mut cs, c_full);
+        let uid_low = sts2_core::card_effects::spawn_card_into_hand(&mut cs, c_low);
         if let Some(c) = sts2_core::card_by_uid_mut(&mut cs.cards, uid_full) {
             c.set_combat_var(VarKey::BrokerDurability, 5);
         }
