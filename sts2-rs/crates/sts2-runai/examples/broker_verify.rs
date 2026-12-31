@@ -2293,11 +2293,12 @@ fn test_all_cards_randomized_fuzz() {
             cs.player.energy = 6;
             cs.player.max_energy = 6;
             // Shift UIDs so card_uid != hand_index and exhaust pile is non-empty
-            if let Some(dummy_uid) = spawn_card_into_hand(
+            let dummy_uid = spawn_card_into_hand(
                 &mut cs,
                 card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
-            ) {
-                cs.player.hand.retain(|&u| u != dummy_uid);
+            );
+            if let Some(pos) = cs.player.hand.iter().position(|&u| u == dummy_uid) {
+                cs.player.hand.remove(pos);
                 cs.player.exhaust.push(dummy_uid);
             }
 
@@ -2320,7 +2321,7 @@ fn test_all_cards_randomized_fuzz() {
             }
             if next_u64() % 2 == 0 {
                 // Pre-existing Debt edge case
-                add_player_power(&mut cs, PowerKind::Debt, ((next_u64() % 3) + 1) as i32);
+                add_player_power(&mut cs, PowerKind::BrokerDebt, ((next_u64() % 3) + 1) as i32);
             }
             let Some(mut pod) = card_pod_from_id(cid, upgraded) else {
                 continue;
@@ -2328,17 +2329,16 @@ fn test_all_cards_randomized_fuzz() {
             if sts2_core::broker::max_durability(cid) > 0 && next_u64() % 2 == 0 {
                 pod.set_combat_var(VarKey::BrokerDurability, 1);
             }
-            let Some(uid) = spawn_card_into_hand(&mut cs, pod) else {
-                continue;
-            };
-            let hidx = cs.player.hand.iter().position(|&u| u == uid).unwrap();
+            let uid = spawn_card_into_hand(&mut cs, pod);
             let ctx = format!("fuzz/{cid:?}/upg={upgraded}");
-            if let Some(act) = legal_actions(&cs)
-                .into_iter()
-                .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index == hidx))
-            {
-                let _ = apply(&mut cs, act);
-                drain_pending_choices(&mut cs, &ctx);
+            if let Some(hidx) = cs.player.hand.iter().position(|&u| u == uid) {
+                if let Some(act) = legal_actions(&cs)
+                    .into_iter()
+                    .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index as usize == hidx))
+                {
+                    let _ = apply(&mut cs, act);
+                    drain_pending_choices(&mut cs, &ctx);
+                }
             }
             assert_combat_invariants(&cs, &ctx);
             if !cs.is_over {
@@ -2365,11 +2365,11 @@ fn test_golden_combat_replays() {
         let hp_before = enemy_hp(&cs);
         let mut pod = card_pod_from_id(CardId::SwingBell, false).unwrap();
         pod.set_combat_var(VarKey::BrokerDurability, 1);
-        let uid = spawn_card_into_hand(&mut cs, pod).expect("spawn SwingBell");
+        let uid = spawn_card_into_hand(&mut cs, pod);
         let hidx = cs.player.hand.iter().position(|&u| u == uid).unwrap();
         let act = legal_actions(&cs)
             .into_iter()
-            .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index == hidx))
+            .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index as usize == hidx))
             .expect("SwingBell playable");
         let _ = apply(&mut cs, act);
         drain_pending_choices(&mut cs, "golden_replay_1");
@@ -2388,19 +2388,19 @@ fn test_golden_combat_replays() {
         let curse_uid = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
-        )
-        .expect("spawn BrokerCurse");
-        cs.player.hand.retain(|&u| u != curse_uid);
+        );
+        if let Some(pos) = cs.player.hand.iter().position(|&u| u == curse_uid) {
+            cs.player.hand.remove(pos);
+        }
         cs.player.discard.push(curse_uid);
         let rts_uid = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::ReturnToSender, true).unwrap(),
-        )
-        .expect("spawn ReturnToSender+");
+        );
         let hidx = cs.player.hand.iter().position(|&u| u == rts_uid).unwrap();
         let act = legal_actions(&cs)
             .into_iter()
-            .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index == hidx))
+            .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index as usize == hidx))
             .expect("ReturnToSender+ playable");
         let _ = apply(&mut cs, act);
         drain_pending_choices(&mut cs, "golden_replay_2");
