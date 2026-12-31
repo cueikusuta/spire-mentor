@@ -461,27 +461,20 @@ const CARD_INDEX_DECAY: [f64; 4] = [1.0, 0.55, 0.30, 0.15];
 
 fn hand_has_curse_or_status(state: &CombatState) -> bool {
     state.player.hand.iter().any(|&uid| {
-        state
-            .cards
-            .get((uid.0.get() as usize).saturating_sub(1))
+        sts2_core::card_by_uid(&state.cards, uid)
             .is_some_and(|c| matches!(c.card_type, CardType::Curse | CardType::Status))
     })
 }
 
 fn hand_has_curse(state: &CombatState) -> bool {
     state.player.hand.iter().any(|&uid| {
-        state
-            .cards
-            .get((uid.0.get() as usize).saturating_sub(1))
-            .is_some_and(|c| c.card_type == CardType::Curse)
+        sts2_core::card_by_uid(&state.cards, uid).is_some_and(|c| c.card_type == CardType::Curse)
     })
 }
 
 fn hand_has_upgradable(state: &CombatState) -> bool {
     state.player.hand.iter().any(|&uid| {
-        state
-            .cards
-            .get((uid.0.get() as usize).saturating_sub(1))
+        sts2_core::card_by_uid(&state.cards, uid)
             .is_some_and(|c| !c.upgraded && c.card_type != CardType::Status)
     })
 }
@@ -960,9 +953,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 .chain(state.player.exhaust.iter())
                 .chain(state.player.play.iter())
                 .filter(|&&uid| {
-                    state
-                        .cards
-                        .get((uid.0.get() as usize).saturating_sub(1))
+                    sts2_core::card_by_uid(&state.cards, uid)
                         .is_some_and(|c| c.card_type == CardType::Curse)
                 })
                 .count() as i32;
@@ -1408,9 +1399,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     .iter()
                     .copied()
                     .filter(|&uid| {
-                        state
-                            .cards
-                            .get(uid.0.get() as usize - 1)
+                        sts2_core::card_by_uid(&state.cards, uid)
                             .is_some_and(|c| c.card_type == CardType::Curse)
                     })
                     .collect();
@@ -1427,9 +1416,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     .iter()
                     .copied()
                     .filter(|&uid| {
-                        state
-                            .cards
-                            .get(uid.0.get() as usize - 1)
+                        sts2_core::card_by_uid(&state.cards, uid)
                             .is_some_and(|c| c.card_type == CardType::Curse)
                     })
                     .collect();
@@ -1461,9 +1448,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     .iter()
                     .enumerate()
                     .filter_map(|(i, &uid)| {
-                        state
-                            .cards
-                            .get((uid.0.get() as usize).checked_sub(1)?)
+                        sts2_core::card_by_uid(&state.cards, uid)
                             .filter(|c| c.card_id == CardId::BrokerCurse)
                             .map(|_| i)
                     })
@@ -1484,9 +1469,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                         _ => &mut state.player.draw,
                     };
                     let pos = pile.iter().position(|&uid| {
-                        state
-                            .cards
-                            .get(uid.0.get() as usize - 1)
+                        sts2_core::card_by_uid(&state.cards, uid)
                             .is_some_and(|c| c.card_id == CardId::BrokerCurse)
                     });
                     let Some(i) = pos else { break };
@@ -1512,9 +1495,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 let _ = draw_via_state(state, 1);
                 if state.player.hand.len() > before_hand {
                     let drawn = state.player.hand[before_hand];
-                    let is_curse = state
-                        .cards
-                        .get((drawn.0.get() as usize).saturating_sub(1))
+                    let is_curse = sts2_core::card_by_uid(&state.cards, drawn)
                         .is_some_and(|c| c.card_type == CardType::Curse);
                     if !is_curse {
                         non_curse_drawn += 1;
@@ -1682,9 +1663,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 if options.len() == 1 {
                     if let Some(uid) = options[0].card_uid {
                         if card_id == CardId::Imitation {
-                            if let Some(base_clone) = state
-                                .cards
-                                .get(uid.0.get() as usize - 1)
+                            if let Some(base_clone) = sts2_core::card_by_uid(&state.cards, uid)
                                 .map(sts2_core::cards::Card::create_clone)
                             {
                                 let _ = exhaust_card_uid(state, uid);

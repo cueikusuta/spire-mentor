@@ -451,9 +451,7 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
                 .iter()
                 .enumerate()
                 .filter_map(|(i, &u)| {
-                    state
-                        .cards
-                        .get((u.0.get() as usize).checked_sub(1)?)
+                    crate::card_by_uid(&state.cards, u)
                         .filter(|c| c.card_id == CardId::BrokerCurse)
                         .map(|_| i)
                 })
@@ -729,10 +727,8 @@ pub fn on_card_drawn(state: &mut CombatState, card_uid: CardUid) {
         return;
     }
     on_card_entered_hand(state, card_uid);
-    let is_curse = state
-        .cards
-        .get(card_uid.0.get() as usize - 1)
-        .is_some_and(|c| c.card_type == CardType::Curse);
+    let is_curse =
+        crate::card_by_uid(&state.cards, card_uid).is_some_and(|c| c.card_type == CardType::Curse);
     if !is_curse {
         return;
     }
@@ -743,8 +739,12 @@ pub fn on_card_drawn(state: &mut CombatState, card_uid: CardUid) {
         state.player.broker.royal_duvu_used = true;
         let _ = crate::card_effects::exhaust_card_uid(state, card_uid);
         let _ = crate::cards::draw_via_state(state, 2);
+    }
+    if state.is_over {
         return;
     }
+    // C# `ChainOfCursesPower.AfterCardDrawn` fires independently on every drawn Curse,
+    // even when `RoyalDuVu` exhausted that Curse.
     let chain = player_power_amount(state, PowerKind::ChainOfCurses);
     if chain > 0 {
         let _ = crate::cards::draw_via_state(state, chain);
@@ -795,9 +795,7 @@ pub fn on_card_exhausted(
                 && state.player.hand.len() + returned.len() < crate::cards::HAND_LIMIT
             {
                 let uid = state.player.discard[i];
-                let is_cr = state
-                    .cards
-                    .get((uid.0.get() as usize).saturating_sub(1))
+                let is_cr = crate::card_by_uid(&state.cards, uid)
                     .is_some_and(|c| c.card_id == CardId::CurseReturn);
                 if is_cr {
                     state.player.discard.remove(i);
@@ -832,11 +830,7 @@ pub fn on_after_card_played(state: &mut CombatState, card_uid: CardUid, is_repla
     if state.player.character != Some(CharacterId::Broker) || state.is_over {
         return;
     }
-    let Some(card_id) = state
-        .cards
-        .get(card_uid.0.get() as usize - 1)
-        .map(|c| c.card_id)
-    else {
+    let Some(card_id) = crate::card_by_uid(&state.cards, card_uid).map(|c| c.card_id) else {
         return;
     };
     let is_shady = is_shady_goods(card_id);
@@ -1356,5 +1350,79 @@ mod tests {
         let transformed = crate::card_by_uid(&state.cards, sparse_uid).expect("card present");
         assert_eq!(transformed.card_id, CardId::BrokerCurse);
         assert_eq!(transformed.card_type, crate::cards::CardType::Curse);
+    }
+
+    #[test]
+    fn broker_hooks_handle_sparse_uids_and_royal_duvu_chain_of_curses() {
+        let mut state = CombatState::default();
+        state.player.character = Some(crate::potions::CharacterId::Broker);
+        state.player.current_hp = 70;
+        state.player.max_hp = 70;
+        state.relics.push(crate::Relic::new(
+            NonZeroU32::new(1).expect("non-zero"),
+            RelicKind::RoyalDuVu,
+        ));
+        for (raw_id, kind, amt) in [
+            (1u32, PowerKind::ChainOfCurses, 1),
+            (2u32, PowerKind::Connoisseur, 4),
+            (3u32, PowerKind::ReturnStock, 1),
+        ] {
+            let nz = NonZeroU32::new(raw_id).expect("non-zero");
+            state.powers.push(crate::Power::new(nz, kind, amt));
+            state.player.powers.push(crate::PowerUid(nz));
+        }
+
+        let curse_uid = CardUid(NonZeroU32::new(9010).expect("non-zero"));
+        let mut curse = crate::cards::Card::pod_defaults();
+        curse.uid = curse_uid;
+        curse.card_id = CardId::BrokerCurse;
+        curse.card_type = CardType::Curse;
+        state.cards.push(curse);
+        state.player.hand.push(curse_uid);
+
+        let cr_uid = CardUid(NonZeroU32::new(9020).expect("non-zero"));
+        let mut cr = crate::cards::Card::pod_defaults();
+        cr.uid = cr_uid;
+        cr.card_id = CardId::CurseReturn;
+        cr.card_type = CardType::Attack;
+        state.cards.push(cr);
+        state.player.discard.push(cr_uid);
+
+        for raw in [9031u32, 9032, 9033] {
+            let u = CardUid(NonZeroU32::new(raw).expect("non-zero"));
+            let mut c = crate::cards::Card::pod_defaults();
+            c.uid = u;
+            c.card_id = CardId::StrikeBroker;
+            c.card_type = CardType::Attack;
+            state.cards.push(c);
+            state.player.draw.push(u);
+        }
+
+        // 1. on_card_drawn: RoyalDuVu exhausts curse_uid (+2 draw) AND ChainOfCurses draws +1,
+        //    and exhausting the curse returns sparse-UID CurseReturn from discard to hand.
+        on_card_drawn(&mut state, curse_uid);
+        assert!(state.player.exhaust.contains(&curse_uid));
+        assert!(state.player.hand.contains(&cr_uid));
+        assert_eq!(
+            state.player.draw.len(),
+            0,
+            "RoyalDuVu (+2) and ChainOfCurses (+1) must both draw on the first Curse"
+        );
+
+        // 2. on_after_card_played: sparse-UID Shady Goods card triggers Connoisseur (+4 Block).
+        let shady_uid = CardUid(NonZeroU32::new(9040).expect("non-zero"));
+        let mut shady = crate::cards::Card::pod_defaults();
+        shady.uid = shady_uid;
+        shady.card_id = CardId::ThrowingKnife;
+        shady.card_type = CardType::Attack;
+        state.cards.push(shady);
+        let block_before = state.player.block;
+        on_after_card_played(&mut state, shady_uid, false);
+        assert_eq!(state.player.block, block_before + 4);
+
+        // 3. on_player_turn_start_after_draw: ReturnStock returns sparse-UID BrokerCurse from exhaust.
+        state.player.hand.clear();
+        on_player_turn_start_after_draw(&mut state);
+        assert!(state.player.hand.contains(&curse_uid));
     }
 }
