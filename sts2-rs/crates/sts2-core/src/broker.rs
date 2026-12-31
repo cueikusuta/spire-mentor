@@ -661,9 +661,8 @@ pub fn on_card_entered_hand(state: &mut CombatState, card_uid: CardUid) {
     if !state.player.hand.contains(&card_uid) {
         return;
     }
-    let idx = match (card_uid.0.get() as usize).checked_sub(1) {
-        Some(i) if i < state.cards.len() => i,
-        _ => return,
+    let Some(idx) = state.cards.iter().position(|c| c.uid == card_uid) else {
+        return;
     };
     if !is_shady_goods(state.cards[idx].card_id) {
         return;

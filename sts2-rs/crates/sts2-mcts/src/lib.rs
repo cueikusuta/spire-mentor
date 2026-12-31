@@ -1450,8 +1450,7 @@ impl EdgeAction {
         if let Some((hand_index, target)) = action.card_play() {
             let (hand_index, target) = (&hand_index, &target);
             if let Some(card_uid) = state.player.hand.get(*hand_index as usize) {
-                let idx = card_uid.0.get() as usize - 1;
-                if let Some(card) = state.cards.get(idx) {
+                if let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) {
                     let (card_id, upgraded, cost) = (card.card_id, card.upgraded, card.cost);
                     let free = locally_free(card);
                     let affliction = card.affliction.map(|a| a.kind);
@@ -1534,8 +1533,7 @@ impl EdgeAction {
         affliction: Option<sts2_core::card_afflictions::CardAfflictionKind>,
     ) -> Option<u8> {
         for (slot, card_uid) in state.player.hand.iter().enumerate() {
-            let idx = card_uid.0.get() as usize - 1;
-            let Some(card) = state.cards.get(idx) else {
+            let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) else {
                 continue;
             };
             if card.card_id == card_id
@@ -6709,7 +6707,7 @@ pub fn fast_1ply_pick(
                 .player
                 .hand
                 .get(hi as usize)
-                .and_then(|uid| combat.cards.get(uid.0.get() as usize - 1))
+                .and_then(|&uid| sts2_core::card_by_uid(&combat.cards, uid))
             {
                 let key = (card.card_id, card.upgraded, card.local_cost(), tgt);
                 if seen_cards.contains(&key) {
@@ -7703,7 +7701,7 @@ fn root_choice_junk_rank(state: &CombatState, action: &Action) -> Option<u8> {
         .as_ref()?
         .options
         .get(usize::from(*i))?;
-    let card = state.cards.get(option.card_uid?.0.get() as usize - 1)?;
+    let card = sts2_core::card_by_uid(&state.cards, option.card_uid?)?;
     match card.card_type {
         sts2_core::cards::CardType::Curse => Some(0),
         sts2_core::cards::CardType::Status => Some(1),
@@ -7769,7 +7767,7 @@ fn root_hand_card<'a>(
 ) -> Option<&'a sts2_core::cards::Card> {
     let (hand_index, _) = action.card_play()?;
     let card_uid = state.player.hand.get(usize::from(hand_index))?;
-    state.cards.get(card_uid.0.get() as usize - 1)
+    sts2_core::card_by_uid(&state.cards, *card_uid)
 }
 
 /// Total attack damage the alive enemies are telegraphing —
@@ -7921,8 +7919,7 @@ fn identity_order(
 pub(crate) fn play_identity(state: &CombatState, a: &Action) -> Option<PlayIdentity> {
     let (hand_index, target) = a.card_play()?;
     let card_uid = state.player.hand.get(usize::from(hand_index))?;
-    let idx = card_uid.0.get() as usize - 1;
-    let card = state.cards.get(idx)?;
+    let card = sts2_core::card_by_uid(&state.cards, *card_uid)?;
     Some((
         card.card_id,
         card.upgraded,
@@ -7993,7 +7990,7 @@ pub(crate) fn canonicalize_actions(
             .player
             .hand
             .get(*hand_index as usize)
-            .and_then(|uid| state.cards.get(uid.0.get() as usize - 1))
+            .and_then(|&uid| sts2_core::card_by_uid(&state.cards, uid))
             .map_or(expert::NEUTRAL_PRIORITY, |c| {
                 expert::play_ordering(c.card_id, state.player.character)
             }),

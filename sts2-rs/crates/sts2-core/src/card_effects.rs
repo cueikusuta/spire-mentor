@@ -4678,9 +4678,10 @@ pub fn exhaust_card_uid(state: &mut CombatState, uid: CardUid) -> bool {
     }
     state.player.exhaust.push(uid);
 
-    // Resolve typed dispatch contexts from the arena row.
-    let idx = uid.0.get() as usize - 1;
-    let card = &state.cards[idx];
+    // Resolve typed dispatch contexts from the arena row (sparse-UID safe).
+    let Some(card) = crate::card_by_uid(&state.cards, uid) else {
+        return true;
+    };
     let card_id = card.card_id;
     let card_tags = card.tags;
     let card_type = card.card_type;
