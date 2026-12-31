@@ -2292,13 +2292,14 @@ fn test_all_cards_randomized_fuzz() {
             let mut cs = make_test_combat();
             cs.player.energy = 6;
             cs.player.max_energy = 6;
-            // Create sparse UIDs by spawning and dropping dummy cards from hand/cards
-            let dummy_uid = spawn_card_into_hand(
+            // Shift UIDs so card_uid != hand_index and exhaust pile is non-empty
+            if let Some(dummy_uid) = spawn_card_into_hand(
                 &mut cs,
                 card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
-            );
-            cs.player.hand.retain(|&u| u != dummy_uid);
-            cs.cards.retain(|c| c.uid != dummy_uid);
+            ) {
+                cs.player.hand.retain(|&u| u != dummy_uid);
+                cs.player.exhaust.push(dummy_uid);
+            }
 
             // Randomized hostile conditions
             let extra_hand = (next_u64() % 5) as usize; // 0..4 extra cards (up to near-full hand)
@@ -2307,7 +2308,7 @@ fn test_all_cards_randomized_fuzz() {
                     0 => CardId::StrikeBroker,
                     1 => CardId::DefendBroker,
                     2 => CardId::BrokerCurse,
-                    _ => CardId::Appraisal,
+                    _ => CardId::LoanStrike,
                 };
                 if let Some(pod) = card_pod_from_id(filler_id, false) {
                     let _ = spawn_card_into_hand(&mut cs, pod);
@@ -2327,11 +2328,14 @@ fn test_all_cards_randomized_fuzz() {
             if sts2_core::broker::max_durability(cid) > 0 && next_u64() % 2 == 0 {
                 pod.set_combat_var(VarKey::BrokerDurability, 1);
             }
-            let uid = spawn_card_into_hand(&mut cs, pod);
+            let Some(uid) = spawn_card_into_hand(&mut cs, pod) else {
+                continue;
+            };
+            let hidx = cs.player.hand.iter().position(|&u| u == uid).unwrap();
             let ctx = format!("fuzz/{cid:?}/upg={upgraded}");
             if let Some(act) = legal_actions(&cs)
                 .into_iter()
-                .find(|a| matches!(a, Action::PlayCard { card_uid, .. } if *card_uid == uid))
+                .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index == hidx))
             {
                 let _ = apply(&mut cs, act);
                 drain_pending_choices(&mut cs, &ctx);
@@ -2361,10 +2365,11 @@ fn test_golden_combat_replays() {
         let hp_before = enemy_hp(&cs);
         let mut pod = card_pod_from_id(CardId::SwingBell, false).unwrap();
         pod.set_combat_var(VarKey::BrokerDurability, 1);
-        let uid = spawn_card_into_hand(&mut cs, pod);
+        let uid = spawn_card_into_hand(&mut cs, pod).expect("spawn SwingBell");
+        let hidx = cs.player.hand.iter().position(|&u| u == uid).unwrap();
         let act = legal_actions(&cs)
             .into_iter()
-            .find(|a| matches!(a, Action::PlayCard { card_uid, .. } if *card_uid == uid))
+            .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index == hidx))
             .expect("SwingBell playable");
         let _ = apply(&mut cs, act);
         drain_pending_choices(&mut cs, "golden_replay_1");
@@ -2383,16 +2388,19 @@ fn test_golden_combat_replays() {
         let curse_uid = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
-        );
+        )
+        .expect("spawn BrokerCurse");
         cs.player.hand.retain(|&u| u != curse_uid);
         cs.player.discard.push(curse_uid);
         let rts_uid = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::ReturnToSender, true).unwrap(),
-        );
+        )
+        .expect("spawn ReturnToSender+");
+        let hidx = cs.player.hand.iter().position(|&u| u == rts_uid).unwrap();
         let act = legal_actions(&cs)
             .into_iter()
-            .find(|a| matches!(a, Action::PlayCard { card_uid, .. } if *card_uid == rts_uid))
+            .find(|a| matches!(a, Action::PlayCard { hand_index, .. } if *hand_index == hidx))
             .expect("ReturnToSender+ playable");
         let _ = apply(&mut cs, act);
         drain_pending_choices(&mut cs, "golden_replay_2");
