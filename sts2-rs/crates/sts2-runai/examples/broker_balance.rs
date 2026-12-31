@@ -914,7 +914,7 @@ impl RunPolicy for BrokerMetaPolicy {
         // Record all cards currently in master_deck so durability cards that later break
         // into BrokerCurse are still accurately tracked for ML & balance analytics.
         if let Ok(mut map) = self.ever_owned_shared.lock() {
-            let cur_act = (rm.run_state.act_index as u8).min(2);
+            let cur_act = (rm.run_state.act_index as u8).saturating_sub(1).min(2);
             for c in &rm.run_state.master_deck {
                 let entry = map.entry(c.card_id).or_insert((false, false, cur_act));
                 if c.upgraded {
