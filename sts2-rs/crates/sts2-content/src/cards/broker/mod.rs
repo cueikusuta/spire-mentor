@@ -865,7 +865,7 @@ fn hand_choice_options(
         .hand
         .iter()
         .filter_map(|&uid| {
-            let card = state.cards.get((uid.0.get() as usize).checked_sub(1)?)?;
+            let card = sts2_core::card_by_uid(&state.cards, uid)?;
             if !pred(card) {
                 return None;
             }
@@ -913,7 +913,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         return EffectResult::Resolved;
     };
     let (card_id, card_type, upgraded, mut base_dmg, base_blk, x_spent) = {
-        let Some(c) = state.cards.get(card_uid.0.get() as usize - 1) else {
+        let Some(c) = sts2_core::card_by_uid(&state.cards, card_uid) else {
             return EffectResult::Resolved;
         };
         (
@@ -1114,8 +1114,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         }
         CardId::UnlimitedTab => {
             // C# `UnlimitedTab` (バブル / Bubble): +1 cost this combat and double damage this combat.
-            let idx = (card_uid.0.get() as usize).saturating_sub(1);
-            if let Some(c) = state.cards.get_mut(idx) {
+            if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, card_uid) {
                 c.cost.add_this_combat(1);
                 c.base_damage = c.base_damage.saturating_mul(2);
             }
@@ -1123,8 +1122,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::NightParade if fatal_kills > 0 && broker::card_has_durability(state, card_uid) => {
             // C# `NightParade` (ムラマサ / Muramasa): on Fatal, +1 permanent Durability
             // (with `DeferMasterDeckBreakUntilAfterEffect`: survives if Durability just hit 0).
-            let idx = (card_uid.0.get() as usize).saturating_sub(1);
-            if let Some(c) = state.cards.get_mut(idx) {
+            if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, card_uid) {
                 if state.player.broker.current_play_broke_durability {
                     state.player.broker.current_play_broke_durability = false;
                     c.set_combat_var(VarKey::BrokerDurability, 1);
@@ -1236,7 +1234,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
             if card_id == CardId::TrickBox {
                 for &uid in &state.player.hand {
-                    if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
+                    if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, uid) {
                         if broker::is_shady_goods(c.card_id) {
                             let cur = c.local_cost();
                             if cur > 0 {
@@ -1359,7 +1357,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 let _ = draw_via_state(state, draw);
             }
             for &uid in state.player.hand.iter().skip(before) {
-                if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
+                if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, uid) {
                     let is_x = c.base_cost() < 0
                         && !matches!(c.card_type, CardType::Curse | CardType::Status);
                     if !is_x && !card_effects::card_unplayable_inst(c) && c.local_cost() > 0 {
@@ -1603,7 +1601,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     .discard
                     .iter()
                     .filter_map(|&uid| {
-                        let card = state.cards.get((uid.0.get() as usize).checked_sub(1)?)?;
+                        let card = sts2_core::card_by_uid(&state.cards, uid)?;
                         Some(sts2_core::ChoiceOption {
                             card_id: card.card_id,
                             upgraded: card.upgraded,
@@ -1632,7 +1630,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::Layaway => {
             if upgraded {
                 for &uid in &state.player.hand {
-                    if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
+                    if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, uid) {
                         card_effects::apply_retain_keyword(c);
                     }
                 }
@@ -1646,7 +1644,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                     0 => {}
                     1 => {
                         if let Some(uid) = options[0].card_uid {
-                            if let Some(c) = state.cards.get_mut(uid.0.get() as usize - 1) {
+                            if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, uid) {
                                 card_effects::apply_retain_keyword(c);
                             }
                         }
@@ -1723,7 +1721,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::MasterRepair => {
             let rep = p.repair.max(2) + i32::from(upgraded);
             // C# `MasterRepair` (`オイル缶`): permanently removes itself from master deck.
-            if let Some(c) = state.cards.get_mut(card_uid.0.get() as usize - 1) {
+            if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, card_uid) {
                 if state
                     .deck_link
                     .is_none_or(|link| link.deck_index_of(card_uid).is_some())
@@ -1744,7 +1742,7 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 if !broker::card_has_durability(state, uid) {
                     continue;
                 }
-                if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+                if let Some(c) = sts2_core::card_by_uid(&state.cards, uid) {
                     if c.combat_var(VarKey::BrokerDurability) != -1 {
                         let source_pile = if state.player.hand.contains(&uid) {
                             sts2_core::cards::PileKind::Hand

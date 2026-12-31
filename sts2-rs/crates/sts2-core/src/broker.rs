@@ -511,8 +511,7 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
             if let Some(pos) = state.player.exhaust.iter().position(|&u| u == uid) {
                 state.player.exhaust.remove(pos);
                 state.player.hand.push(uid);
-                let idx = (raw as usize).saturating_sub(1);
-                if let Some(card) = state.cards.get_mut(idx) {
+                if let Some(card) = crate::card_by_uid_mut(&mut state.cards, uid) {
                     card.cost.set_this_turn(0, false);
                 }
                 on_card_entered_hand(state, uid);
@@ -555,7 +554,7 @@ pub fn trigger_locker_step(state: &mut CombatState, mut remaining: u8) {
                 .hand
                 .iter()
                 .filter_map(|&uid| {
-                    let c = state.cards.get((uid.0.get() as usize).checked_sub(1)?)?;
+                    let c = crate::card_by_uid(&state.cards, uid)?;
                     Some(crate::ChoiceOption {
                         card_id: c.card_id,
                         upgraded: c.upgraded,
@@ -765,7 +764,7 @@ pub fn on_card_exhausted(
     // grants +1 Energy (+2 if upgraded); does NOT draw cards.
     if card_id == Some(CardId::BrokerCurse) {
         let upgraded = card_uid
-            .and_then(|u| state.cards.get(u.0.get() as usize - 1))
+            .and_then(|u| crate::card_by_uid(&state.cards, u))
             .is_some_and(|c| c.upgraded);
         let gain = if upgraded { 2 } else { 1 };
         state.player.energy = state.player.energy.saturating_add(gain);
@@ -774,7 +773,7 @@ pub fn on_card_exhausted(
         return;
     }
     let is_curse = card_uid
-        .and_then(|u| state.cards.get(u.0.get() as usize - 1))
+        .and_then(|u| crate::card_by_uid(&state.cards, u))
         .is_some_and(|c| c.card_type == CardType::Curse)
         || card_id == Some(CardId::BrokerCurse);
     if is_curse {
@@ -926,8 +925,7 @@ pub fn on_player_turn_end(state: &mut CombatState) {
     }
     // C# `UnlimitedTab` (バブル / Bubble): while in Hand at player turn end, reduce cost by 1 this combat (floor 0).
     for &uid in &state.player.hand {
-        let idx = (uid.0.get() as usize).saturating_sub(1);
-        if let Some(card) = state.cards.get_mut(idx) {
+        if let Some(card) = crate::card_by_uid_mut(&mut state.cards, uid) {
             if card.card_id == CardId::UnlimitedTab && card.local_cost() > 0 {
                 card.cost.add_this_combat(-1);
             }
