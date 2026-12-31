@@ -1806,7 +1806,7 @@ fn fast_action_priority(state: &CombatState, action: &Action, ctx: &HpAwareCtx) 
                 .player
                 .hand
                 .get(hi as usize)
-                .and_then(|uid| sts2_core::card_by_uid(&state.cards, uid));
+                .and_then(|uid| sts2_core::card_by_uid(&state.cards, *uid));
             let Some(c) = card else {
                 return NEUTRAL_PRIORITY;
             };
@@ -2027,7 +2027,7 @@ fn pick_rollout_action_by<R: Rng>(
                     .player
                     .hand
                     .get(*hand_index as usize)
-                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, uid));
+                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, *uid));
                 match card {
                     Some(card) => {
                         let (base, is_covered) = base_of(card.card_id, state.player.character);
@@ -2110,7 +2110,7 @@ pub fn heuristic_priorities_with(
                     .player
                     .hand
                     .get(*hand_index as usize)
-                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, uid))
+                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, *uid))
                     .map_or(NEUTRAL_PRIORITY, |card| {
                         let base = play_ordering_in(
                             card.card_id,
@@ -2284,7 +2284,7 @@ pub fn rollout_pricing(
                     .player
                     .hand
                     .get(*hand_index as usize)
-                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, uid));
+                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, *uid));
                 match card {
                     Some(card) => {
                         let base = play_ordering_in(card.card_id, character, state.game_version);
@@ -2512,7 +2512,7 @@ fn max_player_attack_damage_this_turn(state: &CombatState) -> i32 {
     }
     let mut attacks: smallvec::SmallVec<[(i32, i32); 16]> = smallvec::SmallVec::new();
     for uid in &state.player.hand {
-        let Some(card) = sts2_core::card_by_uid(&state.cards, uid) else {
+        let Some(card) = sts2_core::card_by_uid(&state.cards, *uid) else {
             continue;
         };
         if !matches!(card.card_type, CardType::Attack) {
@@ -2622,7 +2622,7 @@ fn debuff_setup_priority_delta(
         if *uid == card.uid {
             continue;
         }
-        let Some(other) = sts2_core::card_by_uid(&state.cards, uid) else {
+        let Some(other) = sts2_core::card_by_uid(&state.cards, *uid) else {
             continue;
         };
         if !matches!(other.card_type, CardType::Attack) {
@@ -2657,7 +2657,7 @@ fn action_priority(state: &CombatState, action: &Action, ctx: &HpAwareCtx) -> i1
             let Some(card_uid) = state.player.hand.get(*hand_index as usize) else {
                 return NEUTRAL_PRIORITY;
             };
-            let Some(card) = sts2_core::card_by_uid(&state.cards, card_uid) else {
+            let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) else {
                 return NEUTRAL_PRIORITY;
             };
             let base = play_ordering_in(card.card_id, state.player.character, state.game_version);
@@ -2800,7 +2800,7 @@ pub fn rollout_coverage_fraction(state: &CombatState, actions: &[Action]) -> f32
             let Some(card_uid) = state.player.hand.get(*hand_index as usize) else {
                 continue;
             };
-            let Some(card) = sts2_core::card_by_uid(&state.cards, card_uid) else {
+            let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) else {
                 continue;
             };
             if play_ordering_in(card.card_id, state.player.character, state.game_version)
@@ -2826,7 +2826,7 @@ pub fn rollout_coverage_fraction(state: &CombatState, actions: &[Action]) -> f32
 #[must_use]
 pub fn has_live_draw_window(state: &CombatState) -> bool {
     state.player.hand.iter().any(|uid| {
-        sts2_core::card_by_uid(&state.cards, uid)
+        sts2_core::card_by_uid(&state.cards, *uid)
             .is_some_and(|card| draw_window_is_live(state, card))
     })
 }
@@ -2900,7 +2900,7 @@ pub fn draw_window_root_q_bonus(state: &CombatState, action: &Action) -> f32 {
     let Some(card_uid) = state.player.hand.get(*hand_index as usize) else {
         return 0.0;
     };
-    let Some(card) = sts2_core::card_by_uid(&state.cards, card_uid) else {
+    let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) else {
         return 0.0;
     };
     if draw_window_is_live(state, card) {
@@ -2991,7 +2991,7 @@ fn obvious_kill_action(state: &CombatState, actions: &[Action]) -> Option<usize>
         let Some(card_uid) = state.player.hand.get(*hand_index as usize) else {
             continue;
         };
-        let Some(card) = sts2_core::card_by_uid(&state.cards, card_uid) else {
+        let Some(card) = sts2_core::card_by_uid(&state.cards, *card_uid) else {
             continue;
         };
         if !matches!(card.card_type, CardType::Attack) || card.base_damage <= 0 {
