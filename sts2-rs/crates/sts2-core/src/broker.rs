@@ -1014,10 +1014,7 @@ pub fn card_has_durability(state: &CombatState, card_uid: CardUid) -> bool {
             return false;
         }
     }
-    let Some(card) = state
-        .cards
-        .get((card_uid.0.get() as usize).saturating_sub(1))
-    else {
+    let Some(card) = crate::card_by_uid(&state.cards, card_uid) else {
         return false;
     };
     max_durability(card.card_id) > 0
@@ -1133,8 +1130,7 @@ pub fn consume_durability_on_play(state: &mut CombatState, card_uid: CardUid) ->
     if !card_has_durability(state, card_uid) {
         return false;
     }
-    let idx = card_uid.0.get() as usize - 1;
-    let max_dur = match state.cards.get(idx) {
+    let max_dur = match crate::card_by_uid(&state.cards, card_uid) {
         Some(c) => max_durability(c.card_id),
         None => 0,
     };
@@ -1148,7 +1144,7 @@ pub fn consume_durability_on_play(state: &mut CombatState, card_uid: CardUid) ->
         decrement_player_power(state, PowerKind::SilkVeil, 1);
         return false;
     }
-    let Some(card) = state.cards.get_mut(idx) else {
+    let Some(card) = crate::card_by_uid_mut(&mut state.cards, card_uid) else {
         return false;
     };
     let cur = card.combat_var(VarKey::BrokerDurability);
@@ -1166,8 +1162,7 @@ pub fn consume_durability_on_play(state: &mut CombatState, card_uid: CardUid) ->
 /// After a card with durability breaks on play, transform the combat copy into
 /// `BrokerCurse` (matching `BrokerCard.cs:346-354`).
 pub fn transform_broken_card_after_play(state: &mut CombatState, card_uid: CardUid) {
-    let idx = card_uid.0.get() as usize - 1;
-    let Some(card) = state.cards.get_mut(idx) else {
+    let Some(card) = crate::card_by_uid_mut(&mut state.cards, card_uid) else {
         return;
     };
     if card.card_type == CardType::Power {
@@ -1242,8 +1237,7 @@ pub fn try_return_via_double_contract(state: &mut CombatState, card_uid: CardUid
     if state.player.character != Some(CharacterId::Broker) || state.is_over {
         return;
     }
-    let idx = card_uid.0.get() as usize - 1;
-    let Some(card_type) = state.cards.get(idx).map(|c| c.card_type) else {
+    let Some(card_type) = crate::card_by_uid(&state.cards, card_uid).map(|c| c.card_type) else {
         return;
     };
     if card_type == CardType::Power {
@@ -1276,8 +1270,7 @@ pub fn on_play_finished(state: &mut CombatState, card_uid: CardUid) {
     if state.player.character != Some(CharacterId::Broker) || state.is_over {
         return;
     }
-    let idx = card_uid.0.get() as usize - 1;
-    let Some(card_type) = state.cards.get(idx).map(|c| c.card_type) else {
+    let Some(card_type) = crate::card_by_uid(&state.cards, card_uid).map(|c| c.card_type) else {
         return;
     };
     if vip_no_exhaust && card_type != CardType::Power {
@@ -1342,5 +1335,28 @@ mod tests {
             with_curse < baseline,
             "sparse-UID BrokerCurse must be penalized by leaf eval: with_curse={with_curse}, baseline={baseline}"
         );
+    }
+
+    #[test]
+    fn consume_durability_and_transform_handles_sparse_uid() {
+        let mut state = CombatState::default();
+        state.player.character = Some(crate::potions::CharacterId::Broker);
+        let sparse_uid = CardUid(NonZeroU32::new(9002).expect("non-zero"));
+        let mut card = crate::cards::Card::pod_defaults();
+        card.uid = sparse_uid;
+        card.card_id = CardId::SawBlade;
+        card.card_type = crate::cards::CardType::Attack;
+        card.set_combat_var(VarKey::BrokerDurability, 1);
+        state.cards.push(card);
+        state.player.hand.push(sparse_uid);
+
+        assert!(
+            consume_durability_on_play(&mut state, sparse_uid),
+            "durability=1 sparse-UID card must break on play"
+        );
+        transform_broken_card_after_play(&mut state, sparse_uid);
+        let transformed = crate::card_by_uid(&state.cards, sparse_uid).expect("card present");
+        assert_eq!(transformed.card_id, CardId::BrokerCurse);
+        assert_eq!(transformed.card_type, crate::cards::CardType::Curse);
     }
 }

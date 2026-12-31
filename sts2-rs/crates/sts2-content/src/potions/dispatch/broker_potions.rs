@@ -24,10 +24,7 @@ pub(crate) fn drink_tainted_ash(state: &mut CombatState, _target: Option<u8>) ->
         .iter()
         .copied()
         .filter(|&u| {
-            state
-                .cards
-                .get(u.0.get() as usize - 1)
-                .is_some_and(|c| c.card_type == CardType::Curse)
+            sts2_core::card_by_uid(&state.cards, u).is_some_and(|c| c.card_type == CardType::Curse)
         })
         .collect();
     for uid in curses {
