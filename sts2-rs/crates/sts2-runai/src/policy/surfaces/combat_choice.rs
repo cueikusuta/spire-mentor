@@ -136,6 +136,9 @@ fn broker_option_adjustment(
     }
     let dir = match kind {
         ChoiceKind::UpgradeInHand => Dir::Max,
+        ChoiceKind::PutBack if opt.source_pile == Some(sts2_core::cards::PileKind::Hand) => {
+            Dir::Min
+        }
         _ => match kind_direction(kind) {
             Some(d) => d,
             None => return 0.0,
@@ -243,7 +246,8 @@ pub fn choose_combat_choice_in_combat(
                         let max_dur = sts2_core::broker::max_durability(opt.card_id);
                         let cur_dur = combat
                             .and_then(|cs| {
-                                opt.card_uid.and_then(|uid| sts2_core::card_by_uid(&cs.cards, uid))
+                                opt.card_uid
+                                    .and_then(|uid| sts2_core::card_by_uid(&cs.cards, uid))
                             })
                             .map(|c| c.combat_var(VarKey::BrokerDurability))
                             .unwrap_or(max_dur);
@@ -471,12 +475,10 @@ mod tests {
         cs.player.current_hp = 80;
         cs.player.max_hp = 80;
         let _ = cs.init_player_creature();
-        let c_full =
-            sts2_content::cards::spec_index::card_pod_from_id(CardId::SawBlade, false)
-                .expect("spec");
-        let c_low =
-            sts2_content::cards::spec_index::card_pod_from_id(CardId::SawBlade, false)
-                .expect("spec");
+        let c_full = sts2_content::cards::spec_index::card_pod_from_id(CardId::SawBlade, false)
+            .expect("spec");
+        let c_low = sts2_content::cards::spec_index::card_pod_from_id(CardId::SawBlade, false)
+            .expect("spec");
         let uid_full = sts2_core::card_effects::spawn_card_into_hand(&mut cs, c_full);
         let uid_low = sts2_core::card_effects::spawn_card_into_hand(&mut cs, c_low);
         if let Some(c) = sts2_core::card_by_uid_mut(&mut cs.cards, uid_full) {
@@ -494,7 +496,10 @@ mod tests {
         let actions = pick_actions(2);
         let (idx, scores) =
             choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
-        assert_eq!(idx, 1, "PolishUp should prefer repairing cur_dur=1 card over full durability");
+        assert_eq!(
+            idx, 1,
+            "PolishUp should prefer repairing cur_dur=1 card over full durability"
+        );
         assert!(scores[1] > scores[0]);
     }
 
@@ -514,7 +519,46 @@ mod tests {
         let actions = pick_actions(2);
         let (idx, scores) =
             choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
-        assert_eq!(idx, 1, "BulkPurchase discount should prefer high-cost AllIn over 0-cost JunkDagger");
+        assert_eq!(
+            idx, 1,
+            "BulkPurchase discount should prefer high-cost AllIn over 0-cost JunkDagger"
+        );
+        assert!(scores[1] > scores[0]);
+    }
+
+    #[test]
+    fn broker_put_back_from_hand_prefers_imminent_break_card() {
+        let mut cs = CombatState::default();
+        cs.player.character = Some(CharacterId::Broker);
+        cs.player.current_hp = 80;
+        cs.player.max_hp = 80;
+        let _ = cs.init_player_creature();
+        let c_full = sts2_content::cards::spec_index::card_pod_from_id(CardId::SawBlade, false)
+            .expect("spec");
+        let c_low = sts2_content::cards::spec_index::card_pod_from_id(CardId::SawBlade, false)
+            .expect("spec");
+        let uid_full = sts2_core::card_effects::spawn_card_into_hand(&mut cs, c_full);
+        let uid_low = sts2_core::card_effects::spawn_card_into_hand(&mut cs, c_low);
+        if let Some(c) = sts2_core::card_by_uid_mut(&mut cs.cards, uid_full) {
+            c.set_combat_var(VarKey::BrokerDurability, 5);
+        }
+        if let Some(c) = sts2_core::card_by_uid_mut(&mut cs.cards, uid_low) {
+            c.set_combat_var(VarKey::BrokerDurability, 1);
+        }
+        let mut o0 = opt(CardId::SawBlade, false);
+        o0.card_uid = Some(uid_full);
+        o0.source_pile = Some(sts2_core::cards::PileKind::Hand);
+        let mut o1 = opt(CardId::SawBlade, false);
+        o1.card_uid = Some(uid_low);
+        o1.source_pile = Some(sts2_core::cards::PileKind::Hand);
+        let pc = choice(ChoiceKind::PutBack, vec![o0, o1], false);
+        let actions = pick_actions(2);
+        let (idx, scores) =
+            choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
+        assert_eq!(
+            idx, 1,
+            "PutBack from Hand should prefer putting back cur_dur=1 card over full-durability"
+        );
         assert!(scores[1] > scores[0]);
     }
 }

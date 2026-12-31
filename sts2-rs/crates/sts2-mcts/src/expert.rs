@@ -1647,8 +1647,10 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
     let is_removal = matches!(
         pc.kind,
         ChoiceKind::ExhaustFromHand
+            | ChoiceKind::ExhaustPile
             | ChoiceKind::DiscardFromHand
             | ChoiceKind::DiscardFromHandAndDraw
+            | ChoiceKind::ApplyEtherealInHand
             | ChoiceKind::TransformInHandToMinionStrike
             | ChoiceKind::TransformInHandToMinionSacrifice
             | ChoiceKind::MonsterCurseSelect
@@ -1691,8 +1693,10 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
             }
             _ => match pc.kind {
                 ChoiceKind::ExhaustFromHand
+                | ChoiceKind::ExhaustPile
                 | ChoiceKind::DiscardFromHand
                 | ChoiceKind::DiscardFromHandAndDraw
+                | ChoiceKind::ApplyEtherealInHand
                 | ChoiceKind::TransformInHandToMinionStrike
                 | ChoiceKind::TransformInHandToMinionSacrifice
                 | ChoiceKind::MonsterCurseSelect => -qual,
@@ -1716,9 +1720,14 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
         };
         // Broker tactical adjustments (synced with sts2-runai::policy::surfaces::combat_choice):
         if state.player.character == Some(sts2_core::CharacterId::Broker) {
+            let opt_is_removal = is_removal
+                || (pc.kind == ChoiceKind::PutBack && opt.source_pile != Some(PileKind::Discard));
             // 1. CurseBurst: exhausting BrokerCurse triggers AoE payoff.
             if opt.card_id == CardId::BrokerCurse
-                && matches!(pc.kind, ChoiceKind::ExhaustFromHand | ChoiceKind::ExhaustPile)
+                && matches!(
+                    pc.kind,
+                    ChoiceKind::ExhaustFromHand | ChoiceKind::ExhaustPile
+                )
                 && state.player_power_amount(sts2_core::PowerKind::CurseBurst) > 0
             {
                 item_score += 80;
@@ -1732,14 +1741,16 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
                     .map(|c| c.combat_var(VarKey::BrokerDurability))
                     .unwrap_or(max_dur);
                 let rough = state.player_power_amount(sts2_core::PowerKind::RoughHandling);
-                let insured = state.player_power_amount(sts2_core::PowerKind::BreakageInsurance) > 0;
+                let insured =
+                    state.player_power_amount(sts2_core::PowerKind::BreakageInsurance) > 0;
                 if cur_dur > 0 {
-                    if rough > 0 && !is_removal {
+                    if rough > 0 && !opt_is_removal {
                         item_score += (rough.min(300) * 24) / 100;
                     }
-                    let is_repair = matches!(pc.post_effect, Some(PostChoiceEffect::BrokerRepairCard(_)));
+                    let is_repair =
+                        matches!(pc.post_effect, Some(PostChoiceEffect::BrokerRepairCard(_)));
                     if cur_dur == 1 && !insured && rough <= 0 && !is_repair {
-                        if is_removal {
+                        if opt_is_removal {
                             item_score += 20;
                         } else {
                             item_score -= 25;
@@ -1748,7 +1759,7 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
                 }
             }
             // 3. Debt-limit pressure: prefer 0-cost / repayment over expensive (2+) cards on keep/acquire.
-            if !is_removal {
+            if !opt_is_removal {
                 let debt = sts2_core::broker::current_debt(state);
                 let cap = sts2_core::broker::debt_limit(state);
                 let free_debt = state.player_power_amount(sts2_core::PowerKind::FreeDebt) > 0;

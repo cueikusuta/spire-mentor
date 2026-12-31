@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train BrokerValueNet (94 -> 128 -> 64 -> 2 MLP) from shard trajectory CSVs and export VN1 weights."""
+"""Train BrokerValueNet (auto d_in -> 192 -> 96 -> 2 MLP) from shard trajectory CSVs and export VN1 weights."""
 import argparse
 import glob
 import math
@@ -94,17 +94,31 @@ def main() -> None:
         raise SystemExit("No valid trajectory rows loaded.")
 
     d_in = n_cols - 2
-    data = np.concatenate(arrays, axis=0)
     rng = np.random.default_rng(args.seed)
-    data = data[rng.permutation(len(data))]
-
-    X = data[:, :d_in]
-    y_win = data[:, d_in]
-    y_prog = data[:, d_in + 1]
-    n_val = max(1, int(0.10 * len(data)))
-    X_tr, X_va = X[n_val:], X[:n_val]
-    yw_tr, yw_va = y_win[n_val:], y_win[:n_val]
-    yp_tr, yp_va = y_prog[n_val:], y_prog[:n_val]
+    # Split validation by shard file (not row-level) to prevent same-run floor leakage
+    # across train/val, which inflates val_acc and selects overfitted checkpoints.
+    if len(arrays) >= 2:
+        shard_order = rng.permutation(len(arrays))
+        n_val_shards = max(1, int(round(0.10 * len(arrays))))
+        val_data = np.concatenate([arrays[i] for i in shard_order[:n_val_shards]], axis=0)
+        tr_data = np.concatenate([arrays[i] for i in shard_order[n_val_shards:]], axis=0)
+        tr_data = tr_data[rng.permutation(len(tr_data))]
+        X_tr, yw_tr, yp_tr = tr_data[:, :d_in], tr_data[:, d_in], tr_data[:, d_in + 1]
+        X_va, yw_va, yp_va = val_data[:, :d_in], val_data[:, d_in], val_data[:, d_in + 1]
+        data = np.concatenate([tr_data, val_data], axis=0)
+        y_win = data[:, d_in]
+        y_prog = data[:, d_in + 1]
+    else:
+        # Single-file fallback: contiguous tail block split to minimize cross-run leakage.
+        data = arrays[0]
+        n_val = max(1, int(0.10 * len(data)))
+        tr_data = data[:-n_val]
+        val_data = data[-n_val:]
+        tr_data = tr_data[rng.permutation(len(tr_data))]
+        X_tr, yw_tr, yp_tr = tr_data[:, :d_in], tr_data[:, d_in], tr_data[:, d_in + 1]
+        X_va, yw_va, yp_va = val_data[:, :d_in], val_data[:, d_in], val_data[:, d_in + 1]
+        y_win = data[:, d_in]
+        y_prog = data[:, d_in + 1]
 
     print(
         f"Loaded {len(data)} samples from {len(files)} file(s) "
