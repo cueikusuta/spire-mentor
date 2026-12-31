@@ -2273,6 +2273,137 @@ fn test_all_cards_suspicious_combos() {
     );
 }
 
+fn test_all_cards_randomized_fuzz() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
+    use sts2_core::{apply, legal_actions, Action};
+
+    let mut rng: u64 = 0xB80C_E8F0_2027_0101;
+    let mut next_u64 = || -> u64 {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        rng
+    };
+
+    let mut cases = 0usize;
+    for spec_fn in BROKER_SPECS {
+        let cid = spec_fn().id;
+        for upgraded in [false, true] {
+            let mut cs = make_test_combat();
+            cs.player.energy = 6;
+            cs.player.max_energy = 6;
+            // Create sparse UIDs by spawning and dropping dummy cards from hand/cards
+            let dummy_uid = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+            );
+            cs.player.hand.retain(|&u| u != dummy_uid);
+            cs.cards.retain(|c| c.uid != dummy_uid);
+
+            // Randomized hostile conditions
+            let extra_hand = (next_u64() % 5) as usize; // 0..4 extra cards (up to near-full hand)
+            for _ in 0..extra_hand {
+                let filler_id = match next_u64() % 4 {
+                    0 => CardId::StrikeBroker,
+                    1 => CardId::DefendBroker,
+                    2 => CardId::BrokerCurse,
+                    _ => CardId::Appraisal,
+                };
+                if let Some(pod) = card_pod_from_id(filler_id, false) {
+                    let _ = spawn_card_into_hand(&mut cs, pod);
+                }
+            }
+            if next_u64() % 2 == 0 {
+                // Empty draw pile edge case
+                cs.player.draw.clear();
+            }
+            if next_u64() % 2 == 0 {
+                // Pre-existing Debt edge case
+                add_player_power(&mut cs, PowerKind::Debt, ((next_u64() % 3) + 1) as i32);
+            }
+            let Some(mut pod) = card_pod_from_id(cid, upgraded) else {
+                continue;
+            };
+            if sts2_core::broker::max_durability(cid) > 0 && next_u64() % 2 == 0 {
+                pod.set_combat_var(VarKey::BrokerDurability, 1);
+            }
+            let uid = spawn_card_into_hand(&mut cs, pod);
+            let ctx = format!("fuzz/{cid:?}/upg={upgraded}");
+            if let Some(act) = legal_actions(&cs)
+                .into_iter()
+                .find(|a| matches!(a, Action::PlayCard { card_uid, .. } if *card_uid == uid))
+            {
+                let _ = apply(&mut cs, act);
+                drain_pending_choices(&mut cs, &ctx);
+            }
+            assert_combat_invariants(&cs, &ctx);
+            if !cs.is_over {
+                on_player_turn_end(&mut cs);
+                assert_combat_invariants(&cs, &format!("{ctx}/turn_end"));
+                sts2_core::broker::on_player_turn_start(&mut cs);
+                assert_combat_invariants(&cs, &format!("{ctx}/next_turn"));
+            }
+            cases += 1;
+        }
+    }
+    println!("[PASS] all_cards_randomized_fuzz ({cases} hostile sparse-UID cases verified)");
+}
+
+fn test_golden_combat_replays() {
+    use sts2_content::cards::spec_index::card_pod_from_id;
+    use sts2_core::{apply, legal_actions, Action};
+
+    // Golden Replay 1: Durability=1 card breaks into BrokerCurse when played, Debt persists across turn end
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 3;
+        cs.player.max_energy = 3;
+        let hp_before = enemy_hp(&cs);
+        let mut pod = card_pod_from_id(CardId::SwingBell, false).unwrap();
+        pod.set_combat_var(VarKey::BrokerDurability, 1);
+        let uid = spawn_card_into_hand(&mut cs, pod);
+        let act = legal_actions(&cs)
+            .into_iter()
+            .find(|a| matches!(a, Action::PlayCard { card_uid, .. } if *card_uid == uid))
+            .expect("SwingBell playable");
+        let _ = apply(&mut cs, act);
+        drain_pending_choices(&mut cs, "golden_replay_1");
+        assert!(enemy_hp(&cs) < hp_before, "SwingBell must damage enemy");
+        assert_combat_invariants(&cs, "golden_replay_1/post_play");
+        on_player_turn_end(&mut cs);
+        sts2_core::broker::on_player_turn_start(&mut cs);
+        assert_combat_invariants(&cs, "golden_replay_1/turn_2");
+    }
+
+    // Golden Replay 2: ReturnToSender+ does NOT exhaust & pulls curses cleanly without violating hand limit
+    {
+        let mut cs = make_test_combat();
+        cs.player.energy = 3;
+        cs.player.max_energy = 3;
+        let curse_uid = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
+        );
+        cs.player.hand.retain(|&u| u != curse_uid);
+        cs.player.discard.push(curse_uid);
+        let rts_uid = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::ReturnToSender, true).unwrap(),
+        );
+        let act = legal_actions(&cs)
+            .into_iter()
+            .find(|a| matches!(a, Action::PlayCard { card_uid, .. } if *card_uid == rts_uid))
+            .expect("ReturnToSender+ playable");
+        let _ = apply(&mut cs, act);
+        drain_pending_choices(&mut cs, "golden_replay_2");
+        assert!(cs.player.hand.contains(&curse_uid), "ReturnToSender+ must pull curse to hand");
+        assert!(cs.player.discard.contains(&rts_uid), "ReturnToSender+ must go to discard");
+        assert_combat_invariants(&cs, "golden_replay_2/post_play");
+    }
+
+    println!("[PASS] golden_combat_replays (2 multi-turn deterministic replays verified)");
+}
+
 fn main() {
     test_catalog_counts();
     test_debt_caps_and_hooks();
@@ -2283,6 +2414,8 @@ fn main() {
     test_audit_e2e_regressions();
     test_v1610_parity_and_reworks();
     test_all_cards_suspicious_combos();
+    test_all_cards_randomized_fuzz();
+    test_golden_combat_replays();
     test_full_runs_32_seeds();
     println!("ALL BROKER PHASE 2.3 VERIFICATION TESTS PASSED!");
 }

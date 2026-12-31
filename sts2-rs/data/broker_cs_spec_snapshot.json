@@ -1,0 +1,790 @@
+{
+  "schema_version": 1,
+  "source": "StS2-miko-mod/Broker",
+  "card_count": 87,
+  "cards": {
+    "AllIn": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 3,
+      "rarity": "Rare",
+      "card_type": "Attack",
+      "jpn_title": "オールイン",
+      "eng_title": "All-In"
+    },
+    "Backyard": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "バックヤード",
+      "eng_title": "Backyard"
+    },
+    "BargainBlitz": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerSkill",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "大安売り",
+      "eng_title": "Bargain Blitz"
+    },
+    "BlackCard": {
+      "cs_file": "AncientCards.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 2,
+      "rarity": "Ancient",
+      "card_type": "Power",
+      "jpn_title": "ブラックカード",
+      "eng_title": "Black Card"
+    },
+    "BlackDeal": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "闇取引",
+      "eng_title": "Black Deal"
+    },
+    "BreakageInsurance": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 2,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "プレミア",
+      "eng_title": "Premium"
+    },
+    "BrokerCurse": {
+      "cs_file": "BrokerCurse.cs",
+      "base_class": "BrokerCard",
+      "cost": -1,
+      "rarity": "Curse",
+      "card_type": "Curse",
+      "jpn_title": "不浄在庫",
+      "eng_title": "Tainted Stock"
+    },
+    "BrokerDefend": {
+      "cs_file": "StarterCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Basic",
+      "card_type": "Skill",
+      "jpn_title": "防御",
+      "eng_title": "Defend"
+    },
+    "BrokerStrike": {
+      "cs_file": "StarterCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Basic",
+      "card_type": "Attack",
+      "jpn_title": "ストライク",
+      "eng_title": "Strike"
+    },
+    "BulkPurchase": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "つるはし",
+      "eng_title": "Pickaxe"
+    },
+    "CashAdvance": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerCard",
+      "cost": 5,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "設備投資",
+      "eng_title": "Capital Investment"
+    },
+    "CashIn": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "リサイクル",
+      "eng_title": "Recycle"
+    },
+    "CashOut": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 0,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "キャッシュアウト",
+      "eng_title": "Cash Out"
+    },
+    "ChainOfCurses": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "数珠つなぎ",
+      "eng_title": "Chain of Curses"
+    },
+    "ClearanceSale": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "",
+      "eng_title": ""
+    },
+    "ClosedToday": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "クリスタルシールド",
+      "eng_title": "Crystal Shield"
+    },
+    "CompoundInterest": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 2,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "複利",
+      "eng_title": "Compound Interest"
+    },
+    "Connoisseur": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "目利き",
+      "eng_title": "Connoisseur"
+    },
+    "CurseBurst": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "カースバースト",
+      "eng_title": "Curse Burst"
+    },
+    "CurseReturn": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "しっぺ返し",
+      "eng_title": "Curse Return"
+    },
+    "Deposit": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 3,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "デポジット",
+      "eng_title": "Deposit"
+    },
+    "DoubleContract": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "二重契約",
+      "eng_title": "Double Contract"
+    },
+    "DoubleDown": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerSkill",
+      "cost": 0,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "ダブルアップ",
+      "eng_title": "Double Up"
+    },
+    "EarlyRepayment": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "繰上返済",
+      "eng_title": "Early Repayment"
+    },
+    "ExtraTab": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerSkill",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "皮算用",
+      "eng_title": "Wishful Math"
+    },
+    "Extravaganza": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 2,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "大盤振る舞い",
+      "eng_title": "Extravaganza"
+    },
+    "FireSale": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "大掃除",
+      "eng_title": "Clean Sweep"
+    },
+    "FlipOver": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "裏返し",
+      "eng_title": "Flip Over"
+    },
+    "Futures": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "先物買い",
+      "eng_title": "Futures"
+    },
+    "GlassKnife": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 0,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "グラスナイフ",
+      "eng_title": "Glass Knife"
+    },
+    "GrandMerchant": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 3,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "豪商化",
+      "eng_title": "Grand Merchant"
+    },
+    "GuardSlash": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "ガードスラッシュ",
+      "eng_title": "Guard Slash"
+    },
+    "HaggleDown": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "へそくり",
+      "eng_title": "Nest Egg"
+    },
+    "HiddenLedger": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "裏帳簿",
+      "eng_title": "Hidden Ledger"
+    },
+    "HushMoney": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 2,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "口止め料",
+      "eng_title": "Hush Money"
+    },
+    "Imitation": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "イミテーション",
+      "eng_title": "Imitation"
+    },
+    "Installment": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 2,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "分割払い",
+      "eng_title": "Installment"
+    },
+    "JointLiability": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 3,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "連帯責任",
+      "eng_title": "Joint Liability"
+    },
+    "JunkDagger": {
+      "cs_file": "StarterCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Basic",
+      "card_type": "Attack",
+      "jpn_title": "ジャンクダガー",
+      "eng_title": "Junk Dagger"
+    },
+    "JunkStorm": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerCard",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Attack",
+      "jpn_title": "ガラクタ嵐",
+      "eng_title": "Junk Storm"
+    },
+    "KeepStrike": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "キープストライク",
+      "eng_title": "Keep Strike"
+    },
+    "LastShot": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 3,
+      "rarity": "Rare",
+      "card_type": "Attack",
+      "jpn_title": "ラストショット",
+      "eng_title": "Last Shot"
+    },
+    "Layaway": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "取り置き",
+      "eng_title": "Layaway"
+    },
+    "LoanStrike": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 2,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "ローンストライク",
+      "eng_title": "Loan Strike"
+    },
+    "MarginTrading": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "鉄の金庫",
+      "eng_title": "Iron Safe"
+    },
+    "MassCollection": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "ツケのツケ",
+      "eng_title": "Debt Upon Debt"
+    },
+    "MassSeizure": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 2,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "差し押さえ",
+      "eng_title": "Mass Seizure"
+    },
+    "MasterBlade": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerAttack",
+      "cost": 2,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "名刀",
+      "eng_title": "Master Blade"
+    },
+    "MasterRepair": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerSkill",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "オイル缶",
+      "eng_title": "Oil Can"
+    },
+    "Masterpiece": {
+      "cs_file": "AncientCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Ancient",
+      "card_type": "Attack",
+      "jpn_title": "マスターピース",
+      "eng_title": "Masterpiece"
+    },
+    "MoneyLaundering": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "資金洗浄",
+      "eng_title": "Money Laundering"
+    },
+    "NightFlight": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "夜逃げ",
+      "eng_title": "Night Flight"
+    },
+    "NightParade": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 0,
+      "rarity": "Rare",
+      "card_type": "Attack",
+      "jpn_title": "ムラマサ",
+      "eng_title": "Muramasa"
+    },
+    "OnARoll": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 2,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "絶好調",
+      "eng_title": "On a Roll"
+    },
+    "Overflow": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 2,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "オーバーフロー",
+      "eng_title": "Overflow"
+    },
+    "Patchwork": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "呪いの斧",
+      "eng_title": "Cursed Axe"
+    },
+    "PawnRedemption": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "磁石",
+      "eng_title": "Magnet"
+    },
+    "PolishUp": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "研ぎ直し",
+      "eng_title": "Polish Up"
+    },
+    "PreOpen": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "プレオープン",
+      "eng_title": "Pre-Open"
+    },
+    "QuickRush": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 0,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "クイックラッシュ",
+      "eng_title": "Quick Rush"
+    },
+    "Replica": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerSkill",
+      "cost": 0,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "レプリカ",
+      "eng_title": "Replica"
+    },
+    "Restock": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 2,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "リストック",
+      "eng_title": "Restock"
+    },
+    "ReturnStock": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "出戻り",
+      "eng_title": "Return Stock"
+    },
+    "ReturnToSender": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Skill",
+      "jpn_title": "一括回収",
+      "eng_title": "Full Retrieval"
+    },
+    "RipOff": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "ラッパ銃",
+      "eng_title": "Blunderbuss"
+    },
+    "RoughHandling": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "オーバードライブ",
+      "eng_title": "Overdrive"
+    },
+    "RustyFlurry": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "フレイル",
+      "eng_title": "Flail"
+    },
+    "Safety": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "盾代わり",
+      "eng_title": "Makeshift Shield"
+    },
+    "SawBlade": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 2,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "ソーブレード",
+      "eng_title": "Saw Blade"
+    },
+    "ScatterShot": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": -1,
+      "rarity": "Rare",
+      "card_type": "Attack",
+      "jpn_title": "ばら撒き",
+      "eng_title": "Scatter Shot"
+    },
+    "Shakedown": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "バール",
+      "eng_title": "Crowbar"
+    },
+    "SilkVeil": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "シルクベール",
+      "eng_title": "Silk Veil"
+    },
+    "Sorting": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerSkill",
+      "cost": 2,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "仕分け",
+      "eng_title": "Sorting"
+    },
+    "SpecialOrder": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 2,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "特注便",
+      "eng_title": "Special Order"
+    },
+    "StockSort": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "断捨離",
+      "eng_title": "Declutter"
+    },
+    "Stocktaking": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "棚卸し",
+      "eng_title": "Stocktaking"
+    },
+    "StopLoss": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "損切り",
+      "eng_title": "Stop Loss"
+    },
+    "SupplyRoute": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Power",
+      "jpn_title": "裏ルート",
+      "eng_title": "Back-Alley Route"
+    },
+    "SwingBell": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Attack",
+      "jpn_title": "スイングベル",
+      "eng_title": "Swing Bell"
+    },
+    "TatteredShield": {
+      "cs_file": "StarterCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Basic",
+      "card_type": "Skill",
+      "jpn_title": "ボロ盾",
+      "eng_title": "Tattered Shield"
+    },
+    "TrickBox": {
+      "cs_file": "UncommonCardsPart1.cs",
+      "base_class": "BrokerSkill",
+      "cost": 1,
+      "rarity": "Uncommon",
+      "card_type": "Skill",
+      "jpn_title": "からくり箱",
+      "eng_title": "Trick Box"
+    },
+    "TripleLoan": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 3,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "三叉槍",
+      "eng_title": "Trident"
+    },
+    "Tsukumogami": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 1,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "付喪神",
+      "eng_title": "Tsukumogami"
+    },
+    "UnlimitedTab": {
+      "cs_file": "RareCards.cs",
+      "base_class": "BrokerAttack",
+      "cost": 0,
+      "rarity": "Rare",
+      "card_type": "Attack",
+      "jpn_title": "バブル",
+      "eng_title": "Bubble"
+    },
+    "VipTreatment": {
+      "cs_file": "RareCardsPart2.cs",
+      "base_class": "BrokerPowerCard",
+      "cost": 2,
+      "rarity": "Rare",
+      "card_type": "Power",
+      "jpn_title": "ロッカー",
+      "eng_title": "Locker"
+    },
+    "WardOff": {
+      "cs_file": "CommonCards.cs",
+      "base_class": "BrokerBlockSkill",
+      "cost": 1,
+      "rarity": "Common",
+      "card_type": "Skill",
+      "jpn_title": "厄落とし",
+      "eng_title": "Ward Off"
+    },
+    "WriteOff": {
+      "cs_file": "UncommonCardsPart2.cs",
+      "base_class": "BrokerAttack",
+      "cost": 4,
+      "rarity": "Uncommon",
+      "card_type": "Attack",
+      "jpn_title": "大鉈",
+      "eng_title": "Heavy Cleaver"
+    }
+  }
+}

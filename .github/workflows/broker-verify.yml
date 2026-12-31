@@ -24,6 +24,8 @@ jobs:
           workspaces: sts2-rs
           shared-key: "broker-ab-v1"
 
+      - name: Verify C# <-> Rust Broker spec sync
+        run: python3 sts2-rs/scripts/verify_broker_spec_sync.py
       - name: Run Broker audit E2E tests (sts2-content)
         run: cargo test -p sts2-content --lib broker_audit -- --nocapture
 

@@ -41,6 +41,24 @@ def export_vn1(model: BrokerValueNet, out_path: Path) -> None:
     out_path.write_text("\n".join(parts) + "\n", encoding="utf-8")
 
 
+def compute_calibration(probs: torch.Tensor, targets: torch.Tensor, n_bins: int = 10) -> tuple[float, float]:
+    """Return (brier_score, ece_10bin) for binary win probability predictions."""
+    p = probs.detach().cpu().numpy()
+    y = targets.detach().cpu().numpy()
+    brier = float(np.mean((p - y) ** 2)) if len(p) > 0 else 0.0
+    ece = 0.0
+    n = len(p)
+    if n > 0:
+        for b in range(n_bins):
+            lo = b / n_bins
+            hi = (b + 1) / n_bins
+            mask = (p >= lo) & (p <= hi if b == n_bins - 1 else p < hi)
+            cnt = int(np.sum(mask))
+            if cnt > 0:
+                ece += (cnt / n) * abs(float(np.mean(p[mask])) - float(np.mean(y[mask])))
+    return brier, ece
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--traj-glob", required=True, help="Glob for trajectory CSV files")
@@ -141,6 +159,8 @@ def main() -> None:
     n_train = len(X_tr)
     bs = args.batch_size
     best_loss = math.inf
+    best_brier = math.inf
+    best_ece = math.inf
     best_state = None
     no_improve = 0
     for ep in range(1, args.epochs + 1):
@@ -169,22 +189,35 @@ def main() -> None:
             v_loss = v_bce + 1.5 * v_hub
             probs = torch.sigmoid(vo[:, 0])
             acc = ((probs >= 0.5).float() == yw_va_t).float().mean().item()
+            v_brier, v_ece = compute_calibration(probs, yw_va_t)
         if v_loss < best_loss - 1e-5:
             best_loss = v_loss
+            best_brier = v_brier
+            best_ece = v_ece
             best_state = {k: v.clone() for k, v in model.state_dict().items()}
             no_improve = 0
         else:
             no_improve += 1
         if ep in (1, 5, 10, 15, 20, args.epochs) or no_improve == args.patience:
-            print(f"Epoch {ep:2d}/{args.epochs} | val_loss={v_loss:.4f} (bce={v_bce:.4f}, huber={v_hub:.4f}) | val_acc={acc*100:.2f}%")
+            print(
+                f"Epoch {ep:2d}/{args.epochs} | val_loss={v_loss:.4f} "
+                f"(bce={v_bce:.4f}, huber={v_hub:.4f}) | val_acc={acc*100:.2f}% | "
+                f"brier={v_brier:.4f} ece={v_ece:.4f}"
+            )
         if args.patience > 0 and no_improve >= args.patience:
-            print(f"Early stopping at epoch {ep} (best val_loss={best_loss:.4f})")
+            print(
+                f"Early stopping at epoch {ep} (best val_loss={best_loss:.4f}, "
+                f"brier={best_brier:.4f}, ece={best_ece:.4f})"
+            )
             break
 
     if best_state is not None:
         model.load_state_dict(best_state)
     export_vn1(model, Path(args.out))
-    print(f"Exported best BrokerValueNet (val_loss={best_loss:.4f}) -> {args.out}")
+    print(
+        f"Exported best BrokerValueNet (val_loss={best_loss:.4f}, "
+        f"brier={best_brier:.4f}, ece={best_ece:.4f}) -> {args.out}"
+    )
 
 
 if __name__ == "__main__":

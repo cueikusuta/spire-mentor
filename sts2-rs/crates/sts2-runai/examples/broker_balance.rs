@@ -514,6 +514,30 @@ fn broker_pool_index_map() -> &'static HashMap<CardId, usize> {
     })
 }
 
+/// Strongly-typed 0-based Act index (`0=Act 1, 1=Act 2, 2=Act 3`) to prevent
+/// accidental mixing with 1-based `RunState::act_index` (`1..=3`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct ActIndex0(u8);
+
+impl ActIndex0 {
+    #[inline]
+    fn from_zero_based(v: u8) -> Self {
+        Self(v.min(2))
+    }
+    #[inline]
+    fn from_one_based(v: u8) -> Self {
+        Self(v.saturating_sub(1).min(2))
+    }
+    #[inline]
+    fn as_u8(self) -> u8 {
+        self.0
+    }
+    #[inline]
+    fn as_usize(self) -> usize {
+        self.0 as usize
+    }
+}
+
 fn extract_state_features(
     deck: &[(CardId, bool)],
     hp: i32,
@@ -914,7 +938,7 @@ impl RunPolicy for BrokerMetaPolicy {
         // Record all cards currently in master_deck so durability cards that later break
         // into BrokerCurse are still accurately tracked for ML & balance analytics.
         if let Ok(mut map) = self.ever_owned_shared.lock() {
-            let cur_act = (rm.run_state.act_index as u8).saturating_sub(1).min(2);
+            let cur_act = ActIndex0::from_one_based(rm.run_state.act_index as u8).as_u8();
             for c in &rm.run_state.master_deck {
                 let entry = map.entry(c.card_id).or_insert((false, false, cur_act));
                 if c.upgraded {
@@ -1920,7 +1944,7 @@ fn run_single_broker(
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
-    let end_act = view.act_index.min(2);
+    let end_act = ActIndex0::from_zero_based(view.act_index).as_u8();
     for &(cid, upg) in &final_deck {
         let entry = ever_owned.entry(cid).or_insert((false, false, end_act));
         if upg {
@@ -2128,7 +2152,7 @@ fn update_weights_from_runs(weights: &mut BrokerWeights, runs: &[RunTelemetry], 
             if hb {
                 seen_base.insert(cid);
             }
-            let a = (first_act as usize).min(2);
+            let a = ActIndex0::from_zero_based(first_act).as_usize();
             let ae = sum_present_act[a].entry(cid).or_default();
             ae.0 += sc;
             ae.1 += 1;
