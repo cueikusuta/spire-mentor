@@ -685,8 +685,7 @@ impl BrokerMetaPolicy {
         let copies = deck.iter().filter(|(id, _)| *id == cid).count();
         let is_non_stacking_power = matches!(
             cid,
-            CardId::UnlimitedTab
-                | CardId::HiddenLedger
+            CardId::HiddenLedger
                 | CardId::DoubleContract
                 | CardId::ForbiddenTome
                 | CardId::BlackCard

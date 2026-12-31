@@ -128,6 +128,7 @@ fn option_score(kind: ChoiceKind, card_id: CardId, upgraded: bool) -> Option<f64
 fn broker_option_adjustment(
     combat: &CombatState,
     kind: ChoiceKind,
+    post_effect: Option<sts2_core::PostChoiceEffect>,
     opt: &ChoiceOption,
 ) -> f64 {
     if combat.player.character != Some(CharacterId::Broker) {
@@ -165,7 +166,11 @@ fn broker_option_adjustment(
                 // RoughHandling boosts Durability cards by +RoughHandling% damage/block.
                 adj += (f64::from(rough) / 100.0) * 3.0;
             }
-            if cur_dur == 1 && !insured && rough <= 0 {
+            let is_repair = matches!(
+                post_effect,
+                Some(sts2_core::PostChoiceEffect::BrokerRepairCard(_))
+            );
+            if cur_dur == 1 && !insured && rough <= 0 && !is_repair {
                 // About to break into BrokerCurse on next play: slightly discourage
                 // retaining/putting back/cloning, and prefer shedding over full-durability cards.
                 match dir {
@@ -233,9 +238,39 @@ pub fn choose_combat_choice_in_combat(
             RunAction::CombatResolveChoice { option: Some(i) } => {
                 let opt = pc.options.get(*i)?;
                 // A kind with no card-value signal bails the whole choice.
-                let base = option_score(pc.kind, opt.card_id, opt.upgraded)?;
+                let base = match pc.post_effect {
+                    Some(sts2_core::PostChoiceEffect::BrokerRepairCard(_)) => {
+                        let max_dur = sts2_core::broker::max_durability(opt.card_id);
+                        let cur_dur = combat
+                            .and_then(|cs| {
+                                opt.card_uid.and_then(|uid| sts2_core::card_by_uid(&cs.cards, uid))
+                            })
+                            .map(|c| c.combat_var(VarKey::BrokerDurability))
+                            .unwrap_or(max_dur);
+                        let low_dur_bonus = if cur_dur > 0 {
+                            f64::from(6 - cur_dur.min(6)) * 2.0
+                        } else {
+                            0.0
+                        };
+                        card_value(opt.card_id, opt.upgraded) + low_dur_bonus
+                    }
+                    Some(sts2_core::PostChoiceEffect::BrokerBulkPurchaseDiscount) => {
+                        let st = card_stats(opt.card_id, opt.upgraded);
+                        card_value(opt.card_id, opt.upgraded) + st.cost.min(4.0) * 3.0
+                    }
+                    Some(sts2_core::PostChoiceEffect::BrokerCashInEnergy) => {
+                        let st = card_stats(opt.card_id, opt.upgraded);
+                        st.cost.min(4.0) * 3.5 - card_value(opt.card_id, opt.upgraded) * 0.5
+                    }
+                    _ if pc.kind == ChoiceKind::PutBack
+                        && opt.source_pile == Some(sts2_core::cards::PileKind::Hand) =>
+                    {
+                        -card_value(opt.card_id, opt.upgraded)
+                    }
+                    _ => option_score(pc.kind, opt.card_id, opt.upgraded)?,
+                };
                 let adj = combat
-                    .map(|cs| broker_option_adjustment(cs, pc.kind, opt))
+                    .map(|cs| broker_option_adjustment(cs, pc.kind, pc.post_effect, opt))
                     .unwrap_or(0.0);
                 base + adj
             }
@@ -427,5 +462,53 @@ mod tests {
             scores_at_cap[1] > scores_no_debt[1],
             "repayment card should receive debt-cap bonus"
         );
+    }
+
+    #[test]
+    fn broker_repair_card_prioritizes_low_durability() {
+        let mut cs = CombatState::default();
+        cs.player.character = Some(CharacterId::Broker);
+        cs.player.current_hp = 80;
+        cs.player.max_hp = 80;
+        let _ = cs.init_player_creature();
+        let uid_full = cs.add_card_to_hand(CardId::SawBlade, false);
+        let uid_low = cs.add_card_to_hand(CardId::SawBlade, false);
+        if let Some(c) = sts2_core::card_by_uid_mut(&mut cs.cards, uid_full) {
+            c.set_combat_var(VarKey::BrokerDurability, 5);
+        }
+        if let Some(c) = sts2_core::card_by_uid_mut(&mut cs.cards, uid_low) {
+            c.set_combat_var(VarKey::BrokerDurability, 1);
+        }
+        let mut o0 = opt(CardId::SawBlade, false);
+        o0.card_uid = Some(uid_full);
+        let mut o1 = opt(CardId::SawBlade, false);
+        o1.card_uid = Some(uid_low);
+        let mut pc = choice(ChoiceKind::UpgradeInHand, vec![o0, o1], false);
+        pc.post_effect = Some(sts2_core::PostChoiceEffect::BrokerRepairCard(2));
+        let actions = pick_actions(2);
+        let (idx, scores) =
+            choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
+        assert_eq!(idx, 1, "PolishUp should prefer repairing cur_dur=1 card over full durability");
+        assert!(scores[1] > scores[0]);
+    }
+
+    #[test]
+    fn broker_bulk_purchase_discount_prefers_high_cost() {
+        let mut cs = CombatState::default();
+        cs.player.character = Some(CharacterId::Broker);
+        cs.player.current_hp = 80;
+        cs.player.max_hp = 80;
+        let _ = cs.init_player_creature();
+        let mut pc = choice(
+            ChoiceKind::UpgradeInHand,
+            vec![opt(CardId::JunkDagger, false), opt(CardId::AllIn, false)],
+            false,
+        );
+        pc.post_effect = Some(sts2_core::PostChoiceEffect::BrokerBulkPurchaseDiscount);
+        let actions = pick_actions(2);
+        let (idx, scores) =
+            choose_combat_choice_in_combat(Some(&cs), &pc, &actions).expect("scored");
+        assert_eq!(idx, 1, "BulkPurchase discount should prefer high-cost AllIn over 0-cost JunkDagger");
+        assert!(scores[1] > scores[0]);
     }
 }

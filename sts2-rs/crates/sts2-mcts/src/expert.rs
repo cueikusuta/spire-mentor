@@ -1321,6 +1321,7 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::DoubleContract
         | CardId::CurseBurst
         | CardId::FireSale
+        | CardId::MarginTrading
         | CardId::Tsukumogami => -5,
         // 0: high-cost powers (8)
         CardId::OnARoll
@@ -1367,6 +1368,7 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::GuardSlash => 25,
         // 36: standard costed attacks (27)
         CardId::KeepStrike
+        | CardId::UnlimitedTab
         | CardId::SwingBell
         | CardId::MassSeizure
         | CardId::Shakedown
@@ -1676,7 +1678,7 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
                 // Repair durability on a strong card (prioritize imminent-break low-durability cards).
                 let low_dur_bonus = opt
                     .card_uid
-                    .and_then(|uid| state.cards.get((uid.0.get() as usize).wrapping_sub(1)))
+                    .and_then(|uid| sts2_core::card_by_uid(&state.cards, uid))
                     .map_or(0, |c| {
                         let d = c.combat_var(VarKey::BrokerDurability);
                         if d > 0 {
@@ -1735,7 +1737,8 @@ fn score_resolve_choice_fast(state: &CombatState, selection: &[u8]) -> i32 {
                     if rough > 0 && !is_removal {
                         item_score += (rough.min(300) * 24) / 100;
                     }
-                    if cur_dur == 1 && !insured && rough <= 0 {
+                    let is_repair = matches!(pc.post_effect, Some(PostChoiceEffect::BrokerRepairCard(_)));
+                    if cur_dur == 1 && !insured && rough <= 0 && !is_repair {
                         if is_removal {
                             item_score += 20;
                         } else {
