@@ -17065,15 +17065,12 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     let debt = crate::broker::current_debt(state).max(0) as f32;
     let limit = crate::broker::debt_limit(state).max(1) as f32;
     let has_debt_discount_in_hand = state.player.hand.iter().any(|&uid| {
-        state
-            .cards
-            .get((uid.0.get() as usize).saturating_sub(1))
-            .is_some_and(|c| {
-                matches!(
-                    c.card_id,
-                    crate::cards::CardId::Deposit | crate::cards::CardId::Overflow
-                )
-            })
+        card_by_uid(&state.cards, uid).is_some_and(|c| {
+            matches!(
+                c.card_id,
+                crate::cards::CardId::Deposit | crate::cards::CardId::Overflow
+            )
+        })
     });
     if debt > 0.0 {
         let ratio = (debt / limit).min(1.5);
@@ -17156,7 +17153,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     let mut curse_count: i32 = 0;
     let mut curse_in_hand: i32 = 0;
     for &uid in &state.player.hand {
-        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+        if let Some(c) = card_by_uid(&state.cards, uid) {
             if c.card_id == crate::cards::CardId::BrokerCurse {
                 curse_in_hand += 1;
             }
@@ -17169,7 +17166,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         .chain(state.player.draw.iter())
         .chain(state.player.discard.iter())
     {
-        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+        if let Some(c) = card_by_uid(&state.cards, uid) {
             if c.card_id == crate::cards::CardId::BrokerCurse {
                 curse_count += 1;
             }
@@ -17194,7 +17191,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
             if !state.player.draw.contains(&uid) {
                 continue;
             }
-            if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+            if let Some(c) = card_by_uid(&state.cards, uid) {
                 let is_basic = matches!(
                     c.card_id,
                     crate::cards::CardId::StrikeBroker | crate::cards::CardId::DefendBroker
@@ -17236,7 +17233,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
     let mut shady_in_hand: i32 = 0;
     let mut free_shady_in_hand: i32 = 0;
     for &uid in &state.player.hand {
-        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+        if let Some(c) = card_by_uid(&state.cards, uid) {
             if crate::broker::is_shady_goods(c.card_id) {
                 shady_in_hand += 1;
                 if c.local_cost() <= 0 {
@@ -17264,7 +17261,7 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
         .chain(state.player.draw.iter())
         .chain(state.player.discard.iter())
     {
-        if let Some(c) = state.cards.get((uid.0.get() as usize).saturating_sub(1)) {
+        if let Some(c) = card_by_uid(&state.cards, uid) {
             let max_d = crate::broker::max_durability(c.card_id);
             if max_d > 0 {
                 let cur = c.combat_var(crate::cards::VarKey::BrokerDurability);
@@ -17353,17 +17350,14 @@ pub fn broker_combat_eval_normalized(state: &CombatState) -> f32 {
             .hand
             .iter()
             .filter(|&&uid| {
-                state
-                    .cards
-                    .get((uid.0.get() as usize).saturating_sub(1))
-                    .is_some_and(|c| {
-                        c.local_cost() == 0
-                            && c.card_id != crate::cards::CardId::BrokerCurse
-                            && !matches!(
-                                c.card_type,
-                                crate::cards::CardType::Status | crate::cards::CardType::Curse
-                            )
-                    })
+                card_by_uid(&state.cards, uid).is_some_and(|c| {
+                    c.local_cost() == 0
+                        && c.card_id != crate::cards::CardId::BrokerCurse
+                        && !matches!(
+                            c.card_type,
+                            crate::cards::CardType::Status | crate::cards::CardType::Curse
+                        )
+                })
             })
             .count();
         if low_cost_playable > 0 {

@@ -143,13 +143,13 @@ _SCTX_TABLE_SIZES_V0113: Final[Mapping[str, int]] = {
     "card": 839,
     "relic": 327,
     "potion": 69,
-    "power": 352,
+    "power": 353,
     "monster": 124,
     "rl2key": 1746,
 }
 # A v0.114.0 lane: v0.113.0's, with Optimism and Twin Shot in the frozen `card_v0114`
 # universe (two cards, four rl2 keys); the other registries are unchanged.
-# Includes Broker Mod additions (+117 cards, +9 relics, +31 powers, +234 rl2 keys).
+# Includes Broker Mod additions (+117 cards, +9 relics, +32 powers, +234 rl2 keys).
 _SCTX_TABLE_SIZES_V0114: Final[Mapping[str, int]] = {
     **_SCTX_TABLE_SIZES_V0113,
     "card": 841,

@@ -1313,3 +1313,34 @@ pub fn on_rest_site_heal(master_deck: &mut [Card]) {
         master_deck[idx].set_combat_var(VarKey::BrokerDurability, best_dur + 2);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::num::NonZeroU32;
+
+    #[test]
+    fn broker_combat_eval_handles_sparse_card_uids() {
+        let mut state = CombatState::default();
+        state.player.character = Some(crate::potions::CharacterId::Broker);
+        state.player.current_hp = 70;
+        state.player.max_hp = 70;
+
+        let baseline = crate::broker_combat_eval_normalized(&state);
+
+        // Place a BrokerCurse in hand with a sparse UID (9001) stored at index 0.
+        let sparse_uid = CardUid(NonZeroU32::new(9001).expect("non-zero"));
+        let mut curse = crate::cards::Card::pod_defaults();
+        curse.uid = sparse_uid;
+        curse.card_id = CardId::BrokerCurse;
+        curse.card_type = crate::cards::CardType::Curse;
+        state.cards.push(curse);
+        state.player.hand.push(sparse_uid);
+
+        let with_curse = crate::broker_combat_eval_normalized(&state);
+        assert!(
+            with_curse < baseline,
+            "sparse-UID BrokerCurse must be penalized by leaf eval: with_curse={with_curse}, baseline={baseline}"
+        );
+    }
+}

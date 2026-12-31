@@ -983,8 +983,8 @@ mod tests {
     /// rows; on v0.113.0 they stay UNK, so a v0.113.0 lane is unchanged.
     #[test]
     fn later_builds_table_sizes_and_new_cards() {
-        let v0113 = [839, 4, 327, 69, 352, 124, 25, 11, 16, 7, 14, 33, 8, 8, 1746];
-        let v0114 = [841, 4, 327, 69, 352, 124, 25, 11, 16, 7, 14, 33, 8, 8, 1750];
+        let v0113 = [839, 4, 327, 69, 353, 124, 25, 11, 16, 7, 14, 33, 8, 8, 1746];
+        let v0114 = [841, 4, 327, 69, 353, 124, 25, 11, 16, 7, 14, 33, 8, 8, 1750];
         let card = slot("card");
         for (gv, want, new_ids) in [
             (sts2_core::GameVersion::V0_113_0, v0113, None),
