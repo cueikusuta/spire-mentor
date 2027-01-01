@@ -55,7 +55,8 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--snapshot", default=str(DEFAULT_SNAPSHOT))
     ap.add_argument("--min-card-n", type=int, default=30)
-    ap.add_argument("--min-pair-n", type=int, default=30)
+    ap.add_argument("--min-pair-n", type=int, default=50)
+    ap.add_argument("--synergy-tau", type=float, default=0.25)
     args = ap.parse_args()
 
     jpn = load_jpn_map(Path(args.snapshot))
@@ -134,29 +135,66 @@ def main() -> int:
         key=lambda c: (-card_own[c][0] / max(1, card_own[c][1]), -card_own[c][1]),
     )
 
-    pair_own = collections.defaultdict(lambda: [0, 0])
-    for won, _, _, _, ever, _ in runs:
-        cids = sorted(c for c in ever if c not in STARTERS)
-        for i in range(len(cids)):
-            ci = cids[i]
-            for j in range(i + 1, len(cids)):
-                pair_own[(ci, cids[j])][0] += won
-                pair_own[(ci, cids[j])][1] += 1
+    # Act3-conditioned 2x2 Log-Odds Interaction + Empirical Bayes Shrinkage + PMI (Broker reward cards only)
+    reward_set = set(reward_cards)
+    act3_runs = [(won, [c for c in ever if c in reward_set]) for won, act, _, _, ever, _ in runs if act >= 3]
+    n3 = len(act3_runs)
+    w3 = sum(won for won, _ in act3_runs)
+    a3_own = collections.defaultdict(lambda: [0, 0])
+    a3_pair = collections.defaultdict(lambda: [0, 0])
+    for won, cids in act3_runs:
+        cids_sorted = sorted(cids)
+        for ci in cids_sorted:
+            a3_own[ci][0] += won
+            a3_own[ci][1] += 1
+        for i in range(len(cids_sorted)):
+            ci = cids_sorted[i]
+            for j in range(i + 1, len(cids_sorted)):
+                a3_pair[(ci, cids_sorted[j])][0] += won
+                a3_pair[(ci, cids_sorted[j])][1] += 1
+
+    eff_min_pair_n = max(args.min_pair_n, 100 if n_runs >= 20000 else 50)
+    per_card_min_n = max(30, eff_min_pair_n // 2)
+    tau2 = args.synergy_tau * args.synergy_tau
+
+    def _lo_var(w: int, n: int) -> tuple[float, float]:
+        a_c = w + 0.5
+        b_c = (n - w) + 0.5
+        return math.log(a_c / b_c), (1.0 / a_c + 1.0 / b_c)
 
     pairs = []
-    for (a, b), (pw, pn) in pair_own.items():
-        if pn < args.min_pair_n:
+    card_partners: dict[str, list[tuple[float, float, float, float, int, float, str]]] = collections.defaultdict(list)
+    for (a, b), (w11, n11) in a3_pair.items():
+        if n11 < per_card_min_n:
             continue
-        wa = card_own[a][0] / max(1, card_own[a][1])
-        wb = card_own[b][0] / max(1, card_own[b][1])
-        pwr = pw / pn
-        lift = (pwr - max(wa, wb)) * 100.0
-        exp_wr = min(0.99, (wa * wb) / max(1e-6, base_wr))
-        ratio = pwr / max(1e-6, exp_wr)
-        pairs.append((lift, ratio, pn, pwr, wa, wb, a, b))
+        wa_tot, na_tot = a3_own[a]
+        wb_tot, nb_tot = a3_own[b]
+        w10, n10 = wa_tot - w11, na_tot - n11
+        w01, n01 = wb_tot - w11, nb_tot - n11
+        w00, n00 = w3 - w11 - w10 - w01, n3 - n11 - n10 - n01
+        if min(n10, n01, n00) < 10:
+            continue
+        lo11, v11 = _lo_var(w11, n11)
+        lo10, v10 = _lo_var(w10, n10)
+        lo01, v01 = _lo_var(w01, n01)
+        lo00, v00 = _lo_var(w00, n00)
+        delta = lo11 - lo10 - lo01 + lo00
+        var_d = v11 + v10 + v01 + v00
+        se = math.sqrt(var_d)
+        z_val = delta / max(1e-9, se)
+        eb_delta = delta * (tau2 / (tau2 + var_d))
+        exp_lo = lo10 + lo01 - lo00
+        exp_wr = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, exp_lo))))
+        obs_wr = w11 / n11
+        diff_pt = (obs_wr - exp_wr) * 100.0
+        pmi = math.log2(max(1e-12, (n11 * n3) / max(1, na_tot * nb_tot)))
+        card_partners[a].append((eb_delta, z_val, diff_pt, obs_wr, n11, pmi, b))
+        card_partners[b].append((eb_delta, z_val, diff_pt, obs_wr, n11, pmi, a))
+        if n11 >= eff_min_pair_n:
+            pairs.append((eb_delta, z_val, diff_pt, pmi, n11, obs_wr, exp_wr, a, b))
 
-    syn_top = sorted(pairs, key=lambda x: (-x[0], -x[2]))[:30]
-    anti_top = sorted(pairs, key=lambda x: (x[0], -x[2]))[:20]
+    syn_top = sorted(pairs, key=lambda x: (-x[0], -x[1]))[:30]
+    anti_top = sorted(pairs, key=lambda x: (x[0], x[1]))[:20]
 
     lines = [
         f"# Broker Mod ML 統計・バランス分析レポート（N = {n_runs:,} ラン）",
@@ -207,27 +245,46 @@ def main() -> int:
         f"- **極高ピック率（> 75.0%・{len(high_pick)} 枚）**: "
         + (", ".join(f"{fmt_name(c, jpn)} {pr:.1f}% (WR {wr:.1f}%, n={n})" for pr, n, wr, c in sorted(high_pick, reverse=True)) or "なし"),
         "",
-        f"## 4. カードシナジー上位 30 ペア（非スターター・同時保有 n >= {args.min_pair_n}）",
-        "| ペア (A + B) | n | 同時勝率 | A単独 | B単独 | 上位比リフト | 期待比倍率 |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        f"## 4. 純シナジー上位 30 ペア（Broker報酬カード・Act3条件付き 2×2 Log-Odds EB, n >= {eff_min_pair_n}, tau={args.synergy_tau}）",
+        "| ペア (A + B) | Act3 n | 実測WR | 期待WR | 交互作用差 | EB交互作用 | z値 | PMI |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for lift, ratio, pn, pwr, wa, wb, a, b in syn_top:
+    for eb_delta, z_val, diff_pt, pmi, n11, obs_wr, exp_wr, a, b in syn_top:
         lines.append(
-            f"| {fmt_name(a, jpn)} ＋ {fmt_name(b, jpn)} | {pn} | {pwr*100:.1f}% | "
-            f"{wa*100:.1f}% | {wb*100:.1f}% | {lift:+.1f}pt | {ratio:.2f}x |"
+            f"| {fmt_name(a, jpn)} ＋ {fmt_name(b, jpn)} | {n11} | {obs_wr*100:.1f}% | "
+            f"{exp_wr*100:.1f}% | {diff_pt:+.1f}pt | {eb_delta:+.3f} | {z_val:+.2f} | {pmi:+.2f} |"
         )
 
     lines += [
         "",
-        f"## 5. 逆シナジー上位 20 ペア（非スターター・同時保有 n >= {args.min_pair_n}）",
-        "| ペア (A + B) | n | 同時勝率 | A単独 | B単独 | 上位比リフト | 期待比倍率 |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        f"## 5. 純逆シナジー上位 20 ペア（Broker報酬カード・Act3条件付き 2×2 Log-Odds EB, n >= {eff_min_pair_n}）",
+        "| ペア (A + B) | Act3 n | 実測WR | 期待WR | 交互作用差 | EB交互作用 | z値 | PMI |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for lift, ratio, pn, pwr, wa, wb, a, b in anti_top:
+    for eb_delta, z_val, diff_pt, pmi, n11, obs_wr, exp_wr, a, b in anti_top:
         lines.append(
-            f"| {fmt_name(a, jpn)} ＋ {fmt_name(b, jpn)} | {pn} | {pwr*100:.1f}% | "
-            f"{wa*100:.1f}% | {wb*100:.1f}% | {lift:+.1f}pt | {ratio:.2f}x |"
+            f"| {fmt_name(a, jpn)} ＋ {fmt_name(b, jpn)} | {n11} | {obs_wr*100:.1f}% | "
+            f"{exp_wr*100:.1f}% | {diff_pt:+.1f}pt | {eb_delta:+.3f} | {z_val:+.2f} | {pmi:+.2f} |"
         )
+
+    lines += [
+        "",
+        f"## 6. 各カードの最強純シナジー相方（全体勝率の低い順・コンボ救済判定用, Act3 n >= {per_card_min_n}）",
+        "| カード | 全体WR (n) | 最強相方 #1 (EB / Act3 WR / 差 / z / n) | 最強相方 #2 (EB / Act3 WR / 差 / z / n) |",
+        "|---|---:|---|---|",
+    ]
+    for cid in sorted(reward_cards, key=lambda c: (card_own[c][0] / max(1, card_own[c][1]), -card_own[c][1])):
+        ow, on = card_own[cid][0], card_own[cid][1]
+        owr = ow / max(1, on) * 100.0
+        top_p = sorted(card_partners.get(cid, []), key=lambda x: (-x[0], -x[1]))[:2]
+        cols = []
+        for idx in range(2):
+            if idx < len(top_p):
+                eb_d, zv, dpt, owr3, pn3, _pmi, partner = top_p[idx]
+                cols.append(f"{fmt_name(partner, jpn)} ({eb_d:+.3f} / {owr3*100:.1f}% / {dpt:+.1f}pt / z={zv:+.2f} / n={pn3})")
+            else:
+                cols.append("—")
+        lines.append(f"| {fmt_name(cid, jpn)} | {owr:.1f}% ({on}) | {cols[0]} | {cols[1]} |")
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
