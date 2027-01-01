@@ -1314,6 +1314,7 @@ impl RunPolicy for BrokerMetaPolicy {
                                         + self.card_score(c.card_id, &deck_pairs, view.act_index)
                                         + upg_add
                                         + vn_delta
+                                        + ucb_explore_bonus(c.card_id)
                                 })
                                 .unwrap_or(-9.0),
                             RunAction::PickCardReward { idx: None } => {
@@ -1362,6 +1363,11 @@ impl RunPolicy for BrokerMetaPolicy {
                     RunAction::PickCardReward { idx } => idx,
                     _ => None,
                 };
+                if let Some(oi) = picked_oi {
+                    if let Some(c) = offers.get(oi) {
+                        ucb_record_pick(c.card_id);
+                    }
+                }
                 if let Ok(mut guard) = self.offered_cards_shared.lock() {
                     for (oi, c) in offers.iter().enumerate() {
                         guard.push((c.card_id, picked_oi == Some(oi)));
@@ -1885,6 +1891,45 @@ impl RunPolicy for BrokerMetaPolicy {
     }
 }
 
+fn ucb_explore_weight() -> f64 {
+    static WEIGHT: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *WEIGHT.get_or_init(|| {
+        env::var("BROKER_UCB_EXPLORE")
+            .ok()
+            .and_then(|s| s.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(0.0)
+    })
+}
+
+fn ucb_pick_counts() -> &'static std::sync::Mutex<HashMap<CardId, u32>> {
+    static COUNTS: std::sync::OnceLock<std::sync::Mutex<HashMap<CardId, u32>>> =
+        std::sync::OnceLock::new();
+    COUNTS.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+fn ucb_explore_bonus(cid: CardId) -> f64 {
+    let w = ucb_explore_weight();
+    if w <= 0.0 {
+        return 0.0;
+    }
+    let cnt = ucb_pick_counts()
+        .lock()
+        .ok()
+        .and_then(|m| m.get(&cid).copied())
+        .unwrap_or(0);
+    w / (1.0 + cnt as f64).sqrt()
+}
+
+fn ucb_record_pick(cid: CardId) {
+    if ucb_explore_weight() <= 0.0 {
+        return;
+    }
+    if let Ok(mut m) = ucb_pick_counts().lock() {
+        *m.entry(cid).or_insert(0) += 1;
+    }
+}
+
 fn run_single_broker(
     seed: i32,
     weights: &BrokerWeights,
@@ -1902,9 +1947,24 @@ fn run_single_broker(
         GameVersion::default(),
         GameMode::Standard,
     );
-    let budget = CombatBudgetKind::EvalStrong
+    let mut budget = CombatBudgetKind::EvalStrong
         .budget(Some(sims), Some(boss_sims))
         .unwrap();
+    if let Ok(s) = env::var("BROKER_ELITE_SIMS") {
+        if let Ok(v) = s.parse::<u32>() {
+            budget.elite_sims = Some(v);
+        }
+    }
+    if let Ok(s) = env::var("BROKER_BOSS_SIMS") {
+        if let Ok(v) = s.parse::<u32>() {
+            budget.boss_sims = v;
+        }
+    }
+    if let Ok(s) = env::var("BROKER_MOTIF_SIMS") {
+        if let Ok(v) = s.parse::<u32>() {
+            budget.motif_sims = Some(v);
+        }
+    }
     let ever_owned_shared = std::sync::Arc::new(std::sync::Mutex::new(HashMap::<
         CardId,
         (bool, bool, u8),
@@ -3649,9 +3709,17 @@ fn mode_speedbench(n_runs: i32, sims: u32, eval_eps: f64) {
         .map(|r| progress_score(r.won, r.act_index, r.floor))
         .sum::<f64>()
         / n;
+    let mut card_counts: HashMap<CardId, usize> = HashMap::new();
+    for r in &runs {
+        for &cid in r.ever_owned.keys() {
+            *card_counts.entry(cid).or_insert(0) += 1;
+        }
+    }
+    let distinct_cards = card_counts.len();
+    let cards_ge5 = card_counts.values().filter(|&&c| c >= 5).count();
     let rps = n / wall_s.max(1e-6);
     println!(
-        "SPEEDBENCH runs={n_runs} sims={sims}/{boss_sims} eps={eval_eps:.2} wall_s={wall_s:.2} runs_per_s={rps:.2} ms_per_run={:.1} | Act1={a1:.1}% Act2={a2:.1}% Win={wn:.1}% score={avg_sc:.2}",
+        "SPEEDBENCH runs={n_runs} sims={sims}/{boss_sims} eps={eval_eps:.2} wall_s={wall_s:.2} runs_per_s={rps:.2} ms_per_run={:.1} | Act1={a1:.1}% Act2={a2:.1}% Win={wn:.1}% score={avg_sc:.2} | cards={distinct_cards} ge5={cards_ge5}",
         (wall_s * 1000.0) / n
     );
 }

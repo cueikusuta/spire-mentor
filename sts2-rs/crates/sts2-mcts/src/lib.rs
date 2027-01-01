@@ -3337,6 +3337,15 @@ impl<P: Policy> Mcts<P> {
     /// }
     /// ```
     pub fn try_search_n(&mut self, n: u32) -> Result<Action, SearchError> {
+        if self.config.early_stop {
+            let root = self.tree.node(self.tree.root);
+            if root.children.is_empty() && root.untried_actions.len() == 1 {
+                return Ok(root.untried_actions[0].clone());
+            }
+            if root.untried_actions.is_empty() && root.children.len() == 1 {
+                return Ok(root.children[0].0.clone());
+            }
+        }
         if self.config.root_sequential_halving {
             self.run_sequential_halving(n);
         } else {
