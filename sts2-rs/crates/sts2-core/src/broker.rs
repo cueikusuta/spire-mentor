@@ -72,6 +72,8 @@ pub struct BrokerCombatState {
     pub debt_gained_this_combat: u16,
     /// Total Shady Goods generated via `ShadyGoodsFactory` this combat (used by `JunkStorm`).
     pub shady_goods_generated_this_combat: u16,
+    /// `WriteOff` (大鉈): draw reduction applied at the start of the next player turn.
+    pub next_turn_draw_penalty: u8,
 }
 
 static SPAWN_SHADY_FN: OnceLock<SpawnShadyFn> = OnceLock::new();
@@ -445,23 +447,11 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
             if state.player.hand.len() >= crate::cards::HAND_LIMIT || state.is_over {
                 break;
             }
-            let candidates: smallvec::SmallVec<[usize; 8]> = state
-                .player
-                .exhaust
-                .iter()
-                .enumerate()
-                .filter_map(|(i, &u)| {
-                    crate::card_by_uid(&state.cards, u)
-                        .filter(|c| c.card_id == CardId::BrokerCurse)
-                        .map(|_| i)
-                })
-                .collect();
-            if candidates.is_empty() {
-                break;
-            }
-            let pick = state.rng.next_int_exclusive(0, candidates.len() as i32) as usize;
-            let uid = state.player.exhaust.remove(candidates[pick]);
-            state.player.hand.push(uid);
+            let mut curse = crate::cards::Card::pod_defaults();
+            curse.card_id = CardId::BrokerCurse;
+            curse.card_type = CardType::Curse;
+            curse.cost = CardEnergyCost::new(-1);
+            let _ = crate::card_effects::spawn_card_into_hand(state, curse);
         }
     }
     let special = player_power_amount(state, PowerKind::SpecialOrder);
@@ -491,7 +481,7 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
         state.player.energy = state.player.energy.saturating_add(cash_adv);
     }
     // C# `VipTreatmentPower` (ロッカー / Locker):
-    // 1. Return previously stored cards from Exhaust to Hand at cost 0 this turn.
+    // 1. Return previously stored cards from Exhaust to Hand (keeping normal cost).
     let stored_len = usize::from(state.player.broker.locker_stored_len)
         .min(state.player.broker.locker_stored.len());
     if stored_len > 0 {
@@ -509,9 +499,6 @@ pub fn on_player_turn_start_after_draw(state: &mut CombatState) {
             if let Some(pos) = state.player.exhaust.iter().position(|&u| u == uid) {
                 state.player.exhaust.remove(pos);
                 state.player.hand.push(uid);
-                if let Some(card) = crate::card_by_uid_mut(&mut state.cards, uid) {
-                    card.cost.set_this_turn(0, false);
-                }
                 on_card_entered_hand(state, uid);
             }
         }
@@ -1414,9 +1401,11 @@ mod tests {
         on_after_card_played(&mut state, shady_uid, false);
         assert_eq!(state.player.block, block_before + 4);
 
-        // 3. on_player_turn_start_after_draw: ReturnStock returns sparse-UID BrokerCurse from exhaust.
+        // 3. on_player_turn_start_after_draw: ReturnStock spawns a new BrokerCurse into hand.
         state.player.hand.clear();
         on_player_turn_start_after_draw(&mut state);
-        assert!(state.player.hand.contains(&curse_uid));
+        assert_eq!(state.player.hand.len(), 1);
+        assert!(crate::card_by_uid(&state.cards, state.player.hand[0])
+            .is_some_and(|c| c.card_id == CardId::BrokerCurse));
     }
 }

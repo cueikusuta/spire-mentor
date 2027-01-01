@@ -1277,10 +1277,9 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::DrainPower => 40,
 
         // ── Broker rollout-coverage pass (117 cards: pool + starters + curse + ShadyGoods) ──
-        // -20: energy / free draw / cost-reduction / cycle engine (13)
+        // -20: energy / free draw / cost-reduction / cycle engine (12)
         CardId::BlackDeal
         | CardId::CashOut
-        | CardId::ExtraTab
         | CardId::PreOpen
         | CardId::Extravaganza
         | CardId::Sorting
@@ -1353,6 +1352,7 @@ fn play_ordering_base(card_id: CardId) -> i16 {
         | CardId::MoneyLaundering
         | CardId::FlipOver
         | CardId::ReturnToSender
+        | CardId::ExtraTab
         | CardId::StockSort
         | CardId::CashIn => 12,
         // 25: free & high-efficiency attacks (10)

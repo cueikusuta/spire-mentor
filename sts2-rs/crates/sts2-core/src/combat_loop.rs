@@ -1296,7 +1296,10 @@ pub(crate) fn continue_player_turn_setup(state: &mut CombatState) -> StepResult 
 /// in [`continue_player_turn_setup`].
 fn turn_start_hand_draw_count(state: &CombatState) -> i32 {
     let hooks_draw_delta = hooks::dispatch_modify_hand_draw(state, &HandDrawCtx::default());
-    let hooks_folded_draw = BASE_DRAW.saturating_add(hooks_draw_delta);
+    let hooks_folded_draw = BASE_DRAW
+        .saturating_add(hooks_draw_delta)
+        .saturating_sub(i32::from(state.player.broker.next_turn_draw_penalty))
+        .max(0);
     let live = relic_guarded_channel_live(state, GuardedChannel::ModifyHandDraw);
     fold_if_live(state, live, hooks_folded_draw, |state| {
         crate::relic_effects::dispatch_modify_hand_draw(state, hooks_folded_draw)
@@ -1606,6 +1609,7 @@ pub(crate) fn resume_after_relic_hand_draw_select(
     // The count is final: v0.107.1 Pollinous Core's `AfterModifyingHandDraw`.
     crate::relic_effects::pendulum::pollinous_core_after_modifying_hand_draw_v0107(state);
     hooks::draw_cards_next_turn_after_modifying_hand_draw_v0113(state);
+    state.player.broker.next_turn_draw_penalty = 0;
     // Card-side `BeforeHandDraw`: Bolas / ThrummingHatchet return themselves
     // to hand at turn start iff they were played on the owner's PREVIOUS
     // player turn. C# `Bolas.cs:41` / `ThrummingHatchet.cs:35` (both builds):

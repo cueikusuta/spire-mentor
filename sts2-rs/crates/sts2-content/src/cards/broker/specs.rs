@@ -45,7 +45,7 @@ pub const fn junk_dagger() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Basic,
-        base_damage: 12,
+        base_damage: 10,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -62,7 +62,7 @@ pub const fn tattered_shield() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Basic,
         base_damage: 0,
-        base_block: 13,
+        base_block: 11,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -93,7 +93,7 @@ pub const fn keep_strike() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Common,
-        base_damage: 8,
+        base_damage: 7,
         base_block: 0,
         keywords: CardKeywords::RETAIN,
         ..CardSpec::base()
@@ -109,7 +109,7 @@ pub const fn saw_blade() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Common,
-        base_damage: 13,
+        base_damage: 26,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -157,7 +157,7 @@ pub const fn mass_seizure() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::AllEnemies,
         rarity: CardRarity::Common,
-        base_damage: 11,
+        base_damage: 9,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -317,7 +317,7 @@ pub const fn stop_loss() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Common,
-        base_damage: 9,
+        base_damage: 8,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -381,7 +381,7 @@ pub const fn triple_loan() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 8,
+        base_damage: 7,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -525,7 +525,7 @@ pub const fn master_blade() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 18,
+        base_damage: 17,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -589,7 +589,7 @@ pub const fn clearance_sale() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 10,
+        base_damage: 8,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -653,7 +653,7 @@ pub const fn bulk_purchase() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::Enemy,
         rarity: CardRarity::Uncommon,
-        base_damage: 8,
+        base_damage: 13,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -665,13 +665,13 @@ pub const fn extra_tab() -> CardSpec {
     CardSpec {
         id: CardId::ExtraTab,
         name: "EXTRA_TAB",
-        cost: 0,
+        cost: -1,
         card_type: CardType::Skill,
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
         base_block: 0,
-        keywords: CardKeywords::NONE,
+        keywords: CardKeywords::EXHAUST,
         ..CardSpec::base()
     }
 }
@@ -750,7 +750,7 @@ pub const fn deposit() -> CardSpec {
         target_type: TargetType::Self_,
         rarity: CardRarity::Uncommon,
         base_damage: 0,
-        base_block: 16,
+        base_block: 14,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
     }
@@ -957,7 +957,7 @@ pub const fn joint_liability() -> CardSpec {
         card_type: CardType::Attack,
         target_type: TargetType::AllEnemies,
         rarity: CardRarity::Uncommon,
-        base_damage: 13,
+        base_damage: 12,
         base_block: 0,
         keywords: CardKeywords::NONE,
         ..CardSpec::base()
@@ -1905,25 +1905,25 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::JunkDagger => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(16),
+            base_damage: Some(14),
             base_block: None,
             keywords: None,
         }),
         CardId::TatteredShield => Some(CardUpgradeDelta {
             cost: None,
             base_damage: None,
-            base_block: Some(16),
+            base_block: Some(14),
             keywords: None,
         }),
         CardId::KeepStrike => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(11),
+            base_damage: Some(8),
             base_block: None,
             keywords: None,
         }),
         CardId::SawBlade => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(16),
+            base_damage: Some(32),
             base_block: None,
             keywords: None,
         }),
@@ -1941,7 +1941,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::MassSeizure => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(14),
+            base_damage: Some(11),
             base_block: None,
             keywords: None,
         }),
@@ -1983,7 +1983,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::StopLoss => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(10),
+            base_damage: Some(9),
             base_block: None,
             keywords: None,
         }),
@@ -2001,7 +2001,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::TripleLoan => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(10),
+            base_damage: Some(9),
             base_block: None,
             keywords: None,
         }),
@@ -2019,13 +2019,13 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::MasterBlade => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(23),
+            base_damage: Some(22),
             base_block: None,
             keywords: None,
         }),
         CardId::ClearanceSale => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(11),
+            base_damage: Some(9),
             base_block: None,
             keywords: None,
         }),
@@ -2037,7 +2037,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::BulkPurchase => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(11),
+            base_damage: Some(18),
             base_block: None,
             keywords: None,
         }),
@@ -2056,7 +2056,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         CardId::Deposit => Some(CardUpgradeDelta {
             cost: None,
             base_damage: None,
-            base_block: Some(20),
+            base_block: Some(18),
             keywords: None,
         }),
         CardId::PawnRedemption => Some(CardUpgradeDelta {
@@ -2091,7 +2091,7 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
         }),
         CardId::JointLiability => Some(CardUpgradeDelta {
             cost: None,
-            base_damage: Some(16),
+            base_damage: Some(15),
             base_block: None,
             keywords: None,
         }),
@@ -2256,12 +2256,6 @@ pub const fn upgrade_delta_for(id: CardId) -> Option<CardUpgradeDelta> {
             base_damage: None,
             base_block: None,
             keywords: None,
-        }),
-        CardId::ReturnToSender => Some(CardUpgradeDelta {
-            cost: None,
-            base_damage: None,
-            base_block: None,
-            keywords: Some(CardKeywords::NONE),
         }),
         CardId::Tsukumogami => Some(CardUpgradeDelta {
             cost: Some(0),

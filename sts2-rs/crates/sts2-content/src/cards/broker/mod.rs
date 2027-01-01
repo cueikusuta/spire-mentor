@@ -1086,6 +1086,35 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::JointLiability => {
             let _ = reduce_debt(state, before_living as i32);
         }
+        CardId::MassSeizure => {
+            let str_loss = if upgraded { 2 } else { 1 };
+            let enemies: Vec<CreatureUid> = state.enemy_uids.to_vec();
+            for tid in enemies {
+                if state.is_over {
+                    break;
+                }
+                if sts2_core::creature_by_id(&state.creatures, tid.0)
+                    .is_some_and(|c| c.current_hp > 0)
+                {
+                    card_effects::apply_temporary_strength_debuff(
+                        state,
+                        tid,
+                        PowerKind::PiercingWail,
+                        str_loss,
+                    );
+                }
+            }
+        }
+        CardId::SawBlade => {
+            for _ in 0..2 {
+                if state.is_over {
+                    break;
+                }
+                if let Some(curse) = card_pod_from_id(CardId::BrokerCurse, false) {
+                    let _ = card_effects::spawn_card_into_draw_pile_random(state, curse);
+                }
+            }
+        }
         CardId::CashAdvance => {
             apply_self_power(state, PowerKind::CashAdvance, energy.max(1));
         }
@@ -1093,12 +1122,28 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             state.player.energy = state.player.energy.saturating_add(energy);
         }
         CardId::ExtraTab => {
-            state.player.energy = state.player.energy.saturating_add(energy);
-            if draw > 0 {
-                let _ = draw_via_state(state, draw);
-            }
-            if p.added > 0 {
-                add_debt(state, p.added);
+            // X-cost: add X (X+1 if upgraded) random Shady Goods to Draw pile with cost 0 this combat.
+            let count = (x_spent + i32::from(upgraded)).max(0) as usize;
+            if count > 0 {
+                let rolled = roll_shady_goods_entries(state, count, false, 0);
+                for cid in rolled {
+                    if state.is_over {
+                        break;
+                    }
+                    if let Some(mut card) = card_pod_from_id(cid, false) {
+                        let is_x = card.base_cost() < 0
+                            && !matches!(card.card_type, CardType::Curse | CardType::Status);
+                        if !is_x && !card_effects::card_unplayable_inst(&card) {
+                            card.cost.set_this_combat(0, false);
+                        }
+                        let _ = card_effects::spawn_card_into_draw_pile_random(state, card);
+                        state.player.broker.shady_goods_generated_this_combat = state
+                            .player
+                            .broker
+                            .shady_goods_generated_this_combat
+                            .saturating_add(1);
+                    }
+                }
             }
         }
         CardId::DoubleDown => apply_self_power(state, PowerKind::DoubleDown, draw.max(1)),
@@ -1178,33 +1223,13 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
         CardId::HaggleDown => apply_self_power(state, PowerKind::HaggleDown, effect.max(1)),
 
         CardId::BulkPurchase => {
-            // C# `BulkPurchase`: player chooses 1 hand card to reduce cost by 1 this combat
-            // (filtering reducible non-X cards when any exist).
-            let mut options = hand_choice_options(state, |c| {
-                let is_x =
-                    c.base_cost() < 0 && !matches!(c.card_type, CardType::Curse | CardType::Status);
-                !is_x && c.local_cost() > 0
-            });
-            if options.is_empty() {
-                options = hand_choice_options(state, |_| true);
-            }
-            match options.len() {
-                0 => {}
-                1 => {
-                    if let Some(uid) = options[0].card_uid {
-                        state.add_card_cost_this_combat(uid, -1);
-                    }
+            // Add 2 `BrokerCurse` to Hand.
+            for _ in 0..2 {
+                if state.player.hand.len() >= sts2_core::cards::HAND_LIMIT || state.is_over {
+                    break;
                 }
-                _ => {
-                    state.open_hand_choice(sts2_core::PendingChoice {
-                        kind: sts2_core::ChoiceKind::UpgradeInHand,
-                        options,
-                        min_select: 1,
-                        max_select: 1,
-                        can_skip: false,
-                        post_effect: Some(sts2_core::PostChoiceEffect::BrokerBulkPurchaseDiscount),
-                        picked: smallvec::SmallVec::new(),
-                    });
+                if let Some(curse) = card_pod_from_id(CardId::BrokerCurse, false) {
+                    let _ = spawn_card_into_hand(state, curse);
                 }
             }
         }
@@ -1453,40 +1478,40 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::PawnRedemption => {
-            if state.player.hand.len() < sts2_core::cards::HAND_LIMIT {
-                let curses: Vec<usize> = state
-                    .player
-                    .exhaust
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, &uid)| {
-                        sts2_core::card_by_uid(&state.cards, uid)
-                            .filter(|c| c.card_id == CardId::BrokerCurse)
-                            .map(|_| i)
-                    })
-                    .collect();
-                if !curses.is_empty() {
-                    let pick_i = state.rng.next_int_exclusive(0, curses.len() as i32) as usize;
-                    let uid = state.player.exhaust.remove(curses[pick_i]);
-                    state.player.hand.push(uid);
+            if state.player.hand.len() < sts2_core::cards::HAND_LIMIT && !state.is_over {
+                if let Some(curse) = card_pod_from_id(CardId::BrokerCurse, false) {
+                    let _ = spawn_card_into_hand(state, curse);
                 }
             }
         }
         CardId::ReturnToSender => {
-            for pile_idx in 0..3 {
-                while state.player.hand.len() < sts2_core::cards::HAND_LIMIT {
-                    let pile = match pile_idx {
-                        0 => &mut state.player.exhaust,
-                        1 => &mut state.player.discard,
-                        _ => &mut state.player.draw,
-                    };
-                    let pos = pile.iter().position(|&uid| {
-                        sts2_core::card_by_uid(&state.cards, uid)
-                            .is_some_and(|c| c.card_id == CardId::BrokerCurse)
-                    });
-                    let Some(i) = pos else { break };
-                    let uid = pile.remove(i);
-                    state.player.hand.push(uid);
+            let count = if upgraded { 3 } else { 2 };
+            for _ in 0..count {
+                if state.player.hand.len() >= sts2_core::cards::HAND_LIMIT || state.is_over {
+                    break;
+                }
+                if let Some(curse) = card_pod_from_id(CardId::BrokerCurse, false) {
+                    let _ = spawn_card_into_hand(state, curse);
+                }
+            }
+            for _ in 0..count {
+                if state.is_over {
+                    break;
+                }
+                if let Some(curse) = card_pod_from_id(CardId::BrokerCurse, false) {
+                    let _ = card_effects::spawn_card_into_draw_pile_random(state, curse);
+                }
+            }
+            for _ in 0..count {
+                if state.is_over {
+                    break;
+                }
+                if let Some(curse) = card_pod_from_id(CardId::BrokerCurse, false) {
+                    let _ = card_effects::spawn_card_into_pile(
+                        state,
+                        curse,
+                        card_effects::PileKind::Discard,
+                    );
                 }
             }
         }
@@ -1778,8 +1803,15 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
                 }
             }
         }
-        CardId::GlassKnife | CardId::KeepStrike | CardId::WriteOff if draw > 0 => {
+        CardId::GlassKnife | CardId::KeepStrike if draw > 0 => {
             let _ = draw_via_state(state, draw);
+        }
+        CardId::WriteOff => {
+            if draw > 0 {
+                let _ = draw_via_state(state, draw);
+            }
+            state.player.broker.next_turn_draw_penalty =
+                state.player.broker.next_turn_draw_penalty.saturating_add(1);
         }
         _ => {}
     }
@@ -1853,8 +1885,7 @@ mod tests {
     use sts2_core::cards::{CardId, VarKey};
     use sts2_core::potions::CharacterId;
     use sts2_core::{
-        apply, Action, ChoiceKind, CombatPhase, CombatState, MonsterKind, PowerKind, Relic,
-        RelicKind,
+        apply, Action, CombatPhase, CombatState, MonsterKind, PowerKind, Relic, RelicKind,
     };
 
     use crate::cards::spec_index::card_pod_from_id;
@@ -2143,7 +2174,7 @@ mod tests {
                 target: Some(0),
             },
         );
-        assert_eq!(enemy_hp(&cs7), 76);
+        assert_eq!(enemy_hp(&cs7), 79);
 
         let mut cs8 = make_combat();
         let d1 = spawn_card_into_hand(
@@ -2165,34 +2196,27 @@ mod tests {
         let mut cs9 = make_combat();
         let _ = spawn_card_into_hand(
             &mut cs9,
-            card_pod_from_id(CardId::LoanStrike, false).unwrap(),
-        );
-        let _ = spawn_card_into_hand(
-            &mut cs9,
-            card_pod_from_id(CardId::TripleLoan, false).unwrap(),
-        );
-        let _ = spawn_card_into_hand(
-            &mut cs9,
             card_pod_from_id(CardId::BulkPurchase, false).unwrap(),
         );
         let _ = apply(
             &mut cs9,
             Action::PlayCard {
-                hand_index: 2,
+                hand_index: 0,
                 target: Some(0),
             },
         );
-        assert_eq!(
-            cs9.pending_choice.as_ref().map(|p| p.kind),
-            Some(ChoiceKind::UpgradeInHand)
-        );
-        let _ = apply(
-            &mut cs9,
-            Action::ResolveChoice {
-                selection: smallvec::smallvec![0],
-            },
-        );
-        assert_eq!(cs9.cards[0].local_cost(), 1);
+        assert!(cs9.pending_choice.is_none());
+        assert_eq!(enemy_hp(&cs9), 87);
+        let curses_in_hand = cs9
+            .player
+            .hand
+            .iter()
+            .filter(|&&u| {
+                sts2_core::card_by_uid(&cs9.cards, u)
+                    .is_some_and(|c| c.card_id == CardId::BrokerCurse)
+            })
+            .count();
+        assert_eq!(curses_in_hand, 2);
 
         let mut cs10 = make_combat();
         cs10.player.energy = 10;
