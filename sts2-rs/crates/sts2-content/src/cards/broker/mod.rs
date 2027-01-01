@@ -747,6 +747,14 @@ fn spawn_shady_callback(
             // Note: `BlankNote` and `Tsukumogami` fire automatically in `spawn_card_into_hand`
             // via `broker::on_card_entered_hand`.
             let _ = spawn_card_into_hand(state, card);
+            // Match C# `ShadyGoodsFactory.AddRandomToHand` (`ShadyGoodsCards.cs:595-596`):
+            // increment per actually generated card inside the loop (respecting `state.is_over`
+            // and `rolled.len()`).
+            state.player.broker.shady_goods_generated_this_combat = state
+                .player
+                .broker
+                .shady_goods_generated_this_combat
+                .saturating_add(1);
         }
     }
 }
@@ -1343,11 +1351,15 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             }
         }
         CardId::TreasureChest => {
-            let before = state.player.hand.len();
+            let before_uids: smallvec::SmallVec<[CardUid; 10]> =
+                state.player.hand.iter().copied().collect();
             if draw > 0 {
                 let _ = draw_via_state(state, draw);
             }
-            for &uid in state.player.hand.iter().skip(before) {
+            for &uid in &state.player.hand {
+                if before_uids.contains(&uid) {
+                    continue;
+                }
                 if let Some(c) = sts2_core::card_by_uid_mut(&mut state.cards, uid) {
                     let is_x = c.base_cost() < 0
                         && !matches!(c.card_type, CardType::Curse | CardType::Status);
@@ -1770,6 +1782,21 @@ fn play_broker_card(state: &mut CombatState, target: Option<CreatureUid>) -> Eff
             let _ = draw_via_state(state, draw);
         }
         _ => {}
+    }
+
+    // `Tsukumogami` can enchant targeted Shady Goods with `Inky` (v0.111.0+: apply Weak
+    // to target; `enchantment_hooks.rs` only handles the pre-v0.111.0 +1 damage).
+    if state.game_version >= sts2_core::GameVersion::V0_111_0 && !state.is_over {
+        if let Some(tid) = target {
+            let inky_amt = sts2_core::card_by_uid(&state.cards, card_uid)
+                .map_or(0, |c| c.enchantment(sts2_core::cards::EnchantmentId::Inky));
+            if inky_amt > 0
+                && sts2_core::creature_by_id(&state.creatures, tid.0)
+                    .is_some_and(|e| e.current_hp > 0)
+            {
+                apply_power_to_enemy(state, tid, PowerKind::Weak, inky_amt);
+            }
+        }
     }
 
     EffectResult::Resolved

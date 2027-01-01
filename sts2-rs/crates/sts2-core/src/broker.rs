@@ -644,11 +644,6 @@ fn spawn_shady_goods_to_hand_inner(
             roll_discount_only,
         );
     }
-    state.player.broker.shady_goods_generated_this_combat = state
-        .player
-        .broker
-        .shady_goods_generated_this_combat
-        .saturating_add(total as u16);
 }
 
 /// Hook fired whenever ANY card enters the player's hand (`AfterCardChangedPiles`

@@ -272,14 +272,16 @@ fn pair_key(a: CardId, b: CardId) -> (CardId, CardId) {
 fn is_shady_gen(id: CardId) -> bool {
     matches!(
         id,
-        CardId::SupplyRoute
+        CardId::Shakedown
+            | CardId::BlackDeal
+            | CardId::Safety
             | CardId::TrickBox
-            | CardId::ClearanceSale
-            | CardId::BulkPurchase
-            | CardId::Extravaganza
+            | CardId::BargainBlitz
+            | CardId::MoneyLaundering
             | CardId::SpecialOrder
-            | CardId::PreOpen
-            | CardId::OnARoll
+            | CardId::SupplyRoute
+            | CardId::Extravaganza
+            | CardId::Masterpiece
     )
 }
 
@@ -291,8 +293,9 @@ fn is_shady_payoff(id: CardId) -> bool {
             | CardId::BargainBlitz
             | CardId::Replica
             | CardId::Tsukumogami
-            | CardId::FireSale
-            | CardId::GrandMerchant
+            | CardId::JunkStorm
+            | CardId::SupplyRoute
+            | CardId::TrickBox
     )
 }
 
@@ -304,10 +307,9 @@ fn is_debt_gen(id: CardId) -> bool {
             | CardId::HushMoney
             | CardId::TripleLoan
             | CardId::ExtraTab
+            | CardId::ScatterShot
             | CardId::CashAdvance
-            | CardId::BlackCard
             | CardId::JointLiability
-            | CardId::DoubleContract
             | CardId::BlackDeal
     )
 }
@@ -317,7 +319,8 @@ fn is_debt_payoff(id: CardId) -> bool {
         id,
         CardId::CompoundInterest
             | CardId::HiddenLedger
-            | CardId::HaggleDown
+            | CardId::BlackCard
+            | CardId::Deposit
             | CardId::NightFlight
             | CardId::MassCollection
             | CardId::EarlyRepayment
@@ -348,11 +351,10 @@ fn is_curse_or_exhaust_payoff(id: CardId) -> bool {
 fn is_durability_payoff(id: CardId) -> bool {
     matches!(
         id,
-        CardId::PolishUp
+        CardId::SilkVeil
             | CardId::MasterRepair
             | CardId::BreakageInsurance
             | CardId::RoughHandling
-            | CardId::DoubleDown
             | CardId::MasterBlade
     )
 }
