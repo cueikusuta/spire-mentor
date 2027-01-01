@@ -80,9 +80,15 @@ jobs:
         if: steps.bin-cache.outputs.cache-hit != 'true'
         working-directory: sts2-rs
         run: |
+          set -euo pipefail
+          rustup component add llvm-tools-preview
           PGO_DIR="$PWD/pgo_data"
           mkdir -p "$PGO_DIR"
-          LLVM_PROFDATA=$(find "$(rustc --print sysroot)" -name llvm-profdata -type f | head -n 1)
+          LLVM_PROFDATA=$(find "$(rustc --print sysroot)" -name llvm-profdata -type f | head -n 1 || true)
+          if [ -z "$LLVM_PROFDATA" ]; then
+            echo "ERROR: llvm-profdata not found under $(rustc --print sysroot)" >&2
+            exit 1
+          fi
           RUSTFLAGS="-C target-cpu=x86-64-v3 -C profile-generate=$PGO_DIR" \
             cargo build --release --target-dir target-pgo -p sts2-runai --example broker_balance
           LLVM_PROFILE_FILE="$PGO_DIR/pgo_%p_%m.profraw" \
