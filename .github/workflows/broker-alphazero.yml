@@ -12,9 +12,29 @@ on:
         required: false
         default: "250"
       sims:
-        description: "MCTS combat sims during self-play"
+        description: "MCTS normal-combat sims during self-play"
         required: false
-        default: "60"
+        default: "80"
+      elite_sims:
+        description: "MCTS elite-combat sims during self-play (Opt 1b)"
+        required: false
+        default: "160"
+      boss_sims:
+        description: "MCTS boss-combat sims during self-play (Opt 1b)"
+        required: false
+        default: "300"
+      motif_sims:
+        description: "MCTS Motif-turn sims during self-play (Opt 1b)"
+        required: false
+        default: "160"
+      ucb_explore:
+        description: "UCB low-sample reward exploration weight during self-play (Opt 3)"
+        required: false
+        default: "0.40"
+      seed_base:
+        description: "Base seed offset for self-play shards (bump per generation for fresh seeds)"
+        required: false
+        default: "10000"
       eps:
         description: "Exploration epsilon during self-play"
         required: false
@@ -110,13 +130,17 @@ jobs:
           VN_FILE=$(find work -name "broker_valuenet.txt" -type f | head -n 1 || true)
           chmod +x "$BIN_FILE"
           mkdir -p shard_out
-          OFFSET=$(( ${{ matrix.shard }} * ${{ github.event.inputs.runs_per_shard }} + 10000 ))
+          OFFSET=$(( ${{ matrix.shard }} * ${{ github.event.inputs.runs_per_shard }} + ${{ github.event.inputs.seed_base }} ))
           if [ -n "$VN_FILE" ]; then
             export BROKER_VALUENET_PATH="$PWD/$VN_FILE"
           fi
           BROKER_SKIP_HELDOUT=1 \
           STS2_RUNAI_ROLLOUT_DEPTH=200 \
           STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+          BROKER_ELITE_SIMS="${{ github.event.inputs.elite_sims }}" \
+          BROKER_BOSS_SIMS="${{ github.event.inputs.boss_sims }}" \
+          BROKER_MOTIF_SIMS="${{ github.event.inputs.motif_sims }}" \
+          BROKER_UCB_EXPLORE="${{ github.event.inputs.ucb_explore }}" \
           BROKER_WEIGHTS_PATH="$PWD/$WEIGHTS_FILE" \
           BROKER_SEED_OFFSET="$OFFSET" \
           BROKER_OUT_DIR="$PWD/shard_out" \
