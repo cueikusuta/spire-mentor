@@ -66,20 +66,34 @@ jobs:
         uses: actions/cache@v4
         with:
           path: sts2-rs/target/release/examples/broker_balance
-          key: broker-balance-bin-x86v3-${{ hashFiles('sts2-rs/Cargo.toml', 'sts2-rs/Cargo.lock', 'sts2-rs/crates/**/*.rs') }}
+          key: broker-balance-bin-x86v3-pgo-v1-${{ hashFiles('sts2-rs/Cargo.toml', 'sts2-rs/Cargo.lock', 'sts2-rs/crates/**/*.rs') }}
       - uses: dtolnay/rust-toolchain@stable
         if: steps.bin-cache.outputs.cache-hit != 'true'
+        with:
+          components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
         if: steps.bin-cache.outputs.cache-hit != 'true'
         with:
           workspaces: sts2-rs
           shared-key: "broker-ab-v1"
-      - name: Build broker_balance (release + x86-64-v3)
+      - name: Build broker_balance (release + x86-64-v3 + PGO)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         working-directory: sts2-rs
-        env:
-          RUSTFLAGS: "-C target-cpu=x86-64-v3"
-        run: cargo build --release -p sts2-runai --example broker_balance
+        run: |
+          PGO_DIR="$PWD/pgo_data"
+          mkdir -p "$PGO_DIR"
+          LLVM_PROFDATA=$(find "$(rustc --print sysroot)" -name llvm-profdata -type f | head -n 1)
+          RUSTFLAGS="-C target-cpu=x86-64-v3 -C profile-generate=$PGO_DIR" \
+            cargo build --release --target-dir target-pgo -p sts2-runai --example broker_balance
+          LLVM_PROFILE_FILE="$PGO_DIR/pgo_%p_%m.profraw" \
+            STS2_RUNAI_ROLLOUT_DEPTH=80 \
+            STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1,tt_hash_v2=1" \
+            BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 BROKER_MOTIF_SIMS=160 \
+            ./target-pgo/release/examples/broker_balance speedbench 16 80 0.05
+          "$LLVM_PROFDATA" merge -o "$PGO_DIR/merged.profdata" "$PGO_DIR"/*.profraw
+          RUSTFLAGS="-C target-cpu=x86-64-v3 -C profile-use=$PGO_DIR/merged.profdata -C llvm-args=-pgo-warn-missing-function" \
+            cargo build --release -p sts2-runai --example broker_balance
+          rm -rf target-pgo "$PGO_DIR"
       - name: Prepare seed weights (either warm-start or fresh train)
         working-directory: sts2-rs
         env:
