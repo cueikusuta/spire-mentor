@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SPECS = ROOT / "crates/sts2-content/src/cards/broker/specs.rs"
 PARAMS = ROOT / "crates/sts2-content/src/cards/broker/params.rs"
 MOD = ROOT / "crates/sts2-content/src/cards/broker/mod.rs"
+BROKER_CORE = ROOT / "crates/sts2-core/src/broker.rs"
 
 
 def replace_spec_field(text: str, card_id: str, field: str, new_val: str) -> str:
@@ -289,7 +290,52 @@ def apply_preset(preset: str) -> None:
                 "CardId::Restock => Some(CardUpgradeDelta { cost: None, base_damage: None, base_block: Some(18), keywords: None }),",
             )
 
-    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2", "user_v3", "v2_baseline", "v2_mild", "v2_firm", "v2_buff_only"):
+    if preset == "bcc_cost":
+        # Pattern A (Cost-only): Backyard 1->2 (UG Innate), CashAdvance 5->6 (+1/+2E), CompoundInterest 2(1)->3(2)
+        specs = replace_spec_field(specs, "Backyard", "cost", "2")
+        specs = replace_spec_field(specs, "CashAdvance", "cost", "6")
+        specs = replace_spec_field(specs, "CompoundInterest", "cost", "3")
+        specs = replace_upgrade_delta(
+            specs, "CompoundInterest",
+            "CardId::CompoundInterest => Some(CardUpgradeDelta { cost: Some(2), base_damage: None, base_block: None, keywords: None }),",
+        )
+    elif preset == "bcc_effect":
+        # Pattern B (Effect/Trigger): Backyard 1E hand_cnt only, CashAdvance 4(3)E +1E fixed, CompoundInterest 2(1)E +1 Str per reduction event
+        specs = replace_spec_field(specs, "CashAdvance", "cost", "4")
+        specs = replace_upgrade_delta(
+            specs, "CashAdvance",
+            "CardId::CashAdvance => Some(CardUpgradeDelta { cost: Some(3), base_damage: None, base_block: None, keywords: None }),",
+        )
+        params = replace_param_field(params, "CashAdvance", "upg_energy", "0")
+        broker_core = BROKER_CORE.read_text(encoding="utf-8")
+        old_back = "let total_block = backyard.saturating_mul(3i32.saturating_add(hand_cnt));"
+        if old_back not in broker_core:
+            raise RuntimeError("broker.rs: Backyard block formula not found")
+        broker_core = broker_core.replace(old_back, "let total_block = backyard.saturating_mul(hand_cnt);", 1)
+        old_comp = "compound * total_decreased,"
+        if old_comp not in broker_core:
+            raise RuntimeError("broker.rs: CompoundInterest strength formula not found")
+        broker_core = broker_core.replace(old_comp, "compound * reduction_events,", 1)
+        BROKER_CORE.write_text(broker_core, encoding="utf-8")
+    elif preset == "bcc_hybrid":
+        # Pattern C (Hybrid): Backyard 1E (2 + hand_cnt), CashAdvance 5(4)E +1E fixed, CompoundInterest 2(1)E ceil(total_decreased/2) Str
+        specs = replace_upgrade_delta(
+            specs, "CashAdvance",
+            "CardId::CashAdvance => Some(CardUpgradeDelta { cost: Some(4), base_damage: None, base_block: None, keywords: None }),",
+        )
+        params = replace_param_field(params, "CashAdvance", "upg_energy", "0")
+        broker_core = BROKER_CORE.read_text(encoding="utf-8")
+        old_back = "let total_block = backyard.saturating_mul(3i32.saturating_add(hand_cnt));"
+        if old_back not in broker_core:
+            raise RuntimeError("broker.rs: Backyard block formula not found")
+        broker_core = broker_core.replace(old_back, "let total_block = backyard.saturating_mul(2i32.saturating_add(hand_cnt));", 1)
+        old_comp = "compound * total_decreased,"
+        if old_comp not in broker_core:
+            raise RuntimeError("broker.rs: CompoundInterest strength formula not found")
+        broker_core = broker_core.replace(old_comp, "compound * ((total_decreased + 1) / 2),", 1)
+        BROKER_CORE.write_text(broker_core, encoding="utf-8")
+
+    if preset not in ("baseline", "nerf_top", "nerf_top_mild", "buff_bottom", "combined", "bulk_upg_fix", "user_v1", "user_v2", "user_v3", "v2_baseline", "v2_mild", "v2_firm", "v2_buff_only", "bcc_cost", "bcc_effect", "bcc_hybrid"):
         raise ValueError(f"Unknown preset: {preset}")
 
     SPECS.write_text(specs, encoding="utf-8")
