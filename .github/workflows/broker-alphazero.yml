@@ -130,7 +130,7 @@ jobs:
           VN_FILE=$(find work -name "broker_valuenet.txt" -type f | head -n 1 || true)
           chmod +x "$BIN_FILE"
           mkdir -p shard_out
-          OFFSET=$(( ${{ matrix.shard }} * ${{ github.event.inputs.runs_per_shard }} + ${{ github.event.inputs.seed_base }} ))
+          OFFSET=$(( ${{ matrix.shard }} + ${{ github.event.inputs.seed_base }} ))
           if [ -n "$VN_FILE" ]; then
             export BROKER_VALUENET_PATH="$PWD/$VN_FILE"
           fi
@@ -143,6 +143,7 @@ jobs:
           BROKER_UCB_EXPLORE="${{ github.event.inputs.ucb_explore }}" \
           BROKER_WEIGHTS_PATH="$PWD/$WEIGHTS_FILE" \
           BROKER_SEED_OFFSET="$OFFSET" \
+          BROKER_SEED_STRIDE="${{ github.event.inputs.shards }}" \
           BROKER_OUT_DIR="$PWD/shard_out" \
           BROKER_TRAJ_OUT="$PWD/shard_out/traj_${{ matrix.shard }}.csv" \
           BROKER_TEL_OUT="$PWD/shard_out/tel_${{ matrix.shard }}.tsv" \

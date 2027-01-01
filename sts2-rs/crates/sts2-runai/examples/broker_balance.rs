@@ -2995,7 +2995,14 @@ fn mode_ml(n_train: i32, n_eval: i32, sims: u32, eval_eps: f64, skip_vanilla: bo
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(0);
-        let eval_seeds: Vec<i32> = (2001 + seed_offset..=2000 + seed_offset + n_eval).collect();
+        let seed_stride: i32 = std::env::var("BROKER_SEED_STRIDE")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .filter(|&v| v > 0)
+            .unwrap_or(1);
+        let eval_seeds: Vec<i32> = (0..n_eval)
+            .map(|i| 2001 + seed_offset + i * seed_stride)
+            .collect();
         eval_batch(&eval_seeds, &weights, eval_eps, sims, boss_sims)
     };
     summarize_runs(
