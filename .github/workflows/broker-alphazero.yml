@@ -135,8 +135,8 @@ jobs:
             export BROKER_VALUENET_PATH="$PWD/$VN_FILE"
           fi
           BROKER_SKIP_HELDOUT=1 \
-          STS2_RUNAI_ROLLOUT_DEPTH=200 \
-          STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
+          STS2_RUNAI_ROLLOUT_DEPTH=80 \
+          STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1,tt_hash_v2=1" \
           BROKER_ELITE_SIMS="${{ github.event.inputs.elite_sims }}" \
           BROKER_BOSS_SIMS="${{ github.event.inputs.boss_sims }}" \
           BROKER_MOTIF_SIMS="${{ github.event.inputs.motif_sims }}" \
