@@ -866,7 +866,7 @@ fn test_mcts_choice_branching_and_specs() {
         ));
     }
 
-    // 6. PawnRedemption returns ONLY BrokerCurse from Exhaust pile (never non-curse)
+    // 6. PawnRedemption adds 1 newly generated BrokerCurse to Hand (does not touch Exhaust)
     {
         let mut cs = make_test_combat();
         let non_curse =
@@ -885,25 +885,20 @@ fn test_mcts_choice_branching_and_specs() {
         );
         assert!(
             cs.player.exhaust.contains(&non_curse),
-            "PawnRedemption must NOT return non-BrokerCurse"
+            "PawnRedemption must NOT touch Exhaust pile"
         );
-        let curse =
-            sts2_core::card_effects::spawn_card_into_hand(&mut cs, spec_card(CardId::BrokerCurse));
-        let _ = sts2_core::card_effects::exhaust_card_uid(&mut cs, curse);
-        let _pr2 = sts2_core::card_effects::spawn_card_into_hand(
-            &mut cs,
-            spec_card(CardId::PawnRedemption),
-        );
-        let _ = apply(
-            &mut cs,
-            Action::PlayCard {
-                hand_index: 0,
-                target: None,
-            },
-        );
-        assert!(
-            cs.player.hand.contains(&curse),
-            "PawnRedemption must return BrokerCurse from Exhaust"
+        let curses_in_hand = cs
+            .player
+            .hand
+            .iter()
+            .filter(|&&u| {
+                sts2_core::card_by_uid(&cs.cards, u)
+                    .is_some_and(|c| c.card_id == CardId::BrokerCurse)
+            })
+            .count();
+        assert_eq!(
+            curses_in_hand, 1,
+            "PawnRedemption must add 1 BrokerCurse to Hand"
         );
     }
 
@@ -1355,10 +1350,10 @@ fn test_audit_e2e_regressions() {
                 target: Some(0),
             },
         );
-        // (12 + 4 Str) * 1.5 = 24 dmg => 100 - 24 = 76 HP (old pre-Str bug dealt 12*1.5 + 4 = 22)
+        // (10 + 4 Str) * 1.5 = 21 dmg => 100 - 21 = 79 HP
         assert_eq!(
             enemy_hp(&cs2),
-            76,
+            79,
             "RoughHandling must multiply AFTER Strength"
         );
 
@@ -1383,17 +1378,9 @@ fn test_audit_e2e_regressions() {
         );
     }
 
-    // 8. N20: BulkPurchase opens hand choice; #6 + N15: SpecialOrder+ / LuckyMallet+ spawn upgraded cards
+    // 8. BulkPurchase: 13(18) dmg + add 2 BrokerCurse to Hand; #6 + N15: SpecialOrder+ / LuckyMallet+ spawn upgraded cards
     {
         let mut cs = make_test_combat();
-        let _a = spawn_card_into_hand(
-            &mut cs,
-            card_pod_from_id(CardId::LoanStrike, false).unwrap(),
-        );
-        let _b = spawn_card_into_hand(
-            &mut cs,
-            card_pod_from_id(CardId::TripleLoan, false).unwrap(),
-        );
         let _bp = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::BulkPurchase, false).unwrap(),
@@ -1401,28 +1388,24 @@ fn test_audit_e2e_regressions() {
         let _ = apply(
             &mut cs,
             Action::PlayCard {
-                hand_index: 2,
+                hand_index: 0,
                 target: Some(0),
             },
         );
+        assert!(cs.pending_choice.is_none());
+        assert_eq!(enemy_hp(&cs), 87, "BulkPurchase deals 13 damage");
+        let curses_in_hand = cs
+            .player
+            .hand
+            .iter()
+            .filter(|&&u| {
+                sts2_core::card_by_uid(&cs.cards, u)
+                    .is_some_and(|c| c.card_id == CardId::BrokerCurse)
+            })
+            .count();
         assert_eq!(
-            cs.pending_choice.as_ref().map(|p| p.kind),
-            Some(ChoiceKind::UpgradeInHand)
-        );
-        assert_eq!(
-            cs.pending_choice.as_ref().and_then(|p| p.post_effect),
-            Some(sts2_core::PostChoiceEffect::BrokerBulkPurchaseDiscount)
-        );
-        let _ = apply(
-            &mut cs,
-            Action::ResolveChoice {
-                selection: smallvec::smallvec![0],
-            },
-        );
-        assert_eq!(
-            cs.cards[0].local_cost(),
-            1,
-            "BulkPurchase must discount chosen card by 1"
+            curses_in_hand, 2,
+            "BulkPurchase must add 2 BrokerCurse to Hand"
         );
 
         let mut cs2 = make_test_combat();
@@ -1487,7 +1470,7 @@ fn test_v1610_parity_and_reworks() {
             .map_or(0, |c| c.current_hp)
     };
 
-    // 1. KeepStrike: 8(11) dmg + draw 1
+    // 1. KeepStrike: 7(8) dmg + draw 1(2)
     {
         let mut cs = make_test_combat();
         let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
@@ -1502,10 +1485,11 @@ fn test_v1610_parity_and_reworks() {
                 target: Some(0),
             },
         );
-        assert_eq!(enemy_hp(&cs), 92, "KeepStrike base dmg = 8");
+        assert_eq!(enemy_hp(&cs), 93, "KeepStrike base dmg = 7");
         assert_eq!(cs.player.hand.len(), 1, "KeepStrike draws 1 card");
 
         let mut cs_u = make_test_combat();
+        let _ = cs_u.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
         let _ = cs_u.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
         let _ = spawn_card_into_hand(
             &mut cs_u,
@@ -1518,11 +1502,11 @@ fn test_v1610_parity_and_reworks() {
                 target: Some(0),
             },
         );
-        assert_eq!(enemy_hp(&cs_u), 89, "KeepStrike+ dmg = 11");
-        assert_eq!(cs_u.player.hand.len(), 1, "KeepStrike+ draws 1 card");
+        assert_eq!(enemy_hp(&cs_u), 92, "KeepStrike+ dmg = 8");
+        assert_eq!(cs_u.player.hand.len(), 2, "KeepStrike+ draws 2 cards");
     }
 
-    // 2. StopLoss: 9(10) dmg, draw 1(2), exhaust 1
+    // 2. StopLoss: 8(9) dmg, draw 1(2), exhaust 1
     {
         let mut cs = make_test_combat();
         for _ in 0..3 {
@@ -1537,7 +1521,7 @@ fn test_v1610_parity_and_reworks() {
                 target: Some(0),
             },
         );
-        assert_eq!(enemy_hp(&cs), 90, "StopLoss+ dmg = 10");
+        assert_eq!(enemy_hp(&cs), 91, "StopLoss+ dmg = 9");
         assert_eq!(
             cs.player.hand.len(),
             2,
@@ -1651,7 +1635,7 @@ fn test_v1610_parity_and_reworks() {
                 target: Some(0),
             },
         );
-        assert_eq!(enemy_hp(&cs), 89, "ClearanceSale+ dmg = 11");
+        assert_eq!(enemy_hp(&cs), 91, "ClearanceSale+ dmg = 9");
         assert_eq!(
             cs.player.hand.len(),
             4,
@@ -1697,7 +1681,7 @@ fn test_v1610_parity_and_reworks() {
         );
     }
 
-    // 9. ReturnToSender+: cost 1, does NOT Exhaust
+    // 9. ReturnToSender+: cost 1, Exhausts, adds 3 BrokerCurse each to Hand, Draw, Discard
     {
         let mut cs = make_test_combat();
         let uid = spawn_card_into_hand(
@@ -1713,12 +1697,15 @@ fn test_v1610_parity_and_reworks() {
             },
         );
         assert!(
-            cs.player.discard.contains(&uid),
-            "ReturnToSender+ goes to Discard"
+            cs.player.exhaust.contains(&uid),
+            "ReturnToSender+ must Exhaust"
         );
-        assert!(
-            !cs.player.exhaust.contains(&uid),
-            "ReturnToSender+ must NOT Exhaust"
+        assert_eq!(cs.player.hand.len(), 3, "ReturnToSender+ adds 3 to Hand");
+        assert_eq!(cs.player.draw.len(), 3, "ReturnToSender+ adds 3 to Draw");
+        assert_eq!(
+            cs.player.discard.len(),
+            3,
+            "ReturnToSender+ adds 3 to Discard"
         );
     }
 
@@ -1925,8 +1912,8 @@ fn test_v1610_parity_and_reworks() {
         );
         assert_eq!(
             cs2.cards[heavy.0.get() as usize - 1].local_cost(),
-            0,
-            "Returned card costs 0 this turn"
+            4,
+            "Returned card keeps its normal cost"
         );
         assert_eq!(
             cs2.pending_choice.as_ref().map(|p| p.kind),
@@ -1940,13 +1927,20 @@ fn test_v1610_parity_and_reworks() {
         let mut cs = make_test_combat();
         cs.player.energy = 3;
         cs.player.block = 0;
-        let _by1 = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Backyard, false).unwrap());
-        let _h1 =
-            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-        let _h2 =
-            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::DefendBroker, false).unwrap());
-        let _h3 =
-            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+        let _by1 =
+            spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::Backyard, false).unwrap());
+        let _h1 = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+        );
+        let _h2 = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::DefendBroker, false).unwrap(),
+        );
+        let _h3 = spawn_card_into_hand(
+            &mut cs,
+            card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+        );
         let _ = apply(
             &mut cs,
             Action::PlayCard {
@@ -2004,7 +1998,11 @@ fn assert_combat_invariants(cs: &CombatState, ctx: &str) {
         cs.player.current_hp,
         cs.player.max_hp
     );
-    assert!(cs.player.block >= 0, "[{ctx}] negative block: {}", cs.player.block);
+    assert!(
+        cs.player.block >= 0,
+        "[{ctx}] negative block: {}",
+        cs.player.block
+    );
     assert!(
         current_debt(cs) >= 0,
         "[{ctx}] negative debt: {}",
@@ -2063,7 +2061,11 @@ fn test_all_cards_suspicious_combos() {
         .map(|f| f().id)
         .filter(|id| !matches!(id, CardId::MarginTrading | CardId::ReturnStock))
         .collect();
-    assert_eq!(active_cards.len(), 115, "Expected 115 active v1.6.10 Broker cards");
+    assert_eq!(
+        active_cards.len(),
+        115,
+        "Expected 115 active v1.6.10 Broker cards"
+    );
 
     let mut combo_a_count = 0usize;
     let mut combo_b_count = 0usize;
@@ -2092,10 +2094,18 @@ fn test_all_cards_suspicious_combos() {
             let mut card = base_pod.clone();
             card.set_combat_var(VarKey::BrokerDurability, 1);
             let uid = spawn_card_into_hand(&mut cs, card);
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::DefendBroker, false).unwrap());
-            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+            );
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::DefendBroker, false).unwrap(),
+            );
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
 
             let ctx = format!("ComboA-Durability({cid:?})");
             if let Some(act) = legal_actions(&cs)
@@ -2124,9 +2134,14 @@ fn test_all_cards_suspicious_combos() {
             add_player_power(&mut cs, PowerKind::FireSale, 1);
             add_player_power(&mut cs, PowerKind::HiddenLedger, 1);
             let uid = spawn_card_into_hand(&mut cs, base_pod.clone());
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+            );
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
 
             let ctx = format!("ComboA-Debt({cid:?})");
             if base_pod.local_cost() > 0 && !is_x_cost && !is_unplayable {
@@ -2161,8 +2176,12 @@ fn test_all_cards_suspicious_combos() {
             add_player_power(&mut cs, PowerKind::BargainBlitz, 5);
             add_player_power(&mut cs, PowerKind::Tsukumogami, 1);
             let uid = spawn_card_into_hand(&mut cs, base_pod.clone());
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
-            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+            );
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
 
             let ctx = format!("ComboA-ShadyVip({cid:?})");
             if let Some(act) = legal_actions(&cs)
@@ -2190,9 +2209,13 @@ fn test_all_cards_suspicious_combos() {
             add_player_power(&mut cs, PowerKind::SupplyRoute, 1);
             let uid = spawn_card_into_hand(&mut cs, base_pod.clone());
             for _ in 0..8 {
-                let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+                let _ = spawn_card_into_hand(
+                    &mut cs,
+                    card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+                );
             }
-            let _ = cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
+            let _ =
+                cs.add_card_to_draw_pile(card_pod_from_id(CardId::DefendBroker, false).unwrap());
 
             let ctx = format!("ComboA-BlackCardFullHand({cid:?})");
             let play_act = legal_actions(&cs)
@@ -2232,9 +2255,18 @@ fn test_all_cards_suspicious_combos() {
             add_player_power(&mut cs, PowerKind::VipTreatment, 1);
             add_player_power(&mut cs, PowerKind::Backyard, 1);
             let _uid = spawn_card_into_hand(&mut cs, upg_pod.clone());
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::BrokerCurse, false).unwrap());
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::CurseReturn, false).unwrap());
-            let _ = spawn_card_into_hand(&mut cs, card_pod_from_id(CardId::StrikeBroker, false).unwrap());
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
+            );
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::CurseReturn, false).unwrap(),
+            );
+            let _ = spawn_card_into_hand(
+                &mut cs,
+                card_pod_from_id(CardId::StrikeBroker, false).unwrap(),
+            );
             for id in [
                 CardId::StrikeBroker,
                 CardId::DefendBroker,
@@ -2321,7 +2353,11 @@ fn test_all_cards_randomized_fuzz() {
             }
             if next_u64() % 2 == 0 {
                 // Pre-existing Debt edge case
-                add_player_power(&mut cs, PowerKind::BrokerDebt, ((next_u64() % 3) + 1) as i32);
+                add_player_power(
+                    &mut cs,
+                    PowerKind::BrokerDebt,
+                    ((next_u64() % 3) + 1) as i32,
+                );
             }
             let Some(mut pod) = card_pod_from_id(cid, upgraded) else {
                 continue;
@@ -2380,19 +2416,11 @@ fn test_golden_combat_replays() {
         assert_combat_invariants(&cs, "golden_replay_1/turn_2");
     }
 
-    // Golden Replay 2: ReturnToSender+ does NOT exhaust & pulls curses cleanly without violating hand limit
+    // Golden Replay 2: ReturnToSender+ exhausts & spawns 3 BrokerCurse per pile cleanly without violating hand limit
     {
         let mut cs = make_test_combat();
         cs.player.energy = 3;
         cs.player.max_energy = 3;
-        let curse_uid = spawn_card_into_hand(
-            &mut cs,
-            card_pod_from_id(CardId::BrokerCurse, false).unwrap(),
-        );
-        if let Some(pos) = cs.player.hand.iter().position(|&u| u == curse_uid) {
-            cs.player.hand.remove(pos);
-        }
-        cs.player.discard.push(curse_uid);
         let rts_uid = spawn_card_into_hand(
             &mut cs,
             card_pod_from_id(CardId::ReturnToSender, true).unwrap(),
@@ -2404,8 +2432,25 @@ fn test_golden_combat_replays() {
             .expect("ReturnToSender+ playable");
         let _ = apply(&mut cs, act);
         drain_pending_choices(&mut cs, "golden_replay_2");
-        assert!(cs.player.hand.contains(&curse_uid), "ReturnToSender+ must pull curse to hand");
-        assert!(cs.player.discard.contains(&rts_uid), "ReturnToSender+ must go to discard");
+        assert_eq!(
+            cs.player.hand.len(),
+            3,
+            "ReturnToSender+ must add 3 curses to hand"
+        );
+        assert_eq!(
+            cs.player.draw.len(),
+            3,
+            "ReturnToSender+ must add 3 curses to draw"
+        );
+        assert_eq!(
+            cs.player.discard.len(),
+            3,
+            "ReturnToSender+ must add 3 curses to discard"
+        );
+        assert!(
+            cs.player.exhaust.contains(&rts_uid),
+            "ReturnToSender+ must exhaust"
+        );
         assert_combat_invariants(&cs, "golden_replay_2/post_play");
     }
 
