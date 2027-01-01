@@ -222,7 +222,7 @@
     "ExtraTab": {
       "cs_file": "UncommonCardsPart1.cs",
       "base_class": "BrokerSkill",
-      "cost": 0,
+      "cost": -1,
       "rarity": "Uncommon",
       "card_type": "Skill",
       "jpn_title": "皮算用",
