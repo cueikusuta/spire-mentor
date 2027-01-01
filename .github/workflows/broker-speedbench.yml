@@ -47,44 +47,35 @@ jobs:
           OUT="$PWD/bench_out/speedbench_results.log"
           : > "$OUT"
 
-          echo "=== [1/6] Opt2 Check: Baseline (n=32, sims=300/600, early_stop=0) ===" | tee -a "$OUT"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=0,tree_reuse=1" \
-            BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
-            "$BIN" speedbench 32 300 0.0 | tee -a "$OUT"
-
-          echo "=== [2/6] Opt2 Check: 0-sim Forced Shortcut (n=32, sims=300/600, early_stop=1) ===" | tee -a "$OUT"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
-            "$BIN" speedbench 32 300 0.0 | tee -a "$OUT"
-
-          echo "=== [3/6] Opt1 Baseline (n=64, sims=300/600, early_stop=1) ===" | tee -a "$OUT"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
-            "$BIN" speedbench 64 300 0.0 | tee -a "$OUT"
-
-          echo "=== [4/6] Opt1a Variable Sims (n=64, sims=100, elite=180, boss=300) ===" | tee -a "$OUT"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            BROKER_ELITE_SIMS=180 BROKER_BOSS_SIMS=300 \
-            BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
-            "$BIN" speedbench 64 100 0.0 | tee -a "$OUT"
-
-          echo "=== [5/6] Opt1b Variable+Motif Sims (n=64, sims=80, elite=160, boss=300, motif=160) ===" | tee -a "$OUT"
+          echo "=== [1/5] Current Prod Baseline (80/160/300/160, depth=200, tt_hash_v2=0) ===" | tee -a "$OUT"
           STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
             BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 BROKER_MOTIF_SIMS=160 \
             BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
-            "$BIN" speedbench 64 80 0.0 | tee -a "$OUT"
+            "$BIN" speedbench 128 80 0.05 | tee -a "$OUT"
 
-          echo "=== [6/6] Opt3 UCB Exploration vs Uniform (n=128, sims=80, elite=160, boss=300, eps=0.05) ===" | tee -a "$OUT"
-          echo "--- Uniform (UCB=0) ---" | tee -a "$OUT"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 \
+          echo "=== [2/5] + tt_hash_v2=1 (80/160/300/160, depth=200) ===" | tee -a "$OUT"
+          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1,tt_hash_v2=1" \
+            BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 BROKER_MOTIF_SIMS=160 \
             BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
             "$BIN" speedbench 128 80 0.05 | tee -a "$OUT"
-          echo "--- UCB (BROKER_UCB_EXPLORE=0.40) ---" | tee -a "$OUT"
-          STS2_RUNAI_ROLLOUT_DEPTH=200 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1" \
-            BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 BROKER_UCB_EXPLORE=0.40 \
+
+          echo "=== [3/5] depth=120 + tt_hash_v2=1 (80/160/300/160) ===" | tee -a "$OUT"
+          STS2_RUNAI_ROLLOUT_DEPTH=120 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1,tt_hash_v2=1" \
+            BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 BROKER_MOTIF_SIMS=160 \
             BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
             "$BIN" speedbench 128 80 0.05 | tee -a "$OUT"
+
+          echo "=== [4/5] depth=80 + tt_hash_v2=1 (80/160/300/160) ===" | tee -a "$OUT"
+          STS2_RUNAI_ROLLOUT_DEPTH=80 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1,tt_hash_v2=1" \
+            BROKER_ELITE_SIMS=160 BROKER_BOSS_SIMS=300 BROKER_MOTIF_SIMS=160 \
+            BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
+            "$BIN" speedbench 128 80 0.05 | tee -a "$OUT"
+
+          echo "=== [5/5] Aggressive Push (40/120/240/120, depth=120, tt_hash_v2=1) ===" | tee -a "$OUT"
+          STS2_RUNAI_ROLLOUT_DEPTH=120 STS2_RUNAI_MCTS_OVERRIDES="rollout_policy=fast,early_stop=1,tree_reuse=1,tt_hash_v2=1" \
+            BROKER_ELITE_SIMS=120 BROKER_BOSS_SIMS=240 BROKER_MOTIF_SIMS=120 \
+            BROKER_WEIGHTS_PATH="$W" BROKER_VALUENET_PATH="$VN" \
+            "$BIN" speedbench 128 40 0.05 | tee -a "$OUT"
       - uses: actions/upload-artifact@v4
         with:
           name: broker-speedbench-results
