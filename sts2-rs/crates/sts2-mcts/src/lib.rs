@@ -3337,13 +3337,21 @@ impl<P: Policy> Mcts<P> {
     /// }
     /// ```
     pub fn try_search_n(&mut self, n: u32) -> Result<Action, SearchError> {
-        if self.config.early_stop {
-            let root = self.tree.node(self.tree.root);
-            if root.children.is_empty() && root.untried_actions.len() == 1 {
-                return Ok(root.untried_actions[0].clone());
-            }
-            if root.untried_actions.is_empty() && root.children.len() == 1 {
-                return Ok(root.children[0].0.clone());
+        if self.config.early_stop && n > 0 {
+            let single_edge = {
+                let root = self.tree.node(self.tree.root);
+                if root.children.is_empty() && root.untried_actions.len() == 1 {
+                    Some(root.untried_actions[0].clone())
+                } else if root.untried_actions.is_empty() && root.children.len() == 1 {
+                    Some(root.children[0].0.clone())
+                } else {
+                    None
+                }
+            };
+            if let Some(edge) = single_edge {
+                if let Some(action) = edge.resolve(&self.tree.root_state) {
+                    return Ok(self.legalize_root_action(action));
+                }
             }
         }
         if self.config.root_sequential_halving {
@@ -9369,6 +9377,7 @@ mod tests {
                 pinned_top: SmallVec::new(),
                 pinned_bottom: SmallVec::new(),
                 deferred_draw_order: false,
+                broker: Default::default(),
             };
 
             let mut enemy_uids: SmallVec<[CreatureUid; 8]> = SmallVec::new();
@@ -13591,6 +13600,7 @@ mod tests {
             pinned_top: SmallVec::new(),
             pinned_bottom: SmallVec::new(),
             deferred_draw_order: false,
+            broker: Default::default(),
         };
 
         let mut enemy_uids: SmallVec<[CreatureUid; 8]> = SmallVec::new();
