@@ -52,7 +52,7 @@ jobs:
   build-and-train:
     name: Build & Retrain (${{ inputs.preset }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     outputs:
       shard_list: ${{ steps.gen-shards.outputs.shard_list }}
     defaults:
